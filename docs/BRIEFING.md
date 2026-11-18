@@ -7,7 +7,7 @@
 This is the primary onboarding and collaboration reference for human and AI contributors to EasyPoll. It records **how we work**, rather than duplicating detailed product requirements.
 
 - [`../README.md`](../README.md) gives the concise product introduction and current public-facing project status.
-- A dedicated product vision/specification will own detailed decisions, MVP scope and unresolved product questions once created. Do not cite a document that does not yet exist as authoritative.
+- [`PRODUCT_VISION.md`](PRODUCT_VISION.md) owns detailed product decisions, MVP intent, future directions and unresolved questions. Do not duplicate those details here.
 - Future backlog, changelog, ADR and release documents are to be introduced when needed, not presumed to exist.
 
 **The Product Owner has final authority** over product behavior, priorities, scope, acceptance, architecture decisions and releases. An AI agent is a contributor, not a product owner. Its proposal, output or confidence is never a substitute for approval.
@@ -127,7 +127,7 @@ Documentation is part of the product and its definition of done, not optional cl
 
 - Durable knowledge must live in the repository; a new contributor should be able to continue **without access to previous chats**.
 - Give each permanent topic **one authoritative home**. Refer to it rather than reproducing diverging versions in multiple files.
-- The `README.md` provides product orientation; this `docs/BRIEFING.md` owns work, language, review and delivery rules. Detailed product decisions should live in the forthcoming product vision/specification.
+- The `README.md` provides product orientation; this `docs/BRIEFING.md` owns work, language, review and delivery rules. [`PRODUCT_VISION.md`](PRODUCT_VISION.md) owns product decisions, MVP intent and unresolved product questions.
 - Use a backlog for future work and unresolved requirements once created; do not record future intentions as delivered functionality.
 - Use a changelog for meaningful delivered changes once created, distinguishing committed, deployed and released state.
 - Significant architecture, data-model, security-boundary or deployment decisions should have a recorded rationale (for example an ADR once the project adopts that structure).
