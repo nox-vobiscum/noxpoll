@@ -117,6 +117,19 @@ Testing should be proportional to risk, but never purely ceremonial.
 - Review diffs and whitespace. Record commands, results, unexecuted checks and residual risks.
 - Automated tests do not replace Product Owner acceptance or verification of the real deployed app.
 
+### Mandatory Definition of Done — no exceptions for development increments
+
+A development increment cannot be declared complete or recommended for integration until **all** of the following are addressed:
+
+1. **Documentation current:** update all relevant authoritative documents **in the same reviewed increment**, including user-facing README, specification/decision record, backlog/changelog if present, tests/deployment notes where affected. No silent drift or missing references.
+2. **Tests current and consolidated:** add or adjust focused tests, execute the relevant available checks, report reproducible commands/results and identify unexecuted or missing coverage. Tests must use **isolated test data** and must never overwrite or delete real development/production records.
+3. **Technical debt evaluated:** prefer fixing in-scope debt. Record each unresolved technical/security/operational limitation explicitly with impact, risk, next action and release blocking status in [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md), once the register exists.
+4. **Security and data preservation:** review permissions, data privacy, storage and migration impact; preserve owner data and unrelated changes.
+5. **Review and approval:** inspect the cumulative diff and verification evidence, then obtain owner acceptance. Do not confuse a locally working demo with production readiness.
+6. **Accurate delivery state:** report exact branch, commit(s), tests, uncommitted work, deployment evidence and remaining risks. Never describe an unverified release as shipped.
+
+**No bypass by labeling an incomplete change “done”.** If a requirement cannot be met, report the blocker, leave the work clearly unfinished and request a decision; do not silently waive it. Tooling that produces one commit per file is not a waiver of reviewing the coherent final increment and its documentation together.
+
 A development change is not done until its approved behavior is implemented, relevant verification is completed, regressions are considered, affected documentation is updated, and outstanding concerns are reported.
 
 The final report for an increment should state: scope and decisions, changed files, checks and results, review findings, branch/commit/push status, deployment status where applicable, uncommitted/unrelated work and the next recommended action.
@@ -136,11 +149,12 @@ Documentation is part of the product and its definition of done, not optional cl
 
 ## 9. Boundaries and current unknowns
 
-As of this initial briefing:
+As of this briefing, considering the experimental POC-001 source on `poc/initial-scheduling`:
 
 - **Confirmed product direction:** scheduling poll as MVP; longer-term mixed question types, cumulative point voting, personal conditional rules, optional live presentation and loose linking into the Facilitator Toolbox.
-- **Not yet decided:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, branch strategy, automated test stack and CI/CD.
-- **Not implemented:** the application itself. The repository is presently in documentation/concept setup.
+- **Not yet decided for production:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, long-term branching strategy, automated test stack and CI/CD. The POC's PHP/file-store choice is exploratory, not a permanent architecture commitment.
+- **Experimental only:** a local PHP/vanilla-JS scheduling POC exists on a dedicated branch; see [`POC_001.md`](POC_001.md). This is not accepted MVP functionality or a release.
+- **Open release blockers:** [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md) records unresolved security, retention, reliability and hosting concerns. No public deployment is approved.
 - **External references:** Doodle, EasyPoll.eu and Mentimeter are functional research references, not sources for copying proprietary code, branding, copy or distinctive design.
 
 Do not turn planned capabilities into implementation claims. When future documents establish a decision or verified state, update this section or replace it with a concise authoritative reference.
