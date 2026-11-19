@@ -4,13 +4,13 @@
 
 NoxPoll is the selected product name for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
 
-> **Status — concept only (2026-11-18).** No application has been implemented or deployed. The product name is NoxPoll. Technology, domain and release plan are not final.
+> **Status — experimental local POC (2026-11-20).** A working date-only scheduling prototype is proposed for integration; no production application has been deployed. NoxPoll is the selected brand. Technology, domain and release plan are not final.
 
 ## Starting point
 
 The first MVP is **asynchronous group scheduling**, in the spirit of a straightforward Doodle-style availability poll. A host proposes dates or time slots, shares a link, and participants can respond **Yes / No / Maybe** without an account. The host retains control of the poll and can configure how participants contribute and whether interim results are visible.
 
-This describes a **product goal**, not shipped functionality. Exact flows and edge cases are still being refined.
+The experimental PHP/vanilla-JS POC demonstrates the date-only core workflow, but is **not a complete or publicly released MVP**. Exact flows and edge cases are still being refined.
 
 ## Where it can grow
 
@@ -26,6 +26,8 @@ Project knowledge is maintained in the repository rather than relying on past ch
 
 - **[Product vision and decisions](docs/PRODUCT_VISION.md)** — authoritative product goals, confirmed decisions, MVP boundaries, future directions and open questions.
 - **[Developer briefing](docs/BRIEFING.md)** — collaboration rules, language conventions, repository authority, testing expectations and approval gates.
+- **[POC-001 test and scope reference](docs/POC_001.md)** — local execution, tested behaviors, limitations, and Windows verification.
+- **[Technical debt register](docs/TECHNICAL_DEBT.md)** — open release blockers and risk boundaries.
 
 The product vision owns **what and why**; the developer briefing owns **how we work**. Implementation, architecture, backlog and release documentation will be added only when needed.
 
@@ -39,3 +41,15 @@ NoxPoll is an independent project. Other polling tools are used only as function
 ---
 
 *“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Domain, logo and tagline remain undecided.*
+
+## Experimental local prototype
+
+The prototype remains intentionally smaller than the product vision; it currently shows the legacy **easyPoll** UI label. Updating the UI brand to **NoxPoll** is a separate, mandatory follow-up before any public release. This is an integration of experimental code, **not a rollback of the agreed NoxPoll product name**.
+
+From the repository root, with PHP 8.1+:
+
+```bash
+php -S 127.0.0.1:8088 -t public public/router.php
+```
+
+Run the isolated regression tests with `php tests/store.php`, `python tests/test_parallel_writes.py` and `python tests/smoke.py`. See [POC-001](docs/POC_001.md). No deployment is authorized.

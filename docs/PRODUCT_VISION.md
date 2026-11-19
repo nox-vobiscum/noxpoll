@@ -131,7 +131,7 @@ The three proposal modes are a **confirmed product decision**. The default mode 
 
 The items above establish **product intent**, not a complete acceptance test or a signed-off implementation backlog. Exact poll lifecycle states, default settings, scheduling UX, duplicate participation behavior, edit-link handling, retention, deadlines and the treatment of changes after votes exist require further decisions.
 
-No working app, backend or production infrastructure exists as of this document.
+A local date-only scheduling POC now exists as an experimental implementation proposed for integration (2026-11-20). It is not the full MVP, a production backend or a public application; see [`POC_001.md`](POC_001.md) and [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
 
 ## 6. Multi-question and answer-type expansion — confirmed direction
 
@@ -326,7 +326,7 @@ The following separates **confirmed intent** from **deliberately open design det
 
 ## 16. Current state and next product-design work
 
-**As of 2026-11-18: documentation and concept only.** This file is not a statement of completed implementation, test coverage or public availability.
+**As of 2026-11-20: product decisions remain conceptual; a date-only scheduling POC exists locally and is proposed for integration.** This file is not evidence of complete MVP functionality, production readiness or public availability.
 
 The next product-design activity should refine the **MVP host and participant journeys**, defaults and edge cases into testable acceptance criteria before selecting a database or coding the first feature. Preserve the wider poll model as a design guardrail while avoiding speculative implementation of live/conditional features during the scheduling MVP.
 

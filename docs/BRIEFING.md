@@ -117,6 +117,19 @@ Testing should be proportional to risk, but never purely ceremonial.
 - Review diffs and whitespace. Record commands, results, unexecuted checks and residual risks.
 - Automated tests do not replace Product Owner acceptance or verification of the real deployed app.
 
+### Mandatory Definition of Done — all development increments
+
+An increment may be considered ready for integration only when these are addressed in the same reviewed change:
+
+1. **Documentation synchronized:** update the authoritative README, specifications, test instructions, debt register and relevant backlog/changelog if present.
+2. **Tests current and executed:** add/update focused tests, run proportionate regression, report commands, results and unexecuted coverage. All tests must isolate test data from real polls.
+3. **Technical debt explicitly assessed:** remove debt in-scope where practical; for residual debt specify impact, mitigation, next action and release-blocking status in [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
+4. **Security and data safety reviewed:** protect permissions, private tokens, storage and unrelated developer data.
+5. **Review and acceptance recorded:** distinguish functional acceptance, technical review, independent review and production approval.
+6. **Delivery evidence accurate:** report branch/commit, tested platforms and environment, remaining risks and whether integration/deployment actually happened.
+
+Never waive a requirement silently. Unmet checks mean an open review finding, not a completed DoD.
+
 A development change is not done until its approved behavior is implemented, relevant verification is completed, regressions are considered, affected documentation is updated, and outstanding concerns are reported.
 
 The final report for an increment should state: scope and decisions, changed files, checks and results, review findings, branch/commit/push status, deployment status where applicable, uncommitted/unrelated work and the next recommended action.
@@ -136,11 +149,12 @@ Documentation is part of the product and its definition of done, not optional cl
 
 ## 9. Boundaries and current unknowns
 
-As of this initial briefing:
+As of 2026-11-20, with an experimental local POC proposed for integration:
 
 - **Confirmed product direction:** scheduling poll as MVP; longer-term mixed question types, cumulative point voting, personal conditional rules, optional live presentation and loose linking into the Facilitator Toolbox.
-- **Not yet decided:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, branch strategy, automated test stack and CI/CD.
-- **Not implemented:** the application itself. The repository is presently in documentation/concept setup.
+- **Not yet decided for production:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, branch strategy, automated test stack and CI/CD. Current PHP/file storage is a POC implementation only.
+- **Experimental only:** a PHP/vanilla-JS scheduling POC exists, reviewed on feature branches and accepted in the local browser by the Product Owner. See [`POC_001.md`](POC_001.md); this is not the completed MVP, an approved architecture or a public release.
+- **Branding follow-up:** the prototype UI still uses legacy easyPoll labels and requires a separate NoxPoll UI-brand alignment before public launch.
 - **External references:** Doodle, EasyPoll.eu and Mentimeter are functional research references, not sources for copying proprietary code, branding, copy or distinctive design.
 
 Do not turn planned capabilities into implementation claims. When future documents establish a decision or verified state, update this section or replace it with a concise authoritative reference.
