@@ -1,13 +1,13 @@
-# EasyPoll — Product Vision and Decisions
+# NoxPoll — Product Vision and Decisions
 
-> **Status:** Concept baseline, 2026-11-18. **EasyPoll is a working title.**
+> **Status:** Concept baseline, 2026-11-18. **NoxPoll is the selected product name.**
 > This document is the authoritative location for product vision, confirmed product decisions, intended MVP scope, future directions and unresolved product questions. It is **not** an implementation specification or a statement that features already exist.
 
 For collaboration, language and delivery gates, read [`BRIEFING.md`](BRIEFING.md). For a concise project introduction, read [`../README.md`](../README.md).
 
 ## 1. Vision and motivation
 
-EasyPoll is an independent, free and approachable polling tool within a growing **Facilitator Toolbox**. The immediate motivation is a real need: schedule a private group event without the advertisements, account friction and artificial free-tier restrictions encountered in other scheduling tools.
+NoxPoll is an independent, free and approachable polling tool within a growing **Facilitator Toolbox**. The immediate motivation is a real need: schedule a private group event without the advertisements, account friction and artificial free-tier restrictions encountered in other scheduling tools.
 
 The long-term ambition is broader than scheduling. A host should be able to ask different kinds of questions, gather contributions and support collective decisions without exposing participants to unnecessary complexity. A poll may eventually mix dates, locations, preferences, ratings or free-form answers in one coherent experience.
 
@@ -15,10 +15,12 @@ Internal product direction: **“Best of all worlds, sharply consolidated.”** 
 
 ### Product identity
 
-- EasyPoll must provide full value **independently** of other Facilitator Toolbox tools.
+NoxPoll is the chosen independent brand; the existing GitHub repository remains `nox-vobiscum/easypoll` until its separately authorized rename. The local development directory remains `D:\\dev\\noxpoll`.
+
+- NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
-- The final name, domain and public tagline remain open; **EasyPoll** is only a working title.
+- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. Domain, logo and public tagline remain open.
 
 ## 2. Intended users and usage contexts
 
@@ -219,7 +221,7 @@ The exact host proof, participant recovery, anonymous editing mechanism, abuse/r
 ### 10.1 Independent products
 
 - **EasyTimer** plans and runs workshop rundowns, phases, timeboxes and facilitator notes.
-- **EasyPoll (working title)** handles polls, voting and results.
+- **NoxPoll** handles polls, voting and results.
 - **RBS' Planning Poker** handles collaborative estimation.
 
 Each tool must remain independently useful and independently operable. A shared account, central event database, common runtime framework or mandatory synchronization service is **not required** by the vision.
@@ -235,11 +237,11 @@ During one EasyTimer rundown:
 
 EasyTimer remains the connecting **rundown**, but does **not** take over the polls' lifecycles. Finishing a phase or workshop does not automatically close its polls; closing a poll does not stop the timer.
 
-EasyPoll also supports completely independent spontaneous and planned usage without EasyTimer.
+NoxPoll also supports completely independent spontaneous and planned usage without EasyTimer.
 
 ### 10.3 Integration stages
 
-1. **Initial — links:** Add an EasyPoll participant link to EasyTimer phase notes/resources. No backend integration required.
+1. **Initial — links:** Add an NoxPoll participant link to EasyTimer phase notes/resources. No backend integration required.
 2. **Possible later — contextual display:** Show poll status or a compact result overlay within EasyTimer/Facilitator Panel.
 3. **Possible later — structured exchange:** Allow importing poll results into workshop notes or exchanging data through a documented API/export format.
 
@@ -253,11 +255,11 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Responsive UI, accessible controls and coherent light/dark/system behavior.
 - A **subtle green-leaning accent** is under consideration, not a final palette.
 - Shared design **principles** are desirable; a shared runtime UI library or single codebase is not required.
-- Product name **EasyPoll** is provisional because similar names are already in use. Domain, logo, color tokens and final public identity are undecided.
+- Product name **NoxPoll** is selected. Domain, logo, color tokens and public tagline remain undecided.
 
 ## 12. Architecture and operational constraints — guardrails, not stack decisions
 
-- The existing development environment and quality culture from the author's small projects are the starting point; exact technology choices require an independent EasyPoll decision.
+- The existing development environment and quality culture from the author's small projects are the starting point; exact technology choices require an independent NoxPoll decision.
 - Hosting and infrastructure should stay within the existing free-first hobby budget wherever feasible.
 - Because independent participants submit shared answers, the solution needs a reliable **shared data service**; purely local browser storage or a host's private AppData alone cannot represent the entire shared poll.
 - Maintain explicit boundaries around identity/authorization, poll configuration, question/response mechanisms, eligibility, result calculation and presentation.
@@ -298,7 +300,7 @@ These are **not** quietly resolved by the examples or by competitor behavior:
 12. **Authentication/integration:** When does optional sign-in pass the Pareto benefit threshold? What data, if any, belongs in Google AppData, and what integration is worth maintaining?
 13. **Accessibility and UI:** Final design tokens, color palette, locale defaults, focus behavior and informed handling of disabled questions.
 14. **Technical operations:** Server persistence, data protection, quotas/abuse control, backup, environments, CI/CD, tests and deployment path.
-15. **Brand:** Final distinct name and domain.
+15. **Brand:** Domain, logo, public tagline and final design identity (product name: NoxPoll).
 
 ## 15. Decision register — current conversation baseline
 
@@ -317,9 +319,9 @@ The following separates **confirmed intent** from **deliberately open design det
 | D-009 | Individual conditional eligibility; disabled items stay visible and explained, prior answers remain editable, partial conditional inapplicability does not block submission | **Confirmed target** |
 | D-010 | Aggregate-result-dependent rules are not required | **Deferred / not promised** |
 | D-011 | Live audience polling and presentation must remain a feasible extension | **Confirmed direction** |
-| D-012 | EasyTimer and EasyPoll remain independent; link first, richer integration only later | **Confirmed** |
+| D-012 | EasyTimer and NoxPoll remain independent; link first, richer integration only later | **Confirmed** |
 | D-013 | Related EasyTimer CI/UX, with potentially green accent | **Confirmed direction; palette open** |
-| D-014 | Permanent product name, technology, auth mechanism and release infrastructure | **Open** |
+| D-014 | Product name: **NoxPoll**; technology, auth mechanism, domain and release infrastructure remain undecided | **Name confirmed; other decisions open** |
 | D-015 | Poll ending must not silently terminate or control an EasyTimer rundown, nor vice versa | **Confirmed** |
 
 ## 16. Current state and next product-design work
