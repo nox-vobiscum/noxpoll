@@ -50,4 +50,4 @@ Requires PHP 8.1+ and a local terminal in the repository root:
 php -S 127.0.0.1:8088 -t public public/router.php
 ```
 
-Open `http://127.0.0.1:8088/`. Run the isolated storage regression test with `php tests/store.php` and the HTTP smoke test with `python tests/smoke.py`; see [POC-001](docs/POC_001.md) for checks and prerequisites. **Do not deploy this POC publicly:** security, retention, recovery and capacity limits remain unresolved.
+Open `http://127.0.0.1:8088/`. Run the isolated storage regression test with `php tests/store.php`, the 20-process writer regression with `python tests/test_parallel_writes.py`, and the HTTP smoke test with `python tests/smoke.py`; see [POC-001](docs/POC_001.md) for checks and prerequisites. **Do not deploy this POC publicly:** security, retention, recovery and capacity limits remain unresolved.

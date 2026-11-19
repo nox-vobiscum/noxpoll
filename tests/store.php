@@ -31,6 +31,27 @@ try {
     verify(file_get_contents($path) === $before, 'Rejected votes never change storage');
     rejects(fn() => with_polls(function (&$polls): void { $polls = []; throw new RuntimeException('Injected failure'); }, true), 'mutation exception');
     verify(file_get_contents($path) === $before, 'Callback failure preserves storage bytes');
+
+    // A replacement failure happens after the temporary file has been fully written.
+    // It must preserve the original data and clean up the temporary file.
+    $replaceCalled = false;
+    rejects(function () use ($path, $before, &$replaceCalled): void {
+        write_poll_file($path, '{"injected":"not committed"}', function (string $from, string $to) use (&$replaceCalled, $path): bool {
+            verify(is_file($from), 'Replacement sees fully written temp file');
+            verify($to === $path, 'Replacement uses intended destination');
+            $replaceCalled = true;
+            return false;
+        });
+    }, 'failed atomic replacement');
+    verify($replaceCalled, 'Failure injected at replacement point');
+    verify(file_get_contents($path) === $before, 'Replacement failure preserves existing storage bytes');
+    verify(glob($directory.'/.polls-*') === [], 'Replacement failure cleans temporary files');
+    rejects(fn() => write_poll_file($path, '{"injected":"not committed"}', function (): never {
+        throw new RuntimeException('Injected replacement exception');
+    }), 'replacement exception');
+    verify(file_get_contents($path) === $before, 'Replacement exception preserves storage');
+    verify(glob($directory.'/.polls-*') === [], 'Replacement exception cleans temporary files');
+
     $proof2 = record_vote($id, 'Julia', ['2030-06-05'=>'maybe','2030-06-07'=>'yes'], $proof);
     verify($proof2 === $proof, 'Edit preserves identity');
     verify(count(find_poll($id)['voters']) === 1, 'Edit never duplicates participant');
@@ -43,7 +64,7 @@ try {
     file_put_contents($path, '');
     rejects(fn() => find_poll($id), 'empty existing data file');
     verify(file_get_contents($path) === '', 'Corrupt file is not overwritten');
-    echo "PASS: atomic storage, stable lock, exact vote set, invalid input, identity, authorization, corruption refusal\n";
+    echo "PASS: atomic storage, stable lock, exact vote set, invalid input, identity, authorization, failed replacement, corruption refusal\n";
 } finally {
     foreach (glob($directory.'/*') ?: [] as $file) unlink($file);
     rmdir($directory);

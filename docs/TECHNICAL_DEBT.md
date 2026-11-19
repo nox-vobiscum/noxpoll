@@ -10,7 +10,7 @@ This register captures technical and operational risk without turning deferred p
 | --- | --- | --- | --- |
 | TD-001 | Abuse prevention | Anyone can create polls and submit votes; no rate limits, quotas or bot defenses. Unbounded records can exhaust shared hosting storage. | Define abuse controls, storage limits and realistic quotas before public access. |
 | TD-002 | Data lifecycle and privacy | Names and votes persist indefinitely in a JSON file; no deletion, retention policy or user-facing privacy information. | Define data minimization, retention, deletion, backups and public information pages. |
-| TD-003 | Storage durability | **Partially mitigated in POC-001R:** all cooperative readers/writers lock a stable separate `.lock` file, and updates write to a temporary file before rename. Corruption is rejected rather than reset. Still no backup/restore, no database, and crash/power-loss guarantees or rename behavior have not been validated on Windows/All-Inkl. | Verify atomic replacement on target hosting, test real concurrency, provide backup/restore and storage limits before public deployment. |
+| TD-003 | Storage durability | **Partially mitigated in POC-001R:** all cooperative readers/writers lock a stable separate `.lock` file, and updates write to a temporary file before rename. Corruption is rejected rather than reset. Still no backup/restore, no database, and crash/power-loss guarantees or rename behavior have not been validated on Windows/All-Inkl. | Verify atomic replacement on target hosting, verify concurrency on Windows/All-Inkl and high-load behavior, provide backup/restore and storage limits before public deployment. |
 | TD-004 | Authorization and recovery | Host power is a bearer token in a URL; no rotation or recovery. A per-browser vote cookie can be lost; other browsers can submit duplicates. | Define secure owner/participant identity, revocation, recovery and duplicate/multi-device policy. |
 | TD-005 | Secrets and deployment | HTTPS, proxy handling, cookie security and referrer/header behavior have not been verified on real hosting. | Validate secure transport, HTTP headers, host validation, secrets/logging and staging setup. |
 | TD-006 | Poll and vote business rules | No deletion, poll aging, late/duplicate changes, edit-after-modification policy or reliable time-zone semantics have been specified. | Approve business rules and add tests before releasing them. |
@@ -20,7 +20,7 @@ This register captures technical and operational risk without turning deferred p
 
 | ID | Gap | Next step |
 | --- | --- | --- |
-| TD-008 | Integration test uses PHP's built-in development server; no real concurrent write test. | Test simultaneous requests and transactional behavior on chosen persistence backend. |
+| TD-008 | A Linux test now runs 20 independent PHP writer processes with isolated data; all 20 records survive. **Still open:** target-hosting concurrency, simultaneous HTTP requests, lock failure behavior under load and backup/recovery. | Verify real concurrent requests on Windows/All-Inkl and transactional behavior on the final storage backend. |
 | TD-009 | No automated browser UI/accessibility suite or independent mobile acceptance. | Add keyboard, responsive, theme, DE/EN and date-picker browser tests. |
 | TD-010 | PHP handlers, translations and HTML share one large `public/index.php` file. | Split only when a concrete change justifies a small, test-backed extraction. |
 | TD-011 | Calendar dates are local browser days, but the server currently compares with the UTC calendar day; day-boundary differences are possible. Invalid/missing/past dates now have HTTP regression coverage, but no approved global timezone policy. | Decide whether a date means the poll owner's, participant's or explicit poll timezone's calendar date; then implement and test midnight boundaries. |
@@ -41,6 +41,13 @@ These are verified *local* reductions, not evidence of production readiness.
 - Exact server-side response-key validation rejects missing, extra or substituted dates, even with the same number of answers.
 - New isolated `tests/store.php` covers data preservation, corruption refusal, voting boundaries, owner token checks, and close/reopen; HTTP smoke additionally checks invalid date inputs.
 - **Still open:** TD-003 durability/backup and target-platform verification, TD-008 concurrent integration, TD-011 calendar timezone policy, and all other release blockers above. Do not treat this reduction as public deployment approval.
+
+## POC-001R hardening follow-up (2026-11-19)
+
+- Extracted atomic snapshot replacement into `write_poll_file()` with an optional replacement callback used only to inject deterministic failures in tests.
+- A denied or throwing replacement preserves the previous data snapshot and cleans up the temporary file in the local Linux test; **disk-full, interrupted write, crash durability and Windows rename behavior remain unverified** (TD-003).
+- `tests/test_parallel_writes.py` uses 20 independent PHP writer processes against one isolated temporary data file. It passed locally on Linux; it is not evidence for production traffic behavior or Windows/All-Inkl file semantics (TD-008).
+- The test filename avoids shadowing Python's `concurrent` standard library package. No data schema or UI changes were introduced.
 
 ## Rules
 

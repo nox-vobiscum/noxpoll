@@ -6,6 +6,39 @@ function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes
 function token_hash(string $token): string { return hash('sha256', $token); }
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[a-f0-9]{24}$/D', $id); }
 
+/**
+ * Write a full snapshot without touching the current file until replacement.
+ * The optional replacement callback is a test seam for deterministic failures.
+ */
+function write_poll_file(string $path, string $encoded, ?callable $replace = null): void {
+    $directory = dirname($path);
+    $temp = tempnam($directory, '.polls-');
+    if ($temp === false || dirname($temp) !== $directory) {
+        if ($temp !== false && is_file($temp)) unlink($temp);
+        throw new RuntimeException('Cannot create temporary storage in data directory.');
+    }
+    try {
+        if (!chmod($temp, 0600)) throw new RuntimeException('Cannot restrict temporary storage permissions.');
+        $stream = fopen($temp, 'wb');
+        if ($stream === false) throw new RuntimeException('Cannot open temporary storage.');
+        try {
+            $length = strlen($encoded);
+            for ($written = 0; $written < $length; $written += $count) {
+                $count = fwrite($stream, substr($encoded, $written));
+                if ($count === false || $count === 0) throw new RuntimeException('Incomplete poll storage write.');
+            }
+            if (!fflush($stream)) throw new RuntimeException('Cannot flush poll storage.');
+            if (function_exists('fsync') && !fsync($stream)) throw new RuntimeException('Cannot sync poll storage.');
+        } finally {
+            if (!fclose($stream)) throw new RuntimeException('Cannot close poll storage.');
+        }
+        $performReplace = $replace ?? static fn(string $from, string $to): bool => rename($from, $to);
+        if (!$performReplace($temp, $path)) throw new RuntimeException('Cannot replace poll storage.');
+    } finally {
+        if (is_file($temp)) unlink($temp);
+    }
+}
+
 /** All POC readers and writers use one stable lock, independent of the replaced data file. */
 function with_polls(callable $action, bool $write = false): mixed {
     $path = data_path();
@@ -25,23 +58,7 @@ function with_polls(callable $action, bool $write = false): mixed {
         $result = $action($data);
         if ($write) {
             $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            $temp = tempnam($directory, '.polls-');
-            if ($temp === false) throw new RuntimeException('Cannot create temporary storage.');
-            try {
-                chmod($temp, 0600);
-                $stream = fopen($temp, 'wb');
-                if ($stream === false) throw new RuntimeException('Cannot open temporary storage.');
-                try {
-                    $length = strlen($encoded);
-                    for ($written = 0; $written < $length; $written += $count) {
-                        $count = fwrite($stream, substr($encoded, $written));
-                        if ($count === false || $count === 0) throw new RuntimeException('Incomplete poll storage write.');
-                    }
-                    if (!fflush($stream)) throw new RuntimeException('Cannot flush poll storage.');
-                    if (function_exists('fsync') && !fsync($stream)) throw new RuntimeException('Cannot sync poll storage.');
-                } finally { fclose($stream); }
-                if (!rename($temp, $path)) throw new RuntimeException('Cannot replace poll storage.');
-            } finally { if (is_file($temp)) unlink($temp); }
+            write_poll_file($path, $encoded);
         }
         return $result;
     } finally { flock($lock, LOCK_UN); fclose($lock); }
