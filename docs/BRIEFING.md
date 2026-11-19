@@ -1,10 +1,10 @@
-# EasyPoll — Developer Briefing
+# NoxPoll — Developer Briefing
 
-> **Status:** Initial collaboration and development contract, 2026-11-18. EasyPoll is a working title. The product is in the concept phase; no application architecture, deployment pipeline or runtime has been approved.
+> **Status:** Initial collaboration and development contract, 2026-11-18. NoxPoll is the selected product name. The product is in the concept phase; no application architecture, deployment pipeline or runtime has been approved.
 
 ## 1. Purpose and authority
 
-This is the primary onboarding and collaboration reference for human and AI contributors to EasyPoll. It records **how we work**, rather than duplicating detailed product requirements.
+This is the primary onboarding and collaboration reference for human and AI contributors to NoxPoll. It records **how we work**, rather than duplicating detailed product requirements.
 
 - [`../README.md`](../README.md) gives the concise product introduction and current public-facing project status.
 - [`PRODUCT_VISION.md`](PRODUCT_VISION.md) owns detailed product decisions, MVP intent, future directions and unresolved questions. Do not duplicate those details here.
@@ -92,7 +92,7 @@ The project currently has a private GitHub repository with a `main` branch. A br
 - **Centralized styling.** Avoid inline CSS and ad hoc styling logic; use shared styles/tokens once the frontend structure is approved.
 - **Security and privacy by design.** Never equate a participant's display name with authorization. Protect host administration and response editing appropriately; validate untrusted inputs server-side when a backend exists, and never expose secrets in repositories, URLs unintentionally, logs or reports.
 - **Free-first operation.** Reuse existing hosting where sensible and avoid unnecessary recurring infrastructure cost. The exact technology and operational architecture remain open.
-- **Independent tools.** EasyPoll must work without EasyTimer or Planning Poker. Shared visual principles and future interoperable data contracts are desirable; shared runtime dependencies are not presumed.
+- **Independent tools.** NoxPoll must work without EasyTimer or Planning Poker. Shared visual principles and future interoperable data contracts are desirable; shared runtime dependencies are not presumed.
 
 ## 6. UX, accessibility and localization
 
