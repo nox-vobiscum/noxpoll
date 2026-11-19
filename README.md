@@ -1,10 +1,10 @@
-# EasyPoll (working title)
+# NoxPoll
 
 **Simple polls. Thoughtful decisions.**
 
-EasyPoll is the working title for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
+NoxPoll is the selected product name for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
 
-> **Status — concept only (2026-11-18).** No application has been implemented or deployed. Product name, technology, domain and release plan are not final.
+> **Status — concept only (2026-11-18).** No application has been implemented or deployed. The product name is NoxPoll. Technology, domain and release plan are not final.
 
 ## Starting point
 
@@ -16,9 +16,9 @@ This describes a **product goal**, not shipped functionality. Exact flows and ed
 
 The longer-term product concept supports multiple questions of different types in one poll—for example, availability, location preferences and music requests. Potential additions include point allocation for prioritization, personally conditional questions and options, and facilitator-controlled live polling with a presentation view.
 
-EasyPoll should remain useful **on its own**, whether a poll is answered over several days or used during a live event. It may also be linked from an EasyTimer workshop rundown. Deeper integrations, such as viewing poll results inside EasyTimer, are future possibilities, not current commitments.
+NoxPoll should remain useful **on its own**, whether a poll is answered over several days or used during a live event. It may also be linked from an EasyTimer workshop rundown. Deeper integrations, such as viewing poll results inside EasyTimer, are future possibilities, not current commitments.
 
-The product direction favors low-friction defaults, a modular but modest design, and a visual language related to EasyTimer while keeping its own identity.
+The product direction favors low-friction defaults, a modular but modest design, and a visual language related to EasyTimer while keeping its own independent identity. The name does not require an “Easy” or “RBS” prefix.
 
 ## Documentation
 
@@ -34,8 +34,8 @@ The product vision owns **what and why**; the developer briefing owns **how we w
 - [EasyTimer](https://easytimer.at/) — workshop rundown planning and timeboxing.
 - [RBS' Planning Poker](https://planning-poker.at/) — collaborative estimation.
 
-EasyPoll is an independent project. Other polling tools are used only as functional research references; no proprietary code, branding, copy or distinctive design is to be reused.
+NoxPoll is an independent project. Other polling tools are used only as functional research references; no proprietary code, branding, copy or distinctive design is to be reused.
 
 ---
 
-*“EasyPoll” and “Best of all worlds, sharply consolidated” are provisional working language, not final public branding or claims.*
+*“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Domain, logo and tagline remain undecided.*
