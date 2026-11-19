@@ -15,7 +15,7 @@ Internal product direction: **“Best of all worlds, sharply consolidated.”** 
 
 ### Product identity
 
-NoxPoll is the chosen independent brand; the existing GitHub repository remains `nox-vobiscum/easypoll` until its separately authorized rename. The local development directory remains `D:\dev\noxpoll`.
+NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/noxpoll`. The local development directory remains `D:\dev\noxpoll`.
 
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
