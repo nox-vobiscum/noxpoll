@@ -15,7 +15,7 @@ Internal product direction: **“Best of all worlds, sharply consolidated.”** 
 
 ### Product identity
 
-NoxPoll is the chosen independent brand; the existing GitHub repository remains `nox-vobiscum/easypoll` until its separately authorized rename. The local development directory remains `D:\\dev\\noxpoll`.
+NoxPoll is the chosen independent brand; the existing GitHub repository remains `nox-vobiscum/easypoll` until its separately authorized rename. The local development directory remains `D:\dev\noxpoll`.
 
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
@@ -241,7 +241,7 @@ NoxPoll also supports completely independent spontaneous and planned usage witho
 
 ### 10.3 Integration stages
 
-1. **Initial — links:** Add an NoxPoll participant link to EasyTimer phase notes/resources. No backend integration required.
+1. **Initial — links:** Add a NoxPoll participant link to EasyTimer phase notes/resources. No backend integration required.
 2. **Possible later — contextual display:** Show poll status or a compact result overlay within EasyTimer/Facilitator Panel.
 3. **Possible later — structured exchange:** Allow importing poll results into workshop notes or exchanging data through a documented API/export format.
 
