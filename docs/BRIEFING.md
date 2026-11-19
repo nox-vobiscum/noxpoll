@@ -149,7 +149,7 @@ Documentation is part of the product and its definition of done, not optional cl
 
 ## 9. Boundaries and current unknowns
 
-As of this briefing, considering the experimental POC-001 source on `poc/initial-scheduling`:
+As of 2026-11-19, considering the experimental POC-001 source on `poc/initial-scheduling-reviewed` and the POC-001R review fixes on `fix/poc-001r-review`:
 
 - **Confirmed product direction:** scheduling poll as MVP; longer-term mixed question types, cumulative point voting, personal conditional rules, optional live presentation and loose linking into the Facilitator Toolbox.
 - **Not yet decided for production:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, long-term branching strategy, automated test stack and CI/CD. The POC's PHP/file-store choice is exploratory, not a permanent architecture commitment.

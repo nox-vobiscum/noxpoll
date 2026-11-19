@@ -50,6 +50,16 @@ if __name__ == '__main__':
         else: raise RuntimeError('Server not ready')
         host=client(); page,_=get(host)
         assert_contains(page,'Umfrage erstellen')
+        # Invalid calendar dates must fail without redirecting to a new poll.
+        page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Invalid leap day','dates':'["2030-02-29"]'})
+        assert_contains(page, 'Invalid calendar date.')
+        assert urllib.parse.urlsplit(url).path == '/'
+        page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
+        assert_contains(page, 'Dates must be in the future.')
+        assert urllib.parse.urlsplit(url).path == '/'
+        page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Empty dates','dates':'[]'})
+        assert_contains(page, 'Please choose 1–24 dates.')
+        assert urllib.parse.urlsplit(url).path == '/'
         page,url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Test meeting','description':'Bring snacks','dates':'["2030-06-05","2030-06-07"]'})
         assert_contains(page,'Test meeting')
         assert_contains(page,'Privater Verwaltungslink')
@@ -89,7 +99,7 @@ if __name__ == '__main__':
         page,_=get(host,'/?poll='+pid+'&manage='+token)
         page,_=post(host,'/?poll='+pid+'&manage='+token,{'csrf':csrf(page),'action':'close','closed':'0'})
         assert_contains(page,'Umfrage schließen')
-        print('PASS: create, distinct links, 2 participants, edit without duplicate, totals, invalid votes, closed writes, host close/reopen, invalid host token')
+        print('PASS: date bounds, create, distinct links, 2 participants, edit without duplicate, totals, invalid votes, closed writes, host close/reopen, invalid host token')
     finally:
         server.terminate()
         try: server.communicate(timeout=3)

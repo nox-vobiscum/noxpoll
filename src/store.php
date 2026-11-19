@@ -6,26 +6,45 @@ function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes
 function token_hash(string $token): string { return hash('sha256', $token); }
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[a-f0-9]{24}$/D', $id); }
 
-/** Exclusive file lock for all mutations. No public directory contains poll data. */
+/** All POC readers and writers use one stable lock, independent of the replaced data file. */
 function with_polls(callable $action, bool $write = false): mixed {
     $path = data_path();
-    if (!is_dir(dirname($path))) mkdir(dirname($path), 0700, true);
-    $file = fopen($path, 'c+');
-    if (!$file) throw new RuntimeException('Storage unavailable.');
-    if (!flock($file, $write ? LOCK_EX : LOCK_SH)) { fclose($file); throw new RuntimeException('Storage busy.'); }
+    $directory = dirname($path);
+    if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        throw new RuntimeException('Storage directory unavailable.');
+    }
+    $lock = fopen($path.'.lock', 'c');
+    if ($lock === false) throw new RuntimeException('Storage lock unavailable.');
     try {
-        rewind($file);
-        $raw = stream_get_contents($file);
-        $data = $raw === '' ? [] : json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        if (!flock($lock, $write ? LOCK_EX : LOCK_SH)) throw new RuntimeException('Storage busy.');
+        $exists = is_file($path);
+        $raw = $exists ? file_get_contents($path) : '';
+        if ($raw === false || ($exists && $raw === '')) throw new RuntimeException('Cannot read valid poll storage.');
+        $data = !$exists ? [] : json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($data)) throw new RuntimeException('Invalid poll storage.');
         $result = $action($data);
         if ($write) {
-            rewind($file); ftruncate($file, 0);
-            fwrite($file, json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
-            fflush($file);
+            $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $temp = tempnam($directory, '.polls-');
+            if ($temp === false) throw new RuntimeException('Cannot create temporary storage.');
+            try {
+                chmod($temp, 0600);
+                $stream = fopen($temp, 'wb');
+                if ($stream === false) throw new RuntimeException('Cannot open temporary storage.');
+                try {
+                    $length = strlen($encoded);
+                    for ($written = 0; $written < $length; $written += $count) {
+                        $count = fwrite($stream, substr($encoded, $written));
+                        if ($count === false || $count === 0) throw new RuntimeException('Incomplete poll storage write.');
+                    }
+                    if (!fflush($stream)) throw new RuntimeException('Cannot flush poll storage.');
+                    if (function_exists('fsync') && !fsync($stream)) throw new RuntimeException('Cannot sync poll storage.');
+                } finally { fclose($stream); }
+                if (!rename($temp, $path)) throw new RuntimeException('Cannot replace poll storage.');
+            } finally { if (is_file($temp)) unlink($temp); }
         }
         return $result;
-    } finally { flock($file, LOCK_UN); fclose($file); }
+    } finally { flock($lock, LOCK_UN); fclose($lock); }
 }
 
 function create_poll(string $title, string $description, array $dates): array {
@@ -44,7 +63,11 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof)
         if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
         $poll = &$polls[$pollId];
         if ($poll['closed']) throw new DomainException('This poll is closed.');
-        if (count($votes) !== count($poll['dates'])) throw new DomainException('Invalid vote set.');
+        $submittedDates = array_keys($votes);
+        $expectedDates = $poll['dates'];
+        sort($submittedDates);
+        sort($expectedDates);
+        if ($submittedDates !== $expectedDates) throw new DomainException('Invalid vote set.');
         foreach ($poll['dates'] as $date) {
             if (!isset($votes[$date]) || !in_array($votes[$date], ['yes','maybe','no'], true)) {
                 throw new DomainException('Invalid vote set.');
