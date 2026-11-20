@@ -56,7 +56,7 @@ These are verified *local* reductions, not evidence of production readiness.
 
 ## Branding integration follow-up (2026-11-20)
 
-- **BRAND-POC-001:** The product and primary repository documentation are NoxPoll, but the experimental PHP UI and internal browser-storage names still say easyPoll/ep. Keep this as an explicit **release blocker** until a separate minimal UI/identifier brand-alignment change with parity tests is accepted. Do not treat this integration as authorization to change architecture.
+- **BRAND-POC-001 — Resolved by MVP-001B branding slices:** The experimental PHP UI and internal browser/storage identifiers now use NoxPoll naming. The Product Owner confirmed there is no production legacy data to preserve, so no compatibility migration or old-key fallback is required before the first public release. This resolution does not authorize deployment or relax the other release blockers.
 
 ## Rules
 

@@ -38,10 +38,10 @@ def assert_contains(text, term):
     assert term in text, f'Expected {term!r}'
 
 if __name__ == '__main__':
-    directory = tempfile.TemporaryDirectory(prefix='easypoll-test-')
+    directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
     storage = Path(directory.name)/'polls.json'
     environment = os.environ.copy()
-    environment['EASYPOLL_DATA_PATH'] = str(storage)
+    environment['NOXPOLL_DATA_PATH'] = str(storage)
     server=subprocess.Popen(['php','-S',f'127.0.0.1:{PORT}','-t','public','public/router.php'],cwd=BASE,env=environment,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     try:
         for _ in range(40):

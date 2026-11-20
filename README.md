@@ -44,7 +44,9 @@ NoxPoll is an independent project. Other polling tools are used only as function
 
 ## Experimental local prototype
 
-The prototype remains intentionally smaller than the product vision; it currently shows the legacy **easyPoll** UI label. Updating the UI brand to **NoxPoll** is a separate, mandatory follow-up before any public release. This is an integration of experimental code, **not a rollback of the agreed NoxPoll product name**.
+The prototype remains intentionally smaller than the product vision. Its visible brand and internal browser/storage identifiers now use NoxPoll naming. Browser preferences use `noxpoll-theme` and `noxpoll_lang`; participant response cookies use `noxpoll_v_`; the optional data-path environment variable is `NOXPOLL_DATA_PATH`. The default data file remains `var/polls.json`.
+
+No compatibility migration is needed before the first public release: the Product Owner confirmed that no production legacy data exists. The new identifiers are used directly, with no legacy-key fallback.
 
 From the repository root, with PHP 8.1+:
 
