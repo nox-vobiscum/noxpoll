@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/src/store.php';
+header('Content-Type: text/html; charset=utf-8');
+header('Referrer-Policy: no-referrer');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','use_strict_mode'=>true]);
+if (!isset($_SESSION['csrf'])) $_SESSION['csrf'] = new_token();
+function h(string $str): string { return htmlspecialchars($str, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
+function current_url(): string {
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    if (!preg_match('/^[a-zA-Z0-9.:-]+$/D', $host)) $host='localhost';
+    return ($secure?'https':'http').'://'.$host.'/';
+}
+function move(string $to): never { header('Location: '.$to, true, 303); exit; }
+function csrf_ok(): bool { return isset($_POST['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'], $_POST['csrf']); }
+function cleaned_text(mixed $v, int $max): string { return is_string($v) ? mb_trim_safe(substr(trim($v),0,$max)) : ''; }
+function mb_trim_safe(string $s): string { return trim($s); }
+function valid_dates(mixed $submitted): array {
+    if (!is_string($submitted)) throw new DomainException('No dates supplied.');
+    $dates = json_decode($submitted,true);
+    if (!is_array($dates) || count($dates)<1 || count($dates)>24) throw new DomainException('Please choose 1–24 dates.');
+    $unique=[];
+    foreach ($dates as $date) {
+        if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) throw new DomainException('Invalid date.');
+        [$y,$m,$d]=array_map('intval',explode('-',$date));
+        if (!checkdate($m,$d,$y)) throw new DomainException('Invalid calendar date.');
+        if ($date < gmdate('Y-m-d')) throw new DomainException('Dates must be in the future.');
+        $unique[$date]=true;
+    }
+    $result=array_keys($unique); sort($result); return $result;
+}
+function locale(): string { return ($_GET['lang']??$_COOKIE['ep_lang']??'de')==='en'?'en':'de'; }
+$language=locale();
+if (isset($_GET['lang'])) setcookie('ep_lang',$language,['expires'=>time()+31536000,'path'=>'/','samesite'=>'Lax']);
+$copy=[
+ 'de'=>['brand'=>'easyPoll','new'=>'Neue Umfrage','intro'=>'Finde einen Termin. Ganz einfach.','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Vielleicht','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','back'=>'Neue Umfrage erstellen','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person wählt Ja, Vielleicht oder Nein pro Termin.','people'=>'Personen','daysCount'=>'Termine'],
+ 'en'=>['brand'=>'easyPoll','new'=>'New poll','intro'=>'Find a date. Without the hassle.','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'Maybe','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person votes Yes, Maybe or No on every date.','people'=>'people','daysCount'=>'dates']
+];
+$t=$copy[$language]; $pollId=is_string($_GET['poll']??null)?$_GET['poll']:'';
+$manage=is_string($_GET['manage']??null)?$_GET['manage']:'';
+$poll=find_poll($pollId); $isHost=$poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage));
+$proof=$poll ? ($_COOKIE['ep_v_'.$pollId]??null) : null;
+$existing=null;
+if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
+$error='';$created=null;
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    try {
+        if (!csrf_ok()) throw new DomainException('Session expired; reload the page.');
+        $action=$_POST['action']??'';
+        if ($action==='create') {
+            $title=cleaned_text($_POST['title']??'',110);
+            $description=cleaned_text($_POST['description']??'',800);
+            if ($title==='') throw new DomainException('Please enter a title.');
+            $dates=valid_dates($_POST['dates']??null);
+            [$id,$admin]=create_poll($title,$description,$dates);
+            move('/?poll='.$id.'&manage='.$admin.'&created=1');
+        }
+        if (!$poll) throw new DomainException('Poll not found.');
+        if ($action==='vote') {
+            $name=cleaned_text($_POST['name']??'',60);
+            if ($name==='') throw new DomainException('Please enter your name.');
+            $votes=$_POST['vote']??[];
+            if (!is_array($votes) || count($votes)!==count($poll['dates'])) throw new DomainException('Please answer each date.');
+            $validated=[];
+            foreach ($poll['dates'] as $date) {
+                if (!isset($votes[$date]) || !in_array($votes[$date],['yes','maybe','no'],true)) throw new DomainException('Please answer each date.');
+                $validated[$date]=$votes[$date];
+            }
+            $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null);
+            setcookie('ep_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off','samesite'=>'Lax']);
+            move('/?poll='.$pollId.'&saved=1');
+        }
+        if ($action==='close') {
+            if (!$isHost) throw new DomainException('Not authorized.');
+            set_closed($pollId,$manage,($_POST['closed']??'')==='1');
+            move('/?poll='.$pollId.'&manage='.$manage);
+        }
+        throw new DomainException('Unknown action.');
+    } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():$t['error']; }
+    if ($pollId) { $poll=find_poll($pollId); }
+}
+$counts=$poll?tally($poll):[];
+function date_label(string $date, string $language): string {
+    $dt=new DateTimeImmutable($date.' 12:00:00',new DateTimeZone('UTC'));
+    $days=$language==='de'?['So','Mo','Di','Mi','Do','Fr','Sa']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    $months=$language==='de'?['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return $days[(int)$dt->format('w')].', '.(int)$dt->format('j').'. '.$months[(int)$dt->format('n')-1].' '.$dt->format('Y');
+}
+?>
+<!doctype html>
+<html lang="<?=h($language)?>" data-theme="system">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?=h($poll?$poll['title'].' · easyPoll':'easyPoll — '.$t['intro'])?></title>
+<link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script>
+</head>
+<body data-lang="<?=h($language)?>">
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><a href="/" class="brand" aria-label="easyPoll home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="7" width="24" height="21" rx="4"/><path d="M10 4v7M22 4v7M4 14h24"/><path d="m11 21 4 4 7-8"/></svg></span>easyPoll<span class="brand-dot">.</span></a><div class="nav"><a class="nav-new" href="/"><?=h($t['new'])?></a><div class="menu-wrap"><button id="menu-button" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" class="menu" hidden><div class="menu-label">Language / Sprache</div><div class="menu-row"><a href="?<?=h(http_build_query(array_merge($_GET,['lang'=>'de'])))?>" lang="de">DE</a><a href="?<?=h(http_build_query(array_merge($_GET,['lang'=>'en'])))?>" lang="en">EN</a></div><div class="menu-label">Theme</div><div class="menu-row"><button type="button" data-theme-option="light">Light</button><button type="button" data-theme-option="dark">Dark</button><button type="button" data-theme-option="system">System</button></div></div></div></div></header>
+<main id="main" class="main">
+<?php if($error): ?><div role="alert" class="alert"><?=h($error)?></div><?php endif; ?>
+<?php if(!$pollId): ?>
+<section class="hero"><div class="eyebrow">THE FACILITATOR TOOLBOX <span>·</span> POC</div><h1><?=h($t['intro'])?></h1><p><?=h($t['lead'])?></p></section>
+<section class="surface create"><div class="section-head"><span class="step">01</span><div><h2><?=h($t['create'])?></h2><p><?=h($t['pickHint'])?></p></div></div>
+<form method="post" id="create-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="dates" id="date-values" value="[]">
+<div class="fields"><label for="title"><?=h($t['title'])?></label><input id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>"><label for="description"><?=h($t['description'])?></label><textarea id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['descriptionPlaceholder'])?>"></textarea></div>
+<div class="calendar-area"><div class="cal-card"><div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>">‹</button><h3 id="cal-month"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>">›</button></div><div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>"></div></div><div class="selected-panel"><h3><?=h($t['picked'])?> <span id="selected-count" class="count-pill">0</span></h3><p id="empty-dates" class="muted"><?=h($t['noDates'])?></p><div id="selected-dates" class="chips"></div><div class="selected-footer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><?=h($t['pickHint'])?></div></div></div><div class="form-footer"><button class="primary" type="submit" id="create-button" disabled><?=h($t['formCreate'])?> <span aria-hidden="true">→</span></button></div></form></section>
+<?php elseif(!$poll): ?><section class="surface center"><h1><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"><?=h($t['back'])?></a></section>
+<?php else: ?>
+<div class="poll-heading"><div class="eyebrow"><?=h($poll['closed']?$t['closed']:$t['vote'])?></div><h1><?=h($poll['title'])?></h1><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?><div class="meta"><span>▦ <?=count($poll['dates']).' '.h($t['daysCount'])?></span><span>◎ <?=count($poll['voters']).' '.h($t['people'])?></span></div></div>
+<?php if(isset($_GET['created']) && $isHost): ?><section class="surface host-links"><div class="section-head"><span class="step">✓</span><div><h2><?=h($t['share'])?></h2><p><?=h($t['saveLinks'])?></p></div></div><label><?=h($t['participant'])?></label><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><label><?=h($t['manage'])?></label><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId.'&manage='.$manage)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><a class="minor-link" href="/?poll=<?=h($pollId)?>"><?=h($t['openPoll'])?> →</a></section><?php endif; ?>
+<?php if($isHost): ?><section class="host-panel"><div><strong><?=h($t['manageLabel'])?></strong><span><?=h($t['secret'])?></span></div><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="close"><input type="hidden" name="closed" value="<?=$poll['closed']?'0':'1'?>"><button type="submit" class="secondary"><?=h($poll['closed']?$t['reopen']:$t['close'])?></button></form></section><?php endif; ?>
+<section class="surface votes"><div class="section-head"><span class="step">01</span><div><h2><?=h($t['vote'])?></h2><p><?=h($t['how'])?></p></div></div>
+<?php if(isset($_GET['saved'])): ?><div class="success" role="status"><?=h($t['saved'])?></div><?php endif; ?>
+<?php if($poll['closed']): ?><div class="alert"><?=h($t['closed'])?></div><?php else: ?>
+<form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="vote"><div class="fields"><label for="name"><?=h($t['name'])?></label><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['namePlaceholder'])?>" value="<?=h($existing['name']??'')?>"></div>
+<div class="vote-grid"><div class="vote-grid-heading"><span><?=h($t['dates'])?></span><span><?=h($t['yes'])?></span><span><?=h($t['maybe'])?></span><span><?=h($t['no'])?></span></div>
+<?php foreach($poll['dates'] as $i=>$date): ?><fieldset class="vote-row"><legend class="sr-only"><?=h(date_label($date,$language))?></legend><span class="vote-date"><?=h(date_label($date,$language))?></span><?php foreach(['yes','maybe','no'] as $kind): ?><label class="vote-choice <?=$kind?>"><input aria-label="<?=h(date_label($date,$language).' · '.$t[$kind])?>" type="radio" name="vote[<?=h($date)?>]" value="<?=$kind?>" <?=($existing['votes'][$date]??'')===$kind?'checked':''?> required><span aria-hidden="true"><?=['yes'=>'✓','maybe'=>'?','no'=>'×'][$kind]?></span></label><?php endforeach; ?></fieldset><?php endforeach; ?></div>
+<div class="form-footer"><button type="submit" class="primary"><?=h($existing?$t['update']:$t['save'])?> <span aria-hidden="true">→</span></button></div></form><?php endif; ?></section>
+<section class="surface results"><div class="section-head"><span class="step">02</span><div><h2><?=h($t['results'])?></h2><p><?=count($poll['voters']).' '.h($t['people'])?></p></div></div>
+<?php if(count($poll['voters'])===0): ?><p class="muted"><?=h($t['none'])?></p><?php else: ?><div class="result-list"><?php foreach($poll['dates'] as $date): $n=$counts[$date]; $total=array_sum($n); ?><div class="result-item"><div class="result-title"><strong><?=h(date_label($date,$language))?></strong><span><strong><?=$n['yes']?></strong> <?=h($t['yes'])?> · <?=$n['maybe']?> <?=h($t['maybe'])?> · <?=$n['no']?> <?=h($t['no'])?></span></div><div class="bars" aria-hidden="true"><?php foreach(['yes','maybe','no'] as $kind): ?><progress class="bar-<?=$kind?>" max="<?=max(1,$total)?>" value="<?=$n[$kind]?>"></progress><?php endforeach; ?></div></div><?php endforeach; ?></div><?php endif; ?></section>
+<div class="poll-share"><span><?=h($t['share'])?></span><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div></div>
+<?php endif; ?></main><footer>easyPoll · Proof of concept · Facilitator Toolbox</footer>
+<script type="application/json" id="ui-dictionary"><?=json_encode(['months'=>$t['months'],'weekdays'=>$t['weekdays'],'none'=>$t['noDates'],'copied'=>$t['copied']], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+</body></html>
