@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function data_path(): string { return getenv('EASYPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
+function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
 function token_hash(string $token): string { return hash('sha256', $token); }
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[a-f0-9]{24}$/D', $id); }

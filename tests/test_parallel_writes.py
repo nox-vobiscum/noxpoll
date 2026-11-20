@@ -11,7 +11,7 @@ PHP = r"""require 'src/store.php'; create_poll('Parallel test', '', ['2030-06-05
 
 def writer(storage):
     env = os.environ.copy()
-    env["EASYPOLL_DATA_PATH"] = str(storage)
+    env["NOXPOLL_DATA_PATH"] = str(storage)
     result = subprocess.run(
         ["php", "-r", PHP], cwd=ROOT, env=env,
         capture_output=True, text=True, timeout=25, check=False,
@@ -20,7 +20,7 @@ def writer(storage):
         raise RuntimeError(f"PHP writer failed: {result.stderr.strip()}")
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="easypoll-concurrency-") as directory:
+    with tempfile.TemporaryDirectory(prefix="noxpoll-concurrency-") as directory:
         storage = Path(directory) / "polls.json"
         expected = 20
         with ThreadPoolExecutor(max_workers=8) as executor:

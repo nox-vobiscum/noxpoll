@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 // Run from the repository root: php tests/store.php
-$directory = sys_get_temp_dir().'/easypoll-store-'.bin2hex(random_bytes(8));
+$directory = sys_get_temp_dir().'/noxpoll-store-'.bin2hex(random_bytes(8));
 if (!mkdir($directory, 0700)) throw new RuntimeException('Cannot create test directory.');
 $path = $directory.'/polls.json';
-putenv('EASYPOLL_DATA_PATH='.$path);
+putenv('NOXPOLL_DATA_PATH='.$path);
 require dirname(__DIR__).'/src/store.php';
 
 function verify(bool $condition, string $message): void {
