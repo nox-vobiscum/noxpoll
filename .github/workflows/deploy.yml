@@ -1,0 +1,94 @@
+name: Deploy noxpoll.at (FTPS)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noxpoll-production
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    name: Verify and deploy application
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check PHP and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l public/index.php
+          php -l public/router.php
+          php -l src/store.php
+          node --check public/assets/app.js
+
+      - name: Run isolated regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          php tests/store.php
+          python3 tests/test_parallel_writes.py
+          python3 tests/smoke.py
+          python3 tests/test_deploy_package.py
+
+      - name: Package reviewed runtime files only
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/deploy/package.sh "$RUNNER_TEMP/noxpoll-release"
+          (cd "$RUNNER_TEMP/noxpoll-release" && find . -type f | LC_ALL=C sort)
+
+      - name: Check production FTPS configuration
+        if: vars.NOXPOLL_DEPLOY_ENABLED == 'true'
+        shell: bash
+        env:
+          FTPS_HOST: ${{ secrets.NOXPOLL_FTPS_HOST }}
+          FTPS_USER: ${{ secrets.NOXPOLL_FTPS_USER }}
+          FTPS_PASSWORD: ${{ secrets.NOXPOLL_FTPS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FTPS_HOST" || -z "$FTPS_USER" || -z "$FTPS_PASSWORD" ]]; then
+            echo '::error::One or more NOXPOLL_FTPS_* secrets are missing.'
+            exit 1
+          fi
+
+      - name: Strict FTPS deployment (enabled after separate production GO)
+        if: vars.NOXPOLL_DEPLOY_ENABLED == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.NOXPOLL_FTPS_HOST }}
+          username: ${{ secrets.NOXPOLL_FTPS_USER }}
+          password: ${{ secrets.NOXPOLL_FTPS_PASSWORD }}
+          local-dir: ${{ runner.temp }}/noxpoll-release/
+          # The dedicated FTP account is jailed to NoxPoll's project root.
+          server-dir: /
+          protocol: ftps
+          port: 21
+          security: strict
+          state-name: .noxpoll-ftps-state.json
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            var/**
+            **/var/**
+
+      - name: Explain skipped transfer
+        if: vars.NOXPOLL_DEPLOY_ENABLED != 'true'
+        run: |
+          echo 'Runtime checks passed. FTP transfer remains disabled until separate production approval.'
+          echo 'Deploy skipped: NOXPOLL_DEPLOY_ENABLED is not true.' >> "$GITHUB_STEP_SUMMARY"

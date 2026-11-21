@@ -28,6 +28,7 @@ Project knowledge is maintained in the repository rather than relying on past ch
 - **[Developer briefing](docs/BRIEFING.md)** — collaboration rules, language conventions, repository authority, testing expectations and approval gates.
 - **[POC-001 test and scope reference](docs/POC_001.md)** — local execution, tested behaviors, limitations, and Windows verification.
 - **[Technical debt register](docs/TECHNICAL_DEBT.md)** — open release blockers and risk boundaries.
+- **[Deployment guide](docs/DEPLOYMENT.md)** — prepared main-path-filtered FTPS workflow and production safety gate.
 
 The product vision owns **what and why**; the developer briefing owns **how we work**. Implementation, architecture, backlog and release documentation will be added only when needed.
 

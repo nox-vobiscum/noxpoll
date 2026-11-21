@@ -24,7 +24,7 @@ This register captures technical and operational risk without turning deferred p
 | TD-009 | No automated browser UI/accessibility suite or independent mobile acceptance. | Add keyboard, responsive, theme, DE/EN and date-picker browser tests. |
 | TD-010 | PHP handlers, translations and HTML share one large `public/index.php` file. | Split only when a concrete change justifies a small, test-backed extraction. |
 | TD-011 | Calendar dates are local browser days, but the server currently compares with the UTC calendar day; day-boundary differences are possible. Invalid/missing/past dates now have HTTP regression coverage, but no approved global timezone policy. | Decide whether a date means the poll owner's, participant's or explicit poll timezone's calendar date; then implement and test midnight boundaries. |
-| TD-012 | No CI, deployment pipeline or staging environment exists for this POC branch. | Agree on a deployment model and implement checks before public rollout. |
+| TD-012 | An FTPS GitHub Actions pipeline is prepared with tests, runtime-only `main` triggers, package allowlisting, and a disabled-by-default production gate. It is **not validated on All-Inkl or approved for live release**. | Review and test CI, verify dedicated FTP root, FTPS, webroot, storage and privacy controls; explicitly enable after production approval. |
 
 ## Already reduced during the initial import
 
