@@ -19,10 +19,9 @@ Under repository **Settings → Secrets and variables → Actions** configure:
 | Secret | `NOXPOLL_FTPS_HOST` | All-Inkl FTPS host with a valid TLS certificate |
 | Secret | `NOXPOLL_FTPS_USER` | Dedicated technical FTP user limited to the NoxPoll directory |
 | Secret | `NOXPOLL_FTPS_PASSWORD` | Strong, unique password |
-| Variable | `NOXPOLL_FTPS_SERVER_DIR` | The absolute **FTP account-relative project root** (leading/trailing slash). Use `/` only if the FTP user's root is already the NoxPoll project directory. |
 | Variable | `NOXPOLL_DEPLOY_ENABLED` | Leave **unset/false initially**. Only set `true` after an explicit production-release GO. |
 
-The FTP destination must contain `public/`, `src/` and server-writable `var/` as siblings. Point the domain document root only at `public/` (not the project root). Verify the FTP user cannot reach other hosted projects. The upload deliberately excludes `var/`, development documentation, tests, and all secrets.
+The dedicated FTP account is restricted to the NoxPoll **project root**, so the workflow uses the constant `server-dir: /`. No destination-path variable is needed. Confirm that `/` in this FTP login contains or can contain `public/`, `src/`, and server-writable `var/` as siblings. **If `/` is already the public web document root instead, do not enable deployment:** the current runtime package would make `src/` web-accessible. The domain document root must point only at the project's `public/` child. Verify the FTP user cannot reach other hosted projects. The upload deliberately excludes `var/`, development documentation, tests, and all secrets.
 
 ## Safety and first activation
 
