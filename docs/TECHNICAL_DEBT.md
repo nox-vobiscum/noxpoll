@@ -9,7 +9,7 @@ This register captures technical and operational risk without turning deferred p
 | ID | Area | Risk / observed limitation | Required decision or mitigation |
 | --- | --- | --- | --- |
 | TD-001 | Abuse prevention | Anyone can create polls and submit votes; no rate limits, quotas or bot defenses. Unbounded records can exhaust shared hosting storage. | Define abuse controls, storage limits and realistic quotas before public access. |
-| TD-002 | Data lifecycle and privacy | Names and votes persist indefinitely in a JSON file; no deletion, retention policy or user-facing privacy information. | Define data minimization, retention, deletion, backups and public information pages. |
+| TD-002 | Data lifecycle and privacy | Names and votes persist indefinitely in a JSON file. The named results matrix intentionally exposes names and per-date availability to anyone with the participant link, which can be forwarded; the UI now discloses this before voting, but there is no deletion, retention policy or complete privacy information. | Define data minimization, retention, deletion, backups and public information pages; ensure the disclosure matches the final privacy policy. |
 | TD-003 | Storage durability | **Partially mitigated in POC-001R:** all cooperative readers/writers lock a stable separate `.lock` file, and updates write to a temporary file before rename. Corruption is rejected rather than reset. Still no backup/restore, no database, and crash/power-loss guarantees or rename behavior have not been validated on Windows/All-Inkl. | Verify atomic replacement on target hosting, verify concurrency on Windows/All-Inkl and high-load behavior, provide backup/restore and storage limits before public deployment. |
 | TD-004 | Authorization and recovery | Host power is a bearer token in a URL; no rotation or recovery. A per-browser vote cookie can be lost; other browsers can submit duplicates. | Define secure owner/participant identity, revocation, recovery and duplicate/multi-device policy. |
 | TD-005 | Secrets and deployment | HTTPS, proxy handling, cookie security and referrer/header behavior have not been verified on real hosting. | Validate secure transport, HTTP headers, host validation, secrets/logging and staging setup. |
@@ -21,7 +21,7 @@ This register captures technical and operational risk without turning deferred p
 | ID | Gap | Next step |
 | --- | --- | --- |
 | TD-008 | A Linux test now runs 20 independent PHP writer processes with isolated data; all 20 records survive. **Still open:** target-hosting concurrency, simultaneous HTTP requests, lock failure behavior under load and backup/recovery. | Verify real concurrent requests on Windows/All-Inkl and transactional behavior on the final storage backend. |
-| TD-009 | No automated browser UI/accessibility suite or independent mobile acceptance. | Add keyboard, responsive, theme, DE/EN and date-picker browser tests. |
+| TD-009 | No automated browser UI/accessibility suite or independent mobile acceptance. The results matrix has semantic headers, text labels and a keyboard-focusable horizontal scroll region, but these have not had real-browser accessibility/mobile acceptance. | Add or perform keyboard, responsive matrix scrolling, theme, DE/EN and date-picker browser checks. |
 | TD-010 | PHP handlers, translations and HTML share one large `public/index.php` file. | Split only when a concrete change justifies a small, test-backed extraction. |
 | TD-011 | Calendar dates are local browser days, but the server currently compares with the UTC calendar day; day-boundary differences are possible. Invalid/missing/past dates now have HTTP regression coverage, but no approved global timezone policy. | Decide whether a date means the poll owner's, participant's or explicit poll timezone's calendar date; then implement and test midnight boundaries. |
 | TD-012 | An FTPS GitHub Actions pipeline is prepared with tests, runtime-only `main` triggers, package allowlisting, and a disabled-by-default production gate. It is **not validated on All-Inkl or approved for live release**. | Review and test CI, verify dedicated FTP root, FTPS, webroot, storage and privacy controls; explicitly enable after production approval. |
@@ -57,6 +57,12 @@ These are verified *local* reductions, not evidence of production readiness.
 ## Branding integration follow-up (2026-11-20)
 
 - **BRAND-POC-001 — Resolved by MVP-001B branding slices:** The experimental PHP UI and internal browser/storage identifiers now use NoxPoll naming. The Product Owner confirmed there is no production legacy data to preserve, so no compatibility migration or old-key fallback is required before the first public release. This resolution does not authorize deployment or relax the other release blockers.
+
+## MVP-001D results matrix (2026-11-21)
+
+- The participant-link page now shows the same named participant-by-date matrix and aggregate counts to hosts and other link holders, including after closure. A concise DE/EN disclosure appears before the voting form and explains that names and answers are visible to anyone with the participant link, which can be forwarded.
+- This is intentional personal-data exposure by possession of a shareable link, not authentication or confidentiality. The disclosure does not resolve TD-002: retention, deletion, full privacy information and backup lifecycle remain release blockers.
+- The matrix uses semantic table headers, textual answer labels and a focusable horizontal scroll area. Real-browser keyboard/mobile/theme acceptance remains open under TD-009.
 
 ## Rules
 
