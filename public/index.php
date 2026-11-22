@@ -16,6 +16,18 @@ function current_url(): string {
     return ($secure?'https':'http').'://'.$host.'/';
 }
 function move(string $to): never { header('Location: '.$to, true, 303); exit; }
+function poll_path(string $id): string { return '/p/'.rawurlencode($id); }
+function poll_url(string $id, array $query = []): string {
+    $path = poll_path($id);
+    return $query ? $path.'?'.http_build_query($query) : $path;
+}
+function route_query(array $overrides = []): array {
+    $query = [];
+    foreach (['lang','manage','created','saved'] as $key) {
+        if (isset($_GET[$key]) && is_string($_GET[$key])) $query[$key] = $_GET[$key];
+    }
+    return array_merge($query, $overrides);
+}
 function csrf_ok(): bool { return isset($_POST['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'], $_POST['csrf']); }
 function cleaned_text(mixed $v, int $max): string { return is_string($v) ? mb_trim_safe(substr(trim($v),0,$max)) : ''; }
 function mb_trim_safe(string $s): string { return trim($s); }
@@ -40,7 +52,14 @@ $copy=[
  'de'=>['brand'=>'NoxPoll','new'=>'Neue Umfrage','intro'=>'Finde einen Termin. Ganz einfach.','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','back'=>'Neue Umfrage erstellen','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Wenn nötig','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','participants'=>'Teilnehmende','totals'=>'Gesamt','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','visibilityNotice'=>'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden.','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person gibt pro Termin an: Ja, Wenn nötig oder Nein.','people'=>'Personen','daysCount'=>'Termine'],
  'en'=>['brand'=>'NoxPoll','new'=>'New poll','intro'=>'Find a date. Without the hassle.','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'If needed','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','participants'=>'Participants','totals'=>'Totals','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','visibilityNotice'=>'Notice: Your name and answers will be visible to anyone with the participant link. The link can be forwarded.','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person answers Yes, If needed or No for every date.','people'=>'people','daysCount'=>'dates']
 ];
-$t=$copy[$language]; $pollId=is_string($_GET['poll']??null)?$_GET['poll']:'';
+$t=$copy[$language];
+$requestPath=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
+$pollId='';
+if (is_string($requestPath) && preg_match('~^/p(?:/(.*))?$~D',$requestPath,$routeMatch)) {
+    $pollId=rawurldecode($routeMatch[1]??'');
+    if ($pollId==='') $pollId='!';
+}
+$pollPath=$pollId!==''?poll_path($pollId):'/';
 $manage=is_string($_GET['manage']??null)?$_GET['manage']:'';
 $poll=find_poll($pollId); $isHost=$poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage));
 $proof=$poll ? ($_COOKIE['noxpoll_v_'.$pollId]??null) : null;
@@ -57,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if ($title==='') throw new DomainException('Please enter a title.');
             $dates=valid_dates($_POST['dates']??null);
             [$id,$admin]=create_poll($title,$description,$dates);
-            move('/?poll='.$id.'&manage='.$admin.'&created=1');
+            move(poll_url($id,route_query(['manage'=>$admin,'created'=>'1'])));
         }
         if (!$poll) throw new DomainException('Poll not found.');
         if ($action==='vote') {
@@ -72,12 +91,12 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             }
             $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null);
             setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off','samesite'=>'Lax']);
-            move('/?poll='.$pollId.'&saved=1');
+            move(poll_url($pollId,route_query(['saved'=>'1'])));
         }
         if ($action==='close') {
             if (!$isHost) throw new DomainException('Not authorized.');
             set_closed($pollId,$manage,($_POST['closed']??'')==='1');
-            move('/?poll='.$pollId.'&manage='.$manage);
+            move(poll_url($pollId,route_query()));
         }
         throw new DomainException('Unknown action.');
     } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():$t['error']; }
@@ -100,7 +119,7 @@ function date_label(string $date, string $language): string {
 </head>
 <body data-lang="<?=h($language)?>">
 <a class="skip" href="#main">Skip to content</a>
-<header class="header"><a href="/" class="brand" aria-label="NoxPoll home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="7" width="24" height="21" rx="4"/><path d="M10 4v7M22 4v7M4 14h24"/><path d="m11 21 4 4 7-8"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><div class="nav"><a class="nav-new" href="/"><?=h($t['new'])?></a><div class="menu-wrap"><button id="menu-button" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" class="menu" hidden><div class="menu-label">Language / Sprache</div><div class="menu-row"><a href="?<?=h(http_build_query(array_merge($_GET,['lang'=>'de'])))?>" lang="de">DE</a><a href="?<?=h(http_build_query(array_merge($_GET,['lang'=>'en'])))?>" lang="en">EN</a></div><div class="menu-label">Theme</div><div class="menu-row"><button type="button" data-theme-option="light">Light</button><button type="button" data-theme-option="dark">Dark</button><button type="button" data-theme-option="system">System</button></div></div></div></div></header>
+<header class="header"><a href="/" class="brand" aria-label="NoxPoll home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="7" width="24" height="21" rx="4"/><path d="M10 4v7M22 4v7M4 14h24"/><path d="m11 21 4 4 7-8"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><div class="nav"><a class="nav-new" href="/"><?=h($t['new'])?></a><div class="menu-wrap"><button id="menu-button" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" class="menu" hidden><div class="menu-label">Language / Sprache</div><div class="menu-row"><a href="<?=h($pollPath.'?'.http_build_query(route_query(['lang'=>'de'])))?>" lang="de">DE</a><a href="<?=h($pollPath.'?'.http_build_query(route_query(['lang'=>'en'])))?>" lang="en">EN</a></div><div class="menu-label">Theme</div><div class="menu-row"><button type="button" data-theme-option="light">Light</button><button type="button" data-theme-option="dark">Dark</button><button type="button" data-theme-option="system">System</button></div></div></div></div></header>
 <main id="main" class="main">
 <?php if($error): ?><div role="alert" class="alert"><?=h($error)?></div><?php endif; ?>
 <?php if(!$pollId): ?>
@@ -112,7 +131,7 @@ function date_label(string $date, string $language): string {
 <?php elseif(!$poll): ?><section class="surface center"><h1><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"><?=h($t['back'])?></a></section>
 <?php else: ?>
 <div class="poll-heading"><div class="eyebrow"><?=h($poll['closed']?$t['closed']:$t['vote'])?></div><h1><?=h($poll['title'])?></h1><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?><div class="meta"><span>▦ <?=count($poll['dates']).' '.h($t['daysCount'])?></span><span>◎ <?=count($poll['voters']).' '.h($t['people'])?></span></div></div>
-<?php if(isset($_GET['created']) && $isHost): ?><section class="surface host-links"><div class="section-head"><span class="step">✓</span><div><h2><?=h($t['share'])?></h2><p><?=h($t['saveLinks'])?></p></div></div><label><?=h($t['participant'])?></label><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><label><?=h($t['manage'])?></label><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId.'&manage='.$manage)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><a class="minor-link" href="/?poll=<?=h($pollId)?>"><?=h($t['openPoll'])?> →</a></section><?php endif; ?>
+<?php if(isset($_GET['created']) && $isHost): ?><section class="surface host-links"><div class="section-head"><span class="step">✓</span><div><h2><?=h($t['share'])?></h2><p><?=h($t['saveLinks'])?></p></div></div><label><?=h($t['participant'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url(),'/').poll_path($pollId))?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><label><?=h($t['manage'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url(),'/').poll_url($pollId,['manage'=>$manage]))?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><a class="minor-link" href="<?=h(poll_url($pollId))?>"><?=h($t['openPoll'])?> →</a></section><?php endif; ?>
 <?php if($isHost): ?><section class="host-panel"><div><strong><?=h($t['manageLabel'])?></strong><span><?=h($t['secret'])?></span></div><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="close"><input type="hidden" name="closed" value="<?=$poll['closed']?'0':'1'?>"><button type="submit" class="secondary"><?=h($poll['closed']?$t['reopen']:$t['close'])?></button></form></section><?php endif; ?>
 <section class="surface votes"><div class="section-head"><span class="step">01</span><div><h2><?=h($t['vote'])?></h2><p><?=h($t['how'])?></p></div></div>
 <?php if(isset($_GET['saved'])): ?><div class="success" role="status"><?=h($t['saved'])?></div><?php endif; ?>
@@ -124,7 +143,7 @@ function date_label(string $date, string $language): string {
 <div class="form-footer"><button type="submit" class="primary"><?=h($existing?$t['update']:$t['save'])?> <span aria-hidden="true">→</span></button></div></form><?php endif; ?></section>
 <section class="surface results"><div class="section-head"><span class="step">02</span><div><h2><?=h($t['results'])?></h2><p><?=count($poll['voters']).' '.h($t['people'])?></p></div></div>
 <?php if(count($poll['voters'])===0): ?><p class="muted"><?=h($t['none'])?></p><?php else: ?><div class="matrix-scroll" role="region" aria-label="<?=h($t['results'])?>" tabindex="0"><table class="results-matrix"><caption class="sr-only"><?=h($t['results'])?> — <?=h($poll['title'])?></caption><thead><tr><th scope="col"><?=h($t['participants'])?></th><?php foreach($poll['dates'] as $date): ?><th scope="col"><?=h(date_label($date,$language))?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($poll['voters'] as $voter): ?><tr><th scope="row"><?=h($voter['name'])?></th><?php foreach($poll['dates'] as $date): $choice=$voter['votes'][$date]??''; ?><td><?=h($t[$choice]??'')?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody><tfoot><tr><th scope="row"><?=h($t['totals'])?></th><?php foreach($poll['dates'] as $date): $n=$counts[$date]; ?><td><span><?=h($t['yes'])?>: <?=$n['yes']?></span> <span><?=h($t['maybe'])?>: <?=$n['maybe']?></span> <span><?=h($t['no'])?>: <?=$n['no']?></span></td><?php endforeach; ?></tr></tfoot></table></div><?php endif; ?></section>
-<div class="poll-share"><span><?=h($t['share'])?></span><div class="share-row"><input readonly value="<?=h(current_url().'?poll='.$pollId)?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div></div>
+<div class="poll-share"><span><?=h($t['share'])?></span><div class="share-row"><input readonly value="<?=h(rtrim(current_url(),'/').poll_path($pollId))?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div></div>
 <?php endif; ?></main><footer>NoxPoll · Proof of concept · Facilitator Toolbox</footer>
 <script type="application/json" id="ui-dictionary"><?=json_encode(['months'=>$t['months'],'weekdays'=>$t['weekdays'],'none'=>$t['noDates'],'copied'=>$t['copied']], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

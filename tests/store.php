@@ -18,6 +18,13 @@ function rejects(callable $action, string $message): void {
 
 try {
     [$id, $manage] = create_poll('Review test', '', ['2030-06-05', '2030-06-07']);
+    verify(valid_poll_id($id), 'Generated poll ID matches the URL-safe format');
+    verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');
+    verify(preg_match('/^[a-f0-9]{48}$/D', $manage) === 1, 'Management token remains 48 hexadecimal characters');
+    verify(!valid_poll_id(str_repeat('a', 24)), 'Legacy-length poll IDs are rejected');
+    [$secondId] = create_poll('Second review test', '', ['2030-06-05']);
+    verify($id !== $secondId, 'New poll IDs do not overwrite existing polls');
+    verify(find_poll($id)['title'] === 'Review test' && find_poll($secondId)['title'] === 'Second review test', 'Both polls remain stored');
     verify(is_file($path), 'Poll data created');
     verify(is_file($path.'.lock'), 'Separate stable lock created');
 

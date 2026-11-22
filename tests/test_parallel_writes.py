@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -27,6 +28,7 @@ if __name__ == "__main__":
             list(executor.map(lambda _: writer(storage), range(expected)))
         polls = json.loads(storage.read_text(encoding="utf-8"))
         assert len(polls) == expected, f"Expected {expected} polls; got {len(polls)}"
+        assert all(re.fullmatch(r"[A-Za-z0-9_-]{8}", poll_id) for poll_id in polls), "Poll IDs must use eight URL-safe characters"
         assert all(p["title"] == "Parallel test" for p in polls.values())
         assert not list(Path(directory).glob(".polls-*")), "Temporary files remain"
         print(f"PASS: {expected} concurrent PHP writer processes preserved every poll")
