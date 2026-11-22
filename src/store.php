@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
+function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6)), '+/', '-_'), '='); }
 function token_hash(string $token): string { return hash('sha256', $token); }
-function valid_poll_id(string $id): bool { return (bool)preg_match('/^[a-f0-9]{24}$/D', $id); }
+function valid_poll_id(string $id): bool { return (bool)preg_match('/^[A-Za-z0-9_-]{8}$/D', $id); }
 
 /**
  * Write a full snapshot without touching the current file until replacement.
@@ -67,11 +68,18 @@ function with_polls(callable $action, bool $write = false): mixed {
 }
 
 function create_poll(string $title, string $description, array $dates): array {
-    $id = new_token(12); $manage = new_token(24);
-    $record = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
-        'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'voters'=>[]];
-    with_polls(function (&$polls) use ($id, $record): void { $polls[$id] = $record; }, true);
-    return [$id, $manage];
+    return with_polls(function (&$polls) use ($title, $description, $dates): array {
+        $id = null;
+        for ($attempt = 0; $attempt < 10; ++$attempt) {
+            $candidate = new_poll_id();
+            if (!array_key_exists($candidate, $polls)) { $id = $candidate; break; }
+        }
+        if ($id === null) throw new RuntimeException('Cannot generate a unique poll ID.');
+        $manage = new_token(24);
+        $polls[$id] = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
+            'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'voters'=>[]];
+        return [$id, $manage];
+    }, true);
 }
 function find_poll(string $id): ?array {
     if (!valid_poll_id($id)) return null;

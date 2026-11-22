@@ -64,6 +64,12 @@ These are verified *local* reductions, not evidence of production readiness.
 - This is intentional personal-data exposure by possession of a shareable link, not authentication or confidentiality. The disclosure does not resolve TD-002: retention, deletion, full privacy information and backup lifecycle remain release blockers.
 - The matrix uses semantic table headers, textual answer labels and a focusable horizontal scroll area. Real-browser keyboard/mobile/theme acceptance remains open under TD-009.
 
+## URL-001 short poll links (2026-11-21)
+
+- Poll IDs now use eight cryptographically random Base64url characters (48 bits). ID collision checks and insertion happen inside the existing exclusive storage lock; the 48-character management token is unchanged.
+- The PHP development router and Apache rewrite configuration map `/p/<id>` to the existing PHP entry point while retaining applicable query parameters. IDs are identifiers, not authorization secrets; host authorization continues to depend on the separate management token.
+- No production legacy polls exist, so old poll IDs and historical `/?poll=...` URLs are not migrated or supported. Local routing tests are added; actual Apache/module and target-host behavior remains to be verified under TD-005.
+
 ## Rules
 
 1. Every implementation increment must identify whether it introduces, removes or changes debt.
