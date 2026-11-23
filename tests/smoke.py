@@ -483,7 +483,69 @@ if __name__ == '__main__':
         assert_contains(late_reopen_page,'Poll expired.')
         assert_contains(late_reopen_page,'This poll is closed.')
         assert storage.read_bytes()==late_reopen_storage_before
-        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN feedback')
+
+        page,_=get(host,'/')
+        page,traffic_cleanup_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Traffic-trigger cleanup','dates':'["2030-06-05"]'})
+        traffic_cleanup_id=urllib.parse.urlsplit(traffic_cleanup_url).path.split('/')[-1]
+        polls=json.loads(storage.read_text(encoding='utf-8'))
+        polls[traffic_cleanup_id].update({
+            'createdAt':(datetime.now(timezone.utc)-timedelta(days=181)).isoformat(timespec='seconds'),
+            'voters':[{'name':'Expired cleanup response','votes':{'2030-06-05':'yes'},'proofHash':'1'*64,'updatedAt':'2026-01-01T00:00:00+00:00'}]
+        })
+        storage.write_text(json.dumps(polls),encoding='utf-8')
+        cleanup_marker=Path(str(storage)+'.retention-cleanup-date')
+        cleanup_marker.write_text((datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()+'\n',encoding='utf-8')
+        cleanup_home,_=get(host,'/')
+        assert_contains(cleanup_home,'Create poll')
+        polls_after_traffic_cleanup=json.loads(storage.read_text(encoding='utf-8'))
+        assert traffic_cleanup_id not in polls_after_traffic_cleanup
+        assert unknown_policy_id in polls_after_traffic_cleanup
+        assert late_reopen_id in polls_after_traffic_cleanup
+
+        page,_=get(host,'/')
+        page,failure_probe_poll_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Cleanup failure survivor','dates':'["2030-06-05"]'})
+        failure_probe_id=urllib.parse.urlsplit(failure_probe_poll_url).path.split('/')[-1]
+        page,failed_cleanup_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Retry after maintenance failure','dates':'["2030-06-05"]'})
+        failed_cleanup_id=urllib.parse.urlsplit(failed_cleanup_url).path.split('/')[-1]
+        polls=json.loads(storage.read_text(encoding='utf-8'))
+        polls[failure_probe_id]['voters']=[{
+            'name':'Retained response',
+            'votes':{'2030-06-05':'maybe'},
+            'proofHash':'2'*64,
+            'updatedAt':'2026-01-01T00:00:00+00:00'
+        }]
+        polls[failed_cleanup_id].update({
+            'createdAt':(datetime.now(timezone.utc)-timedelta(days=181)).isoformat(timespec='seconds'),
+            'voters':[{
+                'name':'Expired response',
+                'votes':{'2030-06-05':'yes'},
+                'proofHash':'4'*64,
+                'updatedAt':'2026-01-01T00:00:00+00:00'
+            }]
+        })
+        storage.write_text(json.dumps(polls),encoding='utf-8')
+        cleanup_marker.unlink()
+        cleanup_marker.mkdir()
+        failure_snapshot=storage.read_bytes()
+        maintenance_failure_page,_=get(host,poll_url(failure_probe_id,lang='en'))
+        assert_contains(maintenance_failure_page,'Cleanup failure survivor')
+        assert_matrix_row(maintenance_failure_page,'Retained response',['If needed'])
+        assert 'Invalid retention cleanup marker.' not in maintenance_failure_page
+        assert str(storage) not in maintenance_failure_page
+        assert storage.read_bytes()==failure_snapshot
+        assert cleanup_marker.is_dir()
+        assert 'NoxPoll automatic retention cleanup failed.' in server_log_text(server_log)
+        preserved_polls=json.loads(storage.read_text(encoding='utf-8'))
+        assert preserved_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
+        assert preserved_polls[failed_cleanup_id]['voters'][0]['name']=='Expired response'
+        cleanup_marker.rmdir()
+        retry_page,_=get(host,'/')
+        assert_contains(retry_page,'Create poll')
+        retried_polls=json.loads(storage.read_text(encoding='utf-8'))
+        assert failed_cleanup_id not in retried_polls
+        assert retried_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
+        assert cleanup_marker.is_file()
+        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, daily traffic-triggered cleanup, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN feedback')
     finally:
         try:
             if server is not None:

@@ -130,6 +130,89 @@ try {
         }, true);
         return [$fixtureId, $fixtureManage];
     };
+    $cleanupDirectory = $directory.'/cleanup';
+    verify(mkdir($cleanupDirectory, 0700), 'Isolated cleanup test directory created');
+    $cleanupPath = $cleanupDirectory.'/polls.json';
+    putenv('NOXPOLL_DATA_PATH='.$cleanupPath);
+    $makeCleanupFixture = static function (string $title, array $metadata): string {
+        [$fixtureId] = create_poll($title, '', ['2030-06-05']);
+        with_polls(function (&$polls) use ($fixtureId, $metadata): void {
+            foreach (['retentionPolicy','createdAt','closed','closedAt'] as $key) {
+                if (!array_key_exists($key, $metadata)) unset($polls[$fixtureId][$key]);
+            }
+            $polls[$fixtureId] = array_merge($polls[$fixtureId], $metadata);
+        }, true);
+        return $fixtureId;
+    };
+    $openPre = $makeCleanupFixture('Open before deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:01Z','closed'=>false]);
+    $openAt = $makeCleanupFixture('Open at deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>false]);
+    $openAfter = $makeCleanupFixture('Open after deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2029-12-31T23:59:59Z','closed'=>false]);
+    $closedPre = $makeCleanupFixture('Closed before deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-05-31T00:00:01Z']);
+    $closedAt = $makeCleanupFixture('Closed at deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-05-31T00:00:00Z']);
+    $closedAfter = $makeCleanupFixture('Closed after deadline', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-05-30T23:59:59Z']);
+    $lifecycleDeadlinePre = $makeCleanupFixture('Closed before original creation deadline', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2029-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2029-06-29T23:59:59Z'
+    ]);
+    $lifecycleDeadlineAt = $makeCleanupFixture('Closed at original creation deadline', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2029-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2029-06-30T00:00:00Z'
+    ]);
+    $lifecycleDeadlineAfter = $makeCleanupFixture('Closed after original creation deadline', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2029-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2029-06-30T00:00:01Z'
+    ]);
+    $legacyCleanup = $makeCleanupFixture('Legacy cleanup poll', ['createdAt'=>'2020-01-01T00:00:00Z','closed'=>false]);
+    $unknownCleanup = $makeCleanupFixture('Unknown policy cleanup poll', ['retentionPolicy'=>'account_persistent_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>false]);
+    $invalidCleanupMetadata = [
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>null,'createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>'false','createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>1,'createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>false,'createdAt'=>'invalid'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true,'createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true,'createdAt'=>'2020-01-01T00:00:00Z','closedAt'=>'invalid'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true,'createdAt'=>'2020-01-02T00:00:00Z','closedAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>false,'createdAt'=>'2020-01-01T00:00:00Z','closedAt'=>'2020-01-02T00:00:00Z']
+    ];
+    $invalidCleanupIds = [];
+    foreach ($invalidCleanupMetadata as $index=>$metadata) $invalidCleanupIds[] = $makeCleanupFixture('Invalid cleanup metadata '.$index, $metadata);
+    $cleanupSurvivor = $makeCleanupFixture('Cleanup survivor', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-06-29T00:00:00Z','closed'=>false]);
+    with_polls(function (&$polls) use ($openAt,$closedAt,$cleanupSurvivor): void {
+        foreach ([$openAt,$closedAt] as $id) $polls[$id]['voters'] = [[
+            'name'=>'Private response','votes'=>['2030-06-05'=>'yes'],'proofHash'=>str_repeat('a',64),'updatedAt'=>'2030-01-01T00:00:00Z'
+        ]];
+        $polls[$cleanupSurvivor]['voters'] = [[
+            'name'=>'Unrelated response','votes'=>['2030-06-05'=>'maybe'],'proofHash'=>str_repeat('b',64),'updatedAt'=>'2030-01-01T00:00:00Z'
+        ]];
+    }, true);
+    $cleanupNow = $instant('2030-06-30T00:00:00Z');
+    $cleanupSurvivorBefore = find_poll($cleanupSurvivor, $cleanupNow);
+    verify(purge_expired_polls($cleanupNow) === 5, 'Cleanup removes open and closed polls at and after exact retention boundaries, including a valid pre-180-day closure');
+    $afterCleanup = with_polls(fn($polls) => $polls);
+    foreach ([$openAt,$openAfter,$closedAt,$closedAfter,$lifecycleDeadlinePre] as $id) verify(!isset($afterCleanup[$id]), 'Expired eligible poll is physically removed');
+    foreach ([$openPre,$closedPre,$lifecycleDeadlineAt,$lifecycleDeadlineAfter,$legacyCleanup,$unknownCleanup,$cleanupSurvivor,...$invalidCleanupIds] as $id) {
+        verify(isset($afterCleanup[$id]), 'Non-expired, legacy, unknown-policy or invalid-metadata poll is preserved');
+    }
+    verify($afterCleanup[$cleanupSurvivor] === $cleanupSurvivorBefore, 'Unrelated poll and response remain unchanged');
+    verify(purge_expired_polls($cleanupNow) === 0, 'Repeated purge is idempotent');
+    $afterRepeatedCleanup = file_get_contents($cleanupPath);
+    verify(purge_expired_polls($cleanupNow) === 0 && file_get_contents($cleanupPath) === $afterRepeatedCleanup, 'No-op purge does not rewrite the storage snapshot');
+
+    $retryCleanupPath = $cleanupDirectory.'/retry-polls.json';
+    putenv('NOXPOLL_DATA_PATH='.$retryCleanupPath);
+    $retryId = $makeCleanupFixture('Retry cleanup poll', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>false]);
+    $retrySnapshot = file_get_contents($retryCleanupPath);
+    $triggerNow = $instant('2031-02-01T00:30:00+02:00');
+    rejects(fn() => run_daily_retention_cleanup($triggerNow, static fn(string $from, string $to): bool => false), 'cleanup storage replacement failure');
+    verify(file_get_contents($retryCleanupPath) === $retrySnapshot, 'Failed cleanup replacement preserves the original snapshot');
+    verify(!file_exists(retention_cleanup_marker_path()), 'Failed cleanup does not advance the daily marker');
+    verify(run_daily_retention_cleanup($triggerNow) === 1, 'Daily cleanup retries and removes expired poll');
+    verify(find_poll($retryId, $triggerNow) === null, 'Successful daily retry removes the expired poll');
+    verify(file_get_contents(retention_cleanup_marker_path()) === "2031-01-31\n", 'Daily marker uses the UTC calendar date');
+    $afterDailyCleanup = file_get_contents($retryCleanupPath);
+    verify(run_daily_retention_cleanup($triggerNow) === 0, 'Daily cleanup runs at most once per UTC date');
+    verify(file_get_contents($retryCleanupPath) === $afterDailyCleanup, 'Subsequent same-day request does not rewrite poll storage');
+    verify(run_daily_retention_cleanup($instant('2031-02-01T12:00:00Z')) === 0, 'Next UTC date scans safely when no polls are expired');
+    verify(file_get_contents(retention_cleanup_marker_path()) === "2031-02-01\n", 'Daily marker advances after a successful no-op scan');
+    putenv('NOXPOLL_DATA_PATH='.$path);
     $invalidClosedStates = [
         ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z'],
         ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>null],
@@ -222,6 +305,12 @@ try {
     verify(file_get_contents($path) === '', 'Corrupt file is not overwritten');
     echo "PASS: atomic storage, stable lock, exact vote set, invalid input, identity, authorization, failed replacement, corruption refusal\n";
 } finally {
-    foreach (glob($directory.'/*') ?: [] as $file) unlink($file);
+    if (isset($cleanupDirectory) && is_dir($cleanupDirectory)) {
+        foreach (array_merge(glob($cleanupDirectory.'/*') ?: [], glob($cleanupDirectory.'/.polls-*') ?: []) as $file) {
+            if (is_file($file)) unlink($file);
+        }
+        rmdir($cleanupDirectory);
+    }
+    foreach (glob($directory.'/*') ?: [] as $file) if (is_file($file)) unlink($file);
     rmdir($directory);
 }

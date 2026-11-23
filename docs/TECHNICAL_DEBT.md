@@ -77,9 +77,9 @@ These are verified *local* reductions, not evidence of production readiness.
 
 ## MVP-001E.2A retention core
 
-- New anonymous polls are assigned `anonymous_v1`, with expiry enforced at 180 days open / 30 days after closure. Enforcement hides the poll and rejects mutations; it does not remove stored JSON or backup copies.
-- Legacy records without policy metadata and records with invalid timestamps are not silently migrated or automatically expired. A scheduled physical cleanup mechanism and its target-host feasibility remain unverified.
-- Expired polls retain a host-only, CSRF-protected manual deletion path. The Product Owner reports all seven checks in the complete Windows `tests/run-all.cmd` suite passed on 2026-11-23 after the final strict `closed`-state and invalid/missing-`createdAt` reopen corrections. PHP-dependent tests were unavailable in the agent environment and that Windows result is reported rather than independently verified here. Physical cleanup, backup deletion, hosting and production acceptance remain unverified.
+- New anonymous polls are assigned `anonymous_v1`, with logical expiry at 180 days open / 30 days after closure. Expired polls are hidden and mutations rejected; a host may explicitly delete one through the protected management flow.
+- MVP-001E.2B.1 implements a daily, ordinary-HTTP-traffic-triggered purge from active JSON storage. It runs on the first request after a UTC day is due, not at a guaranteed midnight time, and only deletes expired records with valid, complete, consistent `anonymous_v1` metadata. Legacy, malformed, incomplete and unknown-policy records remain protected. Cleanup and normal writes share the existing exclusive storage lock and atomic snapshot replacement. Automatic cleanup failures are logged server-side and do not block otherwise functional HTTP requests; later requests can retry.
+- The Product Owner reports successful execution of the complete Windows `tests/run-all.cmd` suite (`ALL TESTS PASSED`) on 2026-11-23 after the final non-blocking maintenance-failure correction. PHP was unavailable in the agent environment, so the suite was not independently run here. Physical backup retention/deletion remains unresolved, and the future shared All-Inkl Cron maintenance job is deferred. Target-host, browser and production acceptance remain outstanding.
 
 ## Rules
 
