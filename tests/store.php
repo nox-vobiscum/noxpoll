@@ -22,7 +22,7 @@ try {
     verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');
     verify(preg_match('/^[a-f0-9]{48}$/D', $manage) === 1, 'Management token remains 48 hexadecimal characters');
     verify(!valid_poll_id(str_repeat('a', 24)), 'Legacy-length poll IDs are rejected');
-    [$secondId] = create_poll('Second review test', '', ['2030-06-05']);
+    [$secondId, $secondManage] = create_poll('Second review test', '', ['2030-06-05']);
     verify($id !== $secondId, 'New poll IDs do not overwrite existing polls');
     verify(find_poll($id)['title'] === 'Review test' && find_poll($secondId)['title'] === 'Second review test', 'Both polls remain stored');
     verify(is_file($path), 'Poll data created');
@@ -75,6 +75,25 @@ try {
     rejects(fn() => record_vote($id, 'Max', $vote, null), 'write to closed poll');
     set_closed($id, $manage, false);
     verify(find_poll($id)['closed'] === false, 'Reopen persists');
+
+    $secondVote = ['2030-06-05'=>'yes'];
+    $secondProof = record_vote($secondId, 'Max', $secondVote, null);
+    [$survivorId] = create_poll('Survivor test', '', ['2030-06-07']);
+    $survivorProof = record_vote($survivorId, 'Sam', ['2030-06-07'=>'maybe'], null);
+    $beforeRejectedDeletes = file_get_contents($path);
+    rejects(fn() => delete_poll($id, 'not-a-real-secret'), 'invalid deletion token');
+    rejects(fn() => delete_poll('notfound', $manage), 'missing poll deletion');
+    verify(file_get_contents($path) === $beforeRejectedDeletes, 'Rejected deletions preserve storage bytes');
+
+    delete_poll($id, $manage);
+    verify(find_poll($id) === null, 'Authorized deletion removes the poll and all responses');
+    verify(find_poll($secondId)['voters'][0]['proofHash'] === token_hash($secondProof), 'Deleting one poll preserves another poll and its response');
+    verify(find_poll($survivorId)['voters'][0]['proofHash'] === token_hash($survivorProof), 'Deleting one poll preserves unrelated data');
+    set_closed($secondId, $secondManage, true);
+    delete_poll($secondId, $secondManage);
+    verify(find_poll($secondId) === null, 'Closed poll can be deleted');
+    verify(find_poll($survivorId)['title'] === 'Survivor test', 'Closed-poll deletion preserves remaining polls');
+
     // Corrupt data must be rejected; it must never be silently treated as an empty database.
     file_put_contents($path, '');
     rejects(fn() => find_poll($id), 'empty existing data file');

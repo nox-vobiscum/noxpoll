@@ -123,6 +123,14 @@ function set_closed(string $id, string $manage, bool $closed): void {
         $polls[$id]['closed']=$closed;
     },true);
 }
+function delete_poll(string $id, string $manage): void {
+    with_polls(function (&$polls) use ($id,$manage): void {
+        if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
+            throw new DomainException('Not authorized.');
+        }
+        unset($polls[$id]);
+    },true);
+}
 function tally(array $poll): array {
     $totals = [];
     foreach ($poll['dates'] as $date) $totals[$date] = ['yes'=>0,'maybe'=>0,'no'=>0];

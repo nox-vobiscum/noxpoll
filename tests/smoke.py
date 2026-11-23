@@ -54,6 +54,26 @@ def post(c, path, payload):
     request = urllib.request.Request(URL+path, data=urllib.parse.urlencode(payload).encode(), method='POST')
     return open_url(c,request,path,'POST')
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+def post_without_redirect(c, path, payload):
+    cookie_handlers=[handler for handler in c.handlers if isinstance(handler,urllib.request.HTTPCookieProcessor)]
+    opener=urllib.request.build_opener(*cookie_handlers,NoRedirectHandler())
+    request=urllib.request.Request(URL+path,data=urllib.parse.urlencode(payload).encode(),method='POST')
+    try:
+        with opener.open(request,timeout=HTTP_TIMEOUT) as response:
+            return response.status,response.headers.get('Location')
+    except urllib.error.HTTPError as error:
+        if error.code==303:
+            return error.code,error.headers.get('Location')
+        raise RuntimeError(f'HTTP POST {safe_path(path)} returned status {error.code}') from None
+    except (urllib.error.URLError,TimeoutError,OSError) as error:
+        reason=error.reason if isinstance(error,urllib.error.URLError) else error
+        detail='timed out' if isinstance(reason,TimeoutError) else f'failed ({type(reason).__name__})'
+        raise RuntimeError(f'HTTP POST {safe_path(path)} {detail}') from None
+
 def server_log_text(log):
     log.flush()
     log.seek(0)
@@ -160,7 +180,7 @@ if __name__ == '__main__':
         assert urllib.parse.parse_qs(management_share.query)=={'manage':[token]}
         assert f'href="{poll_url(pid)}"' in page
         assert f'href="{poll_path(pid)}?manage={token}&amp;created=1&amp;lang=en"' in page
-        guest1=client(); page,_=get(guest1,poll_path(pid))
+        guest1=client(); page,_=get(guest1,poll_path(pid)); guest1_csrf=csrf(page)
         assert_contains(page,'Test meeting')
         assert token not in page
         votes={'vote[2030-06-05]':'yes','vote[2030-06-07]':'no'}
@@ -244,7 +264,106 @@ if __name__ == '__main__':
         assert_contains(empty_page, 'Noch keine Stimmen')
         assert 'results-matrix' not in empty_page
         assert_contains(empty_page, 'Wenn nötig')
-        print('PASS: date bounds, create, named matrix, separate participant visibility, escaped names, DE/EN labels, edit without duplicate, aggregate totals, invalid votes, closed results/writes, host close/reopen, empty results, invalid host token')
+
+        page,_=get(host,'/')
+        page,survivor_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Survivor poll','dates':'["2030-06-05"]'})
+        survivor_id=urllib.parse.urlsplit(survivor_url).path.split('/')[-1]
+        survivor_guest=client(); survivor_page,_=get(survivor_guest,poll_path(survivor_id))
+        survivor_page,_=post(survivor_guest,poll_path(survivor_id),{'csrf':csrf(survivor_page),'action':'vote','name':'Casey','vote[2030-06-05]':'yes'})
+
+        host_poll_url=poll_url(pid,manage=token,lang='de')
+        page,_=get(host,host_poll_url)
+        assert_contains(page,'Umfrage löschen')
+        assert_contains(page,'Die Umfrage und alle abgegebenen Antworten werden aus dem aktiven Speicher entfernt.')
+        assert_contains(page,'name="confirmation" required pattern="DELETE"')
+        participant_page,_=get(guest2,poll_path(pid))
+        assert 'Umfrage löschen' not in participant_page and 'Delete poll' not in participant_page
+        storage_before_rejected_deletes=storage.read_bytes()
+
+        page,_=get(host,poll_url(pid,manage='0'*48,lang='en'))
+        assert 'Delete poll' not in page
+        page,_=post(host,poll_url(pid,manage='0'*48,lang='en'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        assert_contains(page,'Not authorized.')
+        page,_=post(host,host_poll_url,{'action':'delete','confirmation':'DELETE'})
+        assert_contains(page,'Session expired; reload the page.')
+        page,_=post(host,host_poll_url,{'csrf':'invalid','action':'delete','confirmation':'DELETE'})
+        assert_contains(page,'Session expired; reload the page.')
+        page,_=get(host,host_poll_url)
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'delete'})
+        assert_contains(page,'Gib DELETE ein, um die Löschung zu bestätigen.')
+        page,_=get(host,host_poll_url)
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'delete','confirmation':'delete'})
+        assert_contains(page,'Gib DELETE ein, um die Löschung zu bestätigen.')
+        page,_=post(guest2,poll_path(pid),{'csrf':csrf(participant_page),'action':'delete','confirmation':'DELETE'})
+        assert_contains(page,'Not authorized.')
+        page,_=get(host,'/')
+        page,_=post(host,poll_url('notfound',manage=token,lang='de'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        assert_contains(page,'Poll not found.')
+        assert storage.read_bytes()==storage_before_rejected_deletes
+
+        page,_=get(host,host_poll_url)
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'close','closed':'1'})
+        host_poll_en=poll_url(pid,manage=token,lang='en')
+        page,_=get(host,host_poll_en)
+        assert_contains(page,'Delete poll')
+        assert_contains(page,'The poll and all submitted answers will be removed from active storage.')
+        assert_contains(page,'Type DELETE to confirm.')
+        status,location=post_without_redirect(host,host_poll_en,{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        assert status==303
+        assert location and urllib.parse.urlsplit(location).path=='/'
+        deleted_query=urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
+        assert deleted_query=={'lang':['en']}
+        assert token not in location
+        assert not {'deleted','manage','created','saved'} & set(deleted_query)
+        other_session=client()
+        forged_other_home,_=get(other_session,'/?deleted=1&lang=en')
+        assert 'The poll and its answers have been deleted from active storage.' not in forged_other_home
+        assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in forged_other_home
+        other_home,_=get(other_session,'/?lang=en')
+        assert 'The poll and its answers have been deleted from active storage.' not in other_home
+        assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in other_home
+
+        home_page,home_url=get(host,location)
+        assert_contains(home_page,'The poll and its answers have been deleted from active storage.')
+        assert token not in home_url
+        home_reload,_=get(host,location)
+        assert 'The poll and its answers have been deleted from active storage.' not in home_reload
+        assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in home_reload
+        forged_home,_=get(host,'/?deleted=1&lang=en')
+        assert 'The poll and its answers have been deleted from active storage.' not in forged_home
+        assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in forged_home
+
+        deleted_participant_en,_=get(guest1,poll_url(pid,lang='en'))
+        assert_contains(deleted_participant_en,'Poll not found.')
+        deleted_participant_de,_=get(guest1,poll_url(pid,lang='de'))
+        assert_contains(deleted_participant_de,'Die Umfrage wurde nicht gefunden.')
+        assert 'Test meeting' not in deleted_participant_en and 'Test meeting' not in deleted_participant_de
+        stale_post,_=post(guest1,poll_url(pid,lang='en'),{'csrf':guest1_csrf,'action':'vote','name':'Julia','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
+        assert_contains(stale_post,'Poll not found.')
+        deleted_host,_=get(host,poll_url(pid,manage=token))
+        assert_contains(deleted_host,'Poll not found.')
+        survivor_after_delete_en,_=get(survivor_guest,poll_url(survivor_id,lang='en'))
+        assert_contains(survivor_after_delete_en,'Survivor poll')
+        assert_matrix_row(survivor_after_delete_en,'Casey',['Yes'])
+        survivor_after_delete_de,_=get(survivor_guest,poll_url(survivor_id,lang='de'))
+        assert_contains(survivor_after_delete_de,'Survivor poll')
+        assert_matrix_row(survivor_after_delete_de,'Casey',['Ja'])
+
+        page,_=get(host,'/')
+        page,german_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'German deletion','dates':'["2030-06-05"]'})
+        german_id=urllib.parse.urlsplit(german_url).path.split('/')[-1]
+        german_token=urllib.parse.parse_qs(urllib.parse.urlsplit(german_url).query)['manage'][0]
+        german_manage_url=poll_url(german_id,manage=german_token,lang='de')
+        page,_=get(host,german_manage_url)
+        assert_contains(page,'Umfrage löschen')
+        status,german_location=post_without_redirect(host,german_manage_url,{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        assert status==303 and german_location=='/'
+        assert german_token not in german_location
+        german_home,_=get(host,german_location)
+        assert_contains(german_home,'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.')
+        german_reload,_=get(host,german_location)
+        assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in german_reload
+        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, deletion authorization/CSRF/confirmation, closed-poll deletion, 303 secret-free redirect, stale links/cookie, unrelated-data preservation, DE/EN feedback')
     finally:
         try:
             if server is not None:

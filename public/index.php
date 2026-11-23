@@ -52,6 +52,8 @@ $copy=[
  'de'=>['brand'=>'NoxPoll','new'=>'Neue Umfrage','intro'=>'Finde einen Termin. Ganz einfach.','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','back'=>'Neue Umfrage erstellen','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Wenn nötig','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','participants'=>'Teilnehmende','totals'=>'Gesamt','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','visibilityNotice'=>'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden.','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person gibt pro Termin an: Ja, Wenn nötig oder Nein.','people'=>'Personen','daysCount'=>'Termine'],
  'en'=>['brand'=>'NoxPoll','new'=>'New poll','intro'=>'Find a date. Without the hassle.','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'If needed','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','participants'=>'Participants','totals'=>'Totals','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','visibilityNotice'=>'Notice: Your name and answers will be visible to anyone with the participant link. The link can be forwarded.','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person answers Yes, If needed or No for every date.','people'=>'people','daysCount'=>'dates']
 ];
+$copy['de'] += ['delete'=>'Umfrage löschen','deleteWarning'=>'Die Umfrage und alle abgegebenen Antworten werden aus dem aktiven Speicher entfernt. Diese Aktion kann nicht rückgängig gemacht werden.','deleteType'=>'Zur Bestätigung DELETE eingeben.','deleteConfirm'=>'Endgültig löschen','deleteInvalid'=>'Gib DELETE ein, um die Löschung zu bestätigen.','deleted'=>'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.'];
+$copy['en'] += ['delete'=>'Delete poll','deleteWarning'=>'The poll and all submitted answers will be removed from active storage. This action cannot be undone.','deleteType'=>'Type DELETE to confirm.','deleteConfirm'=>'Permanently delete','deleteInvalid'=>'Type DELETE to confirm deletion.','deleted'=>'The poll and its answers have been deleted from active storage.'];
 $t=$copy[$language];
 $requestPath=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
 $pollId='';
@@ -98,6 +100,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             set_closed($pollId,$manage,($_POST['closed']??'')==='1');
             move(poll_url($pollId,route_query()));
         }
+        if ($action==='delete') {
+            if (!$isHost) throw new DomainException('Not authorized.');
+            if (!is_string($_POST['confirmation']??null) || $_POST['confirmation']!=='DELETE') {
+                throw new DomainException($t['deleteInvalid']);
+            }
+            delete_poll($pollId,$manage);
+            $_SESSION['deleted_flash']=$language;
+            move($language==='en'?'/?lang=en':'/');
+        }
         throw new DomainException('Unknown action.');
     } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():$t['error']; }
     if ($pollId) { $poll=find_poll($pollId); }
@@ -108,6 +119,14 @@ function date_label(string $date, string $language): string {
     $days=$language==='de'?['So','Mo','Di','Mi','Do','Fr','Sa']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     $months=$language==='de'?['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return $days[(int)$dt->format('w')].', '.(int)$dt->format('j').'. '.$months[(int)$dt->format('n')-1].' '.$dt->format('Y');
+}
+$deletedMessage=null;
+if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['deleted_flash'])) {
+    $flashLanguage=$_SESSION['deleted_flash'];
+    unset($_SESSION['deleted_flash']);
+    if (is_string($flashLanguage) && isset($copy[$flashLanguage]['deleted'])) {
+        $deletedMessage=$copy[$flashLanguage]['deleted'];
+    }
 }
 ?>
 <!doctype html>
@@ -123,6 +142,7 @@ function date_label(string $date, string $language): string {
 <main id="main" class="main">
 <?php if($error): ?><div role="alert" class="alert"><?=h($error)?></div><?php endif; ?>
 <?php if(!$pollId): ?>
+<?php if($deletedMessage!==null): ?><div class="success" role="status"><?=h($deletedMessage)?></div><?php endif; ?>
 <section class="hero"><div class="eyebrow">THE FACILITATOR TOOLBOX <span>·</span> POC</div><h1><?=h($t['intro'])?></h1><p><?=h($t['lead'])?></p></section>
 <section class="surface create"><div class="section-head"><span class="step">01</span><div><h2><?=h($t['create'])?></h2><p><?=h($t['pickHint'])?></p></div></div>
 <form method="post" id="create-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="dates" id="date-values" value="[]">
@@ -133,6 +153,7 @@ function date_label(string $date, string $language): string {
 <div class="poll-heading"><div class="eyebrow"><?=h($poll['closed']?$t['closed']:$t['vote'])?></div><h1><?=h($poll['title'])?></h1><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?><div class="meta"><span>▦ <?=count($poll['dates']).' '.h($t['daysCount'])?></span><span>◎ <?=count($poll['voters']).' '.h($t['people'])?></span></div></div>
 <?php if(isset($_GET['created']) && $isHost): ?><section class="surface host-links"><div class="section-head"><span class="step">✓</span><div><h2><?=h($t['share'])?></h2><p><?=h($t['saveLinks'])?></p></div></div><label><?=h($t['participant'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url(),'/').poll_path($pollId))?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><label><?=h($t['manage'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url(),'/').poll_url($pollId,['manage'=>$manage]))?>"><button type="button" class="copy-btn">⧉ <?=h($t['copy'])?></button></div><a class="minor-link" href="<?=h(poll_url($pollId))?>"><?=h($t['openPoll'])?> →</a></section><?php endif; ?>
 <?php if($isHost): ?><section class="host-panel"><div><strong><?=h($t['manageLabel'])?></strong><span><?=h($t['secret'])?></span></div><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="close"><input type="hidden" name="closed" value="<?=$poll['closed']?'0':'1'?>"><button type="submit" class="secondary"><?=h($poll['closed']?$t['reopen']:$t['close'])?></button></form></section><?php endif; ?>
+<?php if($isHost): ?><section class="surface delete-poll"><details><summary><?=h($t['delete'])?></summary><p class="alert"><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"><?=h($t['deleteConfirm'])?></button></form></details></section><?php endif; ?>
 <section class="surface votes"><div class="section-head"><span class="step">01</span><div><h2><?=h($t['vote'])?></h2><p><?=h($t['how'])?></p></div></div>
 <?php if(isset($_GET['saved'])): ?><div class="success" role="status"><?=h($t['saved'])?></div><?php endif; ?>
 <p class="visibility-notice"><?=h($t['visibilityNotice'])?></p>

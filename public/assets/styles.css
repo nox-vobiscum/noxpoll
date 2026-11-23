@@ -14,3 +14,4 @@
 .results-matrix tfoot th,.results-matrix tfoot td{background:var(--light);font-weight:700}
 .results-matrix tfoot td span{display:inline-block;margin-right:8px}
 .results-matrix tr:last-child th,.results-matrix tr:last-child td{border-bottom:0}
+.delete-poll summary{min-height:44px;padding-block:12px;cursor:pointer}
