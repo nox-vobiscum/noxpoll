@@ -9,11 +9,11 @@ This register captures technical and operational risk without turning deferred p
 | ID | Area | Risk / observed limitation | Required decision or mitigation |
 | --- | --- | --- | --- |
 | TD-001 | Abuse prevention | Anyone can create polls and submit votes; no rate limits, quotas or bot defenses. Unbounded records can exhaust shared hosting storage. | Define abuse controls, storage limits and realistic quotas before public access. |
-| TD-002 | Data lifecycle and privacy | Names and votes persist indefinitely in a JSON file. The named results matrix intentionally exposes names and per-date availability to anyone with the participant link, which can be forwarded; the UI now discloses this before voting, but there is no deletion, retention policy or complete privacy information. | Define data minimization, retention, deletion, backups and public information pages; ensure the disclosure matches the final privacy policy. |
+| TD-002 | Data lifecycle and privacy | Names and votes persist in JSON until the host explicitly deletes that poll through its confidential management link. Deletion removes the active poll record and responses only; it does not delete backup copies or provide automatic expiry. The named results matrix intentionally exposes names and per-date availability to anyone with the participant link, which can be forwarded. Retention policy and complete privacy information are still missing. | Define data minimization, retention/expiry, backup lifecycle and public information pages; ensure the disclosure matches the final privacy policy. |
 | TD-003 | Storage durability | **Partially mitigated in POC-001R:** all cooperative readers/writers lock a stable separate `.lock` file, and updates write to a temporary file before rename. Corruption is rejected rather than reset. Still no backup/restore, no database, and crash/power-loss guarantees or rename behavior have not been validated on Windows/All-Inkl. | Verify atomic replacement on target hosting, verify concurrency on Windows/All-Inkl and high-load behavior, provide backup/restore and storage limits before public deployment. |
 | TD-004 | Authorization and recovery | Host power is a bearer token in a URL; no rotation or recovery. A per-browser vote cookie can be lost; other browsers can submit duplicates. | Define secure owner/participant identity, revocation, recovery and duplicate/multi-device policy. |
 | TD-005 | Secrets and deployment | HTTPS, proxy handling, cookie security and referrer/header behavior have not been verified on real hosting. | Validate secure transport, HTTP headers, host validation, secrets/logging and staging setup. |
-| TD-006 | Poll and vote business rules | No deletion, poll aging, late/duplicate changes, edit-after-modification policy or reliable time-zone semantics have been specified. | Approve business rules and add tests before releasing them. |
+| TD-006 | Poll and vote business rules | Explicit per-poll deletion from active storage is implemented; poll aging/automatic expiry, late/duplicate changes, edit-after-modification policy and reliable time-zone semantics remain unspecified. | Approve the remaining business rules and add tests before releasing them. |
 | TD-007 | Security assurance | The POC has only basic validation, CSRF protection and output escaping. No formal threat model, penetration test or public-hosting hardening. | Conduct focused review of CSRF/session fixation, token leakage, input limits, HTML output, directory permissions and failure responses. |
 
 ## Quality gaps (not hidden as completed testing)
@@ -69,6 +69,11 @@ These are verified *local* reductions, not evidence of production readiness.
 - Poll IDs now use eight cryptographically random Base64url characters (48 bits). ID collision checks and insertion happen inside the existing exclusive storage lock; the 48-character management token is unchanged.
 - The PHP development router and Apache rewrite configuration map `/p/<id>` to the existing PHP entry point while retaining applicable query parameters. IDs are identifiers, not authorization secrets; host authorization continues to depend on the separate management token.
 - No production legacy polls exist, so old poll IDs and historical `/?poll=...` URLs are not migrated or supported. Local routing tests are added; actual Apache/module and target-host behavior remains to be verified under TD-005.
+
+## MVP-001E.1 active poll deletion
+
+- The host can explicitly confirm deletion through a CSRF-protected POST. Storage rechecks the management-token hash while holding the existing exclusive lock, then removes only the requested poll and its responses through the atomic snapshot replacement.
+- This removes the active JSON record only. Backup copies, retention periods and automatic expiry remain unresolved under TD-002 and NP-002; this implementation does not authorize deployment.
 
 ## Rules
 
