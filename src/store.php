@@ -35,6 +35,31 @@ function poll_expired(array $poll, DateTimeImmutable $now): bool {
     return $now->setTimezone(new DateTimeZone('UTC')) >= $deadline;
 }
 
+function valid_retention_metadata_for_cleanup(array $poll): bool {
+    if (($poll['retentionPolicy'] ?? null) !== 'anonymous_v1' || !is_bool($poll['closed'] ?? null)) return false;
+    $createdAt = retention_timestamp($poll['createdAt'] ?? null);
+    if ($createdAt === null) return false;
+    if ($poll['closed']) {
+        $closedAt = retention_timestamp($poll['closedAt'] ?? null);
+        $openDeadline = anonymous_open_expiry($poll);
+        return $closedAt !== null
+            && $openDeadline !== null
+            && $closedAt->getTimestamp() >= $createdAt->getTimestamp()
+            && $closedAt->getTimestamp() < $openDeadline->getTimestamp();
+    }
+    return !array_key_exists('closedAt', $poll);
+}
+
+function purge_expired_polls_in(array &$polls, DateTimeImmutable $now): int {
+    $purged = 0;
+    foreach ($polls as $id=>$poll) {
+        if (!is_array($poll) || !valid_retention_metadata_for_cleanup($poll) || !poll_expired($poll, $now)) continue;
+        unset($polls[$id]);
+        ++$purged;
+    }
+    return $purged;
+}
+
 /**
  * Write a full snapshot without touching the current file until replacement.
  * The optional replacement callback is a test seam for deterministic failures.
@@ -71,7 +96,7 @@ function write_poll_file(string $path, string $encoded, ?callable $replace = nul
 }
 
 /** All POC readers and writers use one stable lock, independent of the replaced data file. */
-function with_polls(callable $action, bool $write = false): mixed {
+function with_polls(callable $action, bool $write = false, ?callable $writeWhen = null, ?callable $afterAction = null, ?callable $replace = null): mixed {
     $path = data_path();
     $directory = dirname($path);
     if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
@@ -87,12 +112,60 @@ function with_polls(callable $action, bool $write = false): mixed {
         $data = !$exists ? [] : json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($data)) throw new RuntimeException('Invalid poll storage.');
         $result = $action($data);
-        if ($write) {
+        if ($write && ($writeWhen === null || $writeWhen($result))) {
             $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            write_poll_file($path, $encoded);
+            write_poll_file($path, $encoded, $replace);
         }
+        if ($afterAction !== null) $afterAction($result);
         return $result;
     } finally { flock($lock, LOCK_UN); fclose($lock); }
+}
+
+function purge_expired_polls(DateTimeImmutable $now, ?callable $replace = null): int {
+    return with_polls(
+        fn(&$polls): int => purge_expired_polls_in($polls, $now),
+        true,
+        static fn(int $purged): bool => $purged > 0,
+        null,
+        $replace
+    );
+}
+
+function retention_cleanup_marker_path(): string {
+    return data_path().'.retention-cleanup-date';
+}
+
+function retention_cleanup_marker_date(string $path): ?string {
+    if (!file_exists($path)) return null;
+    if (!is_file($path)) throw new RuntimeException('Invalid retention cleanup marker.');
+    $contents = file_get_contents($path);
+    if ($contents === false) throw new RuntimeException('Cannot read retention cleanup marker.');
+    $date = trim($contents);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) return null;
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'));
+    $errors = DateTimeImmutable::getLastErrors();
+    if ($parsed === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) || $parsed->format('Y-m-d') !== $date) return null;
+    return $date;
+}
+
+function run_daily_retention_cleanup(DateTimeImmutable $now, ?callable $replace = null): int {
+    $utcNow = $now->setTimezone(new DateTimeZone('UTC'));
+    $today = $utcNow->format('Y-m-d');
+    $marker = retention_cleanup_marker_path();
+    if (retention_cleanup_marker_date($marker) === $today) return 0;
+    $result = with_polls(
+        function (&$polls) use ($today,$utcNow,$marker): array {
+            if (retention_cleanup_marker_date($marker) === $today) return ['due'=>false,'purged'=>0];
+            return ['due'=>true,'purged'=>purge_expired_polls_in($polls,$utcNow)];
+        },
+        true,
+        static fn(array $result): bool => $result['due'] && $result['purged'] > 0,
+        static function (array $result) use ($marker,$today): void {
+            if ($result['due']) write_poll_file($marker, $today."\n");
+        },
+        $replace
+    );
+    return $result['purged'];
 }
 
 function create_poll(string $title, string $description, array $dates): array {

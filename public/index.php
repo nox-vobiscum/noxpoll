@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__).'/src/store.php';
+try {
+    run_daily_retention_cleanup(new DateTimeImmutable('now', new DateTimeZone('UTC')));
+} catch (Throwable $error) {
+    error_log('NoxPoll automatic retention cleanup failed.');
+}
 header('Content-Type: text/html; charset=utf-8');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
