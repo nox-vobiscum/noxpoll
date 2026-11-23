@@ -64,6 +64,17 @@ if (is_string($requestPath) && preg_match('~^/p(?:/(.*))?$~D',$requestPath,$rout
 $pollPath=$pollId!==''?poll_path($pollId):'/';
 $manage=is_string($_GET['manage']??null)?$_GET['manage']:'';
 $poll=find_poll($pollId); $isHost=$poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage));
+$expiredHost=false;
+if (!$poll && valid_poll_id($pollId) && $manage!=='') {
+    $expiredHost=with_polls(function ($polls) use ($pollId,$manage): bool {
+        $stored=$polls[$pollId]??null;
+        return is_array($stored)
+            && is_string($stored['ownerHash']??null)
+            && hash_equals($stored['ownerHash'],token_hash($manage))
+            && poll_expired($stored,new DateTimeImmutable('now',new DateTimeZone('UTC')));
+    });
+}
+$isHost=$isHost||$expiredHost;
 $proof=$poll ? ($_COOKIE['noxpoll_v_'.$pollId]??null) : null;
 $existing=null;
 if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
@@ -80,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             [$id,$admin]=create_poll($title,$description,$dates);
             move(poll_url($id,route_query(['manage'=>$admin,'created'=>'1'])));
         }
-        if (!$poll) throw new DomainException('Poll not found.');
+        if (!$poll && !($action==='delete' && $expiredHost)) throw new DomainException('Poll not found.');
         if ($action==='vote') {
             $name=cleaned_text($_POST['name']??'',60);
             if ($name==='') throw new DomainException('Please enter your name.');
@@ -148,6 +159,7 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 <form method="post" id="create-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="dates" id="date-values" value="[]">
 <div class="fields"><label for="title"><?=h($t['title'])?></label><input id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>"><label for="description"><?=h($t['description'])?></label><textarea id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['descriptionPlaceholder'])?>"></textarea></div>
 <div class="calendar-area"><div class="cal-card"><div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>">‹</button><h3 id="cal-month"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>">›</button></div><div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>"></div></div><div class="selected-panel"><h3><?=h($t['picked'])?> <span id="selected-count" class="count-pill">0</span></h3><p id="empty-dates" class="muted"><?=h($t['noDates'])?></p><div id="selected-dates" class="chips"></div><div class="selected-footer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><?=h($t['pickHint'])?></div></div></div><div class="form-footer"><button class="primary" type="submit" id="create-button" disabled><?=h($t['formCreate'])?> <span aria-hidden="true">→</span></button></div></form></section>
+<?php elseif($expiredHost): ?><section class="surface center"><h1><?=h($t['delete'])?></h1><p class="alert"><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"><?=h($t['deleteConfirm'])?></button></form></section>
 <?php elseif(!$poll): ?><section class="surface center"><h1><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"><?=h($t['back'])?></a></section>
 <?php else: ?>
 <div class="poll-heading"><div class="eyebrow"><?=h($poll['closed']?$t['closed']:$t['vote'])?></div><h1><?=h($poll['title'])?></h1><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?><div class="meta"><span>▦ <?=count($poll['dates']).' '.h($t['daysCount'])?></span><span>◎ <?=count($poll['voters']).' '.h($t['people'])?></span></div></div>

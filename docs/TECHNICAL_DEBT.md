@@ -9,11 +9,11 @@ This register captures technical and operational risk without turning deferred p
 | ID | Area | Risk / observed limitation | Required decision or mitigation |
 | --- | --- | --- | --- |
 | TD-001 | Abuse prevention | Anyone can create polls and submit votes; no rate limits, quotas or bot defenses. Unbounded records can exhaust shared hosting storage. | Define abuse controls, storage limits and realistic quotas before public access. |
-| TD-002 | Data lifecycle and privacy | Names and votes persist in JSON until the host explicitly deletes that poll through its confidential management link. Deletion removes the active poll record and responses only; it does not delete backup copies or provide automatic expiry. The named results matrix intentionally exposes names and per-date availability to anyone with the participant link, which can be forwarded. Retention policy and complete privacy information are still missing. | Define data minimization, retention/expiry, backup lifecycle and public information pages; ensure the disclosure matches the final privacy policy. |
+| TD-002 | Data lifecycle and privacy | New polls carry a server-controlled `anonymous_v1` policy: open polls expire after 180 days from creation and closed polls after 30 days from closure. Expired polls are hidden and reject mutations, but remain in active JSON storage because scheduled physical cleanup is not implemented. Legacy polls without policy metadata are not migrated or expired; invalid timestamps are conservatively retained. Host deletion removes the active record and responses only, not backups. The named results matrix intentionally exposes names and per-date availability to anyone with the participant link, which can be forwarded; complete privacy information remains missing. | Decide legacy-record treatment and cleanup/scheduling; verify target-host capability, backup lifecycle, data minimization and public information pages. Ensure disclosure matches the final privacy policy. |
 | TD-003 | Storage durability | **Partially mitigated in POC-001R:** all cooperative readers/writers lock a stable separate `.lock` file, and updates write to a temporary file before rename. Corruption is rejected rather than reset. Still no backup/restore, no database, and crash/power-loss guarantees or rename behavior have not been validated on Windows/All-Inkl. | Verify atomic replacement on target hosting, verify concurrency on Windows/All-Inkl and high-load behavior, provide backup/restore and storage limits before public deployment. |
 | TD-004 | Authorization and recovery | Host power is a bearer token in a URL; no rotation or recovery. A per-browser vote cookie can be lost; other browsers can submit duplicates. | Define secure owner/participant identity, revocation, recovery and duplicate/multi-device policy. |
 | TD-005 | Secrets and deployment | HTTPS, proxy handling, cookie security and referrer/header behavior have not been verified on real hosting. | Validate secure transport, HTTP headers, host validation, secrets/logging and staging setup. |
-| TD-006 | Poll and vote business rules | Explicit per-poll deletion from active storage is implemented; poll aging/automatic expiry, late/duplicate changes, edit-after-modification policy and reliable time-zone semantics remain unspecified. | Approve the remaining business rules and add tests before releasing them. |
+| TD-006 | Poll and vote business rules | Explicit per-poll deletion and `anonymous_v1` expiry enforcement are implemented. Physical cleanup is not; expired JSON records persist. Missing/unknown policies are never automatically expired. Late/duplicate changes, edit-after-modification policy and remaining date/time-zone semantics remain unspecified. | Decide legacy handling and physical cleanup; complete remaining business rules and verify with tests before release. |
 | TD-007 | Security assurance | The POC has only basic validation, CSRF protection and output escaping. No formal threat model, penetration test or public-hosting hardening. | Conduct focused review of CSRF/session fixation, token leakage, input limits, HTML output, directory permissions and failure responses. |
 
 ## Quality gaps (not hidden as completed testing)
@@ -61,7 +61,7 @@ These are verified *local* reductions, not evidence of production readiness.
 ## MVP-001D results matrix (2026-11-21)
 
 - The participant-link page now shows the same named participant-by-date matrix and aggregate counts to hosts and other link holders, including after closure. A concise DE/EN disclosure appears before the voting form and explains that names and answers are visible to anyone with the participant link, which can be forwarded.
-- This is intentional personal-data exposure by possession of a shareable link, not authentication or confidentiality. The disclosure does not resolve TD-002: retention, deletion, full privacy information and backup lifecycle remain release blockers.
+- This is intentional personal-data exposure by possession of a shareable link, not authentication or confidentiality. The disclosure does not resolve TD-002: user-facing retention/deletion information, full privacy information and backup lifecycle remain release blockers.
 - The matrix uses semantic table headers, textual answer labels and a focusable horizontal scroll area. Real-browser keyboard/mobile/theme acceptance remains open under TD-009.
 
 ## URL-001 short poll links (2026-11-21)
@@ -73,7 +73,13 @@ These are verified *local* reductions, not evidence of production readiness.
 ## MVP-001E.1 active poll deletion
 
 - The host can explicitly confirm deletion through a CSRF-protected POST. Storage rechecks the management-token hash while holding the existing exclusive lock, then removes only the requested poll and its responses through the atomic snapshot replacement.
-- This removes the active JSON record only. Backup copies, retention periods and automatic expiry remain unresolved under TD-002 and NP-002; this implementation does not authorize deployment.
+- This removes the active JSON record only. Backup copies and physical expiry cleanup remain unresolved under TD-002 and NP-002; expiry enforcement does not authorize deployment.
+
+## MVP-001E.2A retention core
+
+- New anonymous polls are assigned `anonymous_v1`, with expiry enforced at 180 days open / 30 days after closure. Enforcement hides the poll and rejects mutations; it does not remove stored JSON or backup copies.
+- Legacy records without policy metadata and records with invalid timestamps are not silently migrated or automatically expired. A scheduled physical cleanup mechanism and its target-host feasibility remain unverified.
+- Expired polls retain a host-only, CSRF-protected manual deletion path. The Product Owner reports all seven checks in the complete Windows `tests/run-all.cmd` suite passed on 2026-11-23 after the final strict `closed`-state and invalid/missing-`createdAt` reopen corrections. PHP-dependent tests were unavailable in the agent environment and that Windows result is reported rather than independently verified here. Physical cleanup, backup deletion, hosting and production acceptance remain unverified.
 
 ## Rules
 

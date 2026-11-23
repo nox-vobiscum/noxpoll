@@ -7,6 +7,34 @@ function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6
 function token_hash(string $token): string { return hash('sha256', $token); }
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[A-Za-z0-9_-]{8}$/D', $id); }
 
+function retention_timestamp(mixed $value): ?DateTimeImmutable {
+    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2})$/D', $value, $parts)) return null;
+    if (!checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || (int)$parts[4] > 23 || (int)$parts[5] > 59 || (int)$parts[6] > 59) return null;
+    if ($parts[7] !== 'Z' && ((int)substr($parts[7], 1, 2) > 23 || (int)substr($parts[7], 4, 2) > 59)) return null;
+    $normalized = $parts[1].'-'.$parts[2].'-'.$parts[3].'T'.$parts[4].':'.$parts[5].':'.$parts[6].($parts[7] === 'Z' ? '+00:00' : $parts[7]);
+    $timestamp = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP', $normalized);
+    $errors = DateTimeImmutable::getLastErrors();
+    if ($timestamp === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) return null;
+    return $timestamp->setTimezone(new DateTimeZone('UTC'));
+}
+
+function anonymous_open_expiry(array $poll): ?DateTimeImmutable {
+    if (($poll['retentionPolicy'] ?? null) !== 'anonymous_v1') return null;
+    $createdAt = retention_timestamp($poll['createdAt'] ?? null);
+    return $createdAt?->add(new DateInterval('P180D'));
+}
+
+function poll_expired(array $poll, DateTimeImmutable $now): bool {
+    if (($poll['retentionPolicy'] ?? null) !== 'anonymous_v1') return false;
+    if (!is_bool($poll['closed'] ?? null)) return false;
+    $timestampKey = $poll['closed'] ? 'closedAt' : 'createdAt';
+    $timestamp = retention_timestamp($poll[$timestampKey] ?? null);
+    if ($timestamp === null) return false;
+    $days = $timestampKey === 'closedAt' ? 30 : 180;
+    $deadline = $timestamp->add(new DateInterval('P'.$days.'D'));
+    return $now->setTimezone(new DateTimeZone('UTC')) >= $deadline;
+}
+
 /**
  * Write a full snapshot without touching the current file until replacement.
  * The optional replacement callback is a test seam for deterministic failures.
@@ -77,18 +105,22 @@ function create_poll(string $title, string $description, array $dates): array {
         if ($id === null) throw new RuntimeException('Cannot generate a unique poll ID.');
         $manage = new_token(24);
         $polls[$id] = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
-            'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'voters'=>[]];
+            'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]];
         return [$id, $manage];
     }, true);
 }
-function find_poll(string $id): ?array {
+function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
     if (!valid_poll_id($id)) return null;
-    return with_polls(fn($polls) => $polls[$id] ?? null);
+    return with_polls(function ($polls) use ($id, $now): ?array {
+        if (!isset($polls[$id]) || poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) return null;
+        return $polls[$id];
+    });
 }
-function record_vote(string $pollId, string $name, array $votes, ?string $proof): string {
-    return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof) {
+function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null): string {
+    return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now) {
         if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
         $poll = &$polls[$pollId];
+        if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
         if ($poll['closed']) throw new DomainException('This poll is closed.');
         $submittedDates = array_keys($votes);
         $expectedDates = $poll['dates'];
@@ -115,12 +147,29 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof)
         return $proof;
     }, true);
 }
-function set_closed(string $id, string $manage, bool $closed): void {
-    with_polls(function (&$polls) use ($id,$manage,$closed): void {
+function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {
+    with_polls(function (&$polls) use ($id,$manage,$closed,$now): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
             throw new DomainException('Not authorized.');
         }
-        $polls[$id]['closed']=$closed;
+        $poll = &$polls[$id];
+        $evaluationTime = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        if (($poll['retentionPolicy'] ?? null) === 'anonymous_v1' && !is_bool($poll['closed'] ?? null)) {
+            throw new DomainException('Invalid poll state.');
+        }
+        if (poll_expired($poll, $evaluationTime)) throw new DomainException('Poll expired.');
+        if ($closed === ($poll['closed'] ?? false)) return;
+        if (!$closed && ($poll['retentionPolicy'] ?? null) === 'anonymous_v1') {
+            $openDeadline = anonymous_open_expiry($poll);
+            if ($openDeadline === null || $evaluationTime->setTimezone(new DateTimeZone('UTC')) >= $openDeadline) {
+                throw new DomainException('Poll expired.');
+            }
+        }
+        $poll['closed']=$closed;
+        if (($poll['retentionPolicy'] ?? null) === 'anonymous_v1') {
+            if ($closed) $poll['closedAt']=$evaluationTime->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:sP');
+            else unset($poll['closedAt']);
+        }
     },true);
 }
 function delete_poll(string $id, string $manage): void {
