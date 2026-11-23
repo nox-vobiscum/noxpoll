@@ -22,6 +22,8 @@ try {
     verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');
     verify(preg_match('/^[a-f0-9]{48}$/D', $manage) === 1, 'Management token remains 48 hexadecimal characters');
     verify(!valid_poll_id(str_repeat('a', 24)), 'Legacy-length poll IDs are rejected');
+    verify(find_poll($id)['retentionPolicy'] === 'anonymous_v1', 'New polls receive the server-controlled anonymous retention policy');
+    verify(retention_timestamp(find_poll($id)['createdAt']) instanceof DateTimeImmutable, 'New poll creation timestamp is valid UTC ISO-8601');
     [$secondId, $secondManage] = create_poll('Second review test', '', ['2030-06-05']);
     verify($id !== $secondId, 'New poll IDs do not overwrite existing polls');
     verify(find_poll($id)['title'] === 'Review test' && find_poll($secondId)['title'] === 'Second review test', 'Both polls remain stored');
@@ -93,6 +95,126 @@ try {
     delete_poll($secondId, $secondManage);
     verify(find_poll($secondId) === null, 'Closed poll can be deleted');
     verify(find_poll($survivorId)['title'] === 'Survivor test', 'Closed-poll deletion preserves remaining polls');
+
+    $instant = static fn(string $value): DateTimeImmutable => new DateTimeImmutable($value);
+    $openRetention = ['retentionPolicy'=>'anonymous_v1','closed'=>false,'createdAt'=>'2030-01-01T00:00:00Z'];
+    $openDeadline = $instant('2030-06-30T00:00:00Z');
+    verify(!poll_expired($openRetention, $openDeadline->modify('-1 second')), 'Open poll is not expired one second before 180-day boundary');
+    verify(poll_expired($openRetention, $openDeadline), 'Open poll expires exactly at 180-day boundary');
+    verify(poll_expired($openRetention, $openDeadline->modify('+1 second')), 'Open poll remains expired after boundary');
+    $offsetRetention = ['retentionPolicy'=>'anonymous_v1','closed'=>false,'createdAt'=>'2030-01-01T02:00:00+02:00'];
+    verify(poll_expired($offsetRetention, $openDeadline), 'Timestamp UTC offset is normalized before expiry calculation');
+
+    $closedRetention = ['retentionPolicy'=>'anonymous_v1','closed'=>true,'closedAt'=>'2030-01-01T02:00:00+02:00'];
+    $closedDeadline = $instant('2030-01-31T00:00:00Z');
+    verify(!poll_expired($closedRetention, $closedDeadline->modify('-1 second')), 'Closed poll is not expired one second before 30-day boundary');
+    verify(poll_expired($closedRetention, $closedDeadline), 'Closed poll expires exactly at 30-day boundary');
+    verify(poll_expired($closedRetention, $closedDeadline->modify('+1 second')), 'Closed poll remains expired after boundary');
+    foreach ([
+        ['retentionPolicy'=>'anonymous_v1','closed'=>false,'createdAt'=>'not-a-timestamp'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>false],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true,'closedAt'=>'2030-02-30T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true],
+        ['retentionPolicy'=>'account_v1','closed'=>false,'createdAt'=>'2020-01-01T00:00:00Z'],
+        ['closed'=>false,'createdAt'=>'2020-01-01T00:00:00Z']
+    ] as $untrustedMetadata) {
+        verify(!poll_expired($untrustedMetadata, $instant('2040-01-01T00:00:00Z')), 'Invalid, missing or unknown retention metadata never expires automatically');
+    }
+    $makeRetentionFixture = static function (string $title, array $metadata): array {
+        [$fixtureId, $fixtureManage] = create_poll($title, '', ['2030-06-05']);
+        with_polls(function (&$polls) use ($fixtureId, $metadata): void {
+            foreach (['retentionPolicy','createdAt','closed','closedAt'] as $key) {
+                if (!array_key_exists($key, $metadata)) unset($polls[$fixtureId][$key]);
+            }
+            $polls[$fixtureId] = array_merge($polls[$fixtureId], $metadata);
+        }, true);
+        return [$fixtureId, $fixtureManage];
+    };
+    $invalidClosedStates = [
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>null],
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>'true'],
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>1],
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>[]]
+    ];
+    foreach ($invalidClosedStates as $index=>$metadata) {
+        [$invalidStateId,$invalidStateManage] = $makeRetentionFixture('Invalid closed state '.$index, $metadata);
+        $invalidStateSnapshot = file_get_contents($path);
+        $invalidState = find_poll($invalidStateId, $instant('2040-01-01T00:00:00Z'));
+        verify($invalidState !== null && !poll_expired($invalidState, $instant('2040-01-01T00:00:00Z')), 'Invalid or missing closed state is never inferred as expired');
+        verify(file_get_contents($path) === $invalidStateSnapshot, 'Invalid closed-state lookup does not mutate storage');
+        rejects(fn() => set_closed($invalidStateId, $invalidStateManage, true, $instant('2040-01-01T00:00:00Z')), 'mutation of invalid closed state');
+        verify(file_get_contents($path) === $invalidStateSnapshot, 'Rejected invalid closed-state mutation preserves storage snapshot');
+    }
+    verify(retention_timestamp('2030-01-01 00:00:00Z') === null, 'Timestamp parser rejects non-ISO date/time separator');
+    verify(retention_timestamp('2030-01-01T00:00:00+24:00') === null, 'Timestamp parser rejects invalid UTC offset');
+
+    [$lifecycleId, $lifecycleManage] = $makeRetentionFixture('Lifecycle test', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2026-01-01T00:00:00Z','closed'=>false
+    ]);
+    $firstClose = $instant('2026-01-10T12:00:00Z');
+    set_closed($lifecycleId, $lifecycleManage, true, $firstClose);
+    $firstClosedAt = find_poll($lifecycleId, $firstClose)['closedAt'];
+    set_closed($lifecycleId, $lifecycleManage, true, $instant('2026-01-11T12:00:00Z'));
+    verify(find_poll($lifecycleId, $firstClose)['closedAt'] === $firstClosedAt, 'Repeated close does not reset closedAt');
+    set_closed($lifecycleId, $lifecycleManage, false, $instant('2026-01-12T12:00:00Z'));
+    verify(!array_key_exists('closedAt', find_poll($lifecycleId, $instant('2026-01-12T12:00:00Z'))), 'Reopening removes closedAt');
+    $lifecycleCreatedAt = find_poll($lifecycleId, $instant('2026-01-12T12:00:00Z'))['createdAt'];
+    record_vote($lifecycleId, 'Taylor', ['2030-06-05'=>'yes'], null, $instant('2026-01-15T12:00:00Z'));
+    verify(find_poll($lifecycleId, $instant('2026-01-15T12:00:00Z'))['createdAt'] === $lifecycleCreatedAt, 'Voting does not extend open-poll lifetime');
+    set_closed($lifecycleId, $lifecycleManage, true, $instant('2026-01-20T12:00:00Z'));
+    verify(find_poll($lifecycleId, $instant('2026-01-20T12:00:00Z'))['closedAt'] === '2026-01-20T12:00:00+00:00', 'Re-closing establishes a fresh closed-poll deadline');
+
+    [$expiredOpenId, $expiredOpenManage] = $makeRetentionFixture('Expired open test', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>false
+    ]);
+    verify(find_poll($expiredOpenId, $openDeadline->modify('-1 second')) !== null, 'Open poll remains available before expiry');
+    verify(find_poll($expiredOpenId, $openDeadline) === null, 'Expired open poll is hidden by lookup');
+    rejects(fn() => record_vote($expiredOpenId, 'Lee', ['2030-06-05'=>'yes'], null, $openDeadline), 'vote on expired open poll');
+    rejects(fn() => set_closed($expiredOpenId, $expiredOpenManage, true, $openDeadline), 'close expired open poll');
+    verify(find_poll($expiredOpenId, $openDeadline->modify('-1 second'))['title'] === 'Expired open test', 'Rejected expiry operations do not change unrelated polls');
+
+    [$expiredClosedId, $expiredClosedManage] = $makeRetentionFixture('Expired closed test', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-01-01T00:00:00Z'
+    ]);
+    verify(find_poll($expiredClosedId, $closedDeadline->modify('-1 second')) !== null, 'Closed poll remains available before expiry');
+    verify(find_poll($expiredClosedId, $closedDeadline) === null, 'Expired closed poll is hidden by lookup');
+    rejects(fn() => set_closed($expiredClosedId, $expiredClosedManage, false, $closedDeadline), 'reopen expired closed poll');
+
+    [$reopenAfterLifetimeId, $reopenAfterLifetimeManage] = $makeRetentionFixture('Reopen lifetime test', [
+        'retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-06-29T00:00:00Z'
+    ]);
+    rejects(fn() => set_closed($reopenAfterLifetimeId, $reopenAfterLifetimeManage, false, $openDeadline), 'reopen after original 180-day deadline');
+    verify(find_poll($reopenAfterLifetimeId, $openDeadline)['closed'] === true, 'Failed reopen preserves still-retained closed poll');
+    foreach ([
+        ['retentionPolicy'=>'anonymous_v1','closed'=>true,'closedAt'=>'2026-01-01T00:00:00Z'],
+        ['retentionPolicy'=>'anonymous_v1','createdAt'=>'invalid','closed'=>true,'closedAt'=>'2026-01-01T00:00:00Z']
+    ] as $invalidCreationMetadata) {
+        [$invalidCreationId,$invalidCreationManage] = $makeRetentionFixture('Invalid creation time closed poll', $invalidCreationMetadata);
+        $invalidCreationSnapshot = file_get_contents($path);
+        rejects(fn() => set_closed($invalidCreationId, $invalidCreationManage, false, $instant('2026-01-02T00:00:00Z')), 'reopen closed poll without valid creation timestamp');
+        verify(file_get_contents($path) === $invalidCreationSnapshot, 'Rejected reopen with invalid creation timestamp preserves storage snapshot');
+    }
+
+    [$legacyId, $legacyManage] = $makeRetentionFixture('Legacy retention test', [
+        'createdAt'=>'2020-01-01T00:00:00Z','closed'=>false
+    ]);
+    $storedLegacy = with_polls(fn($polls) => $polls[$legacyId] ?? null);
+    verify(valid_poll_id($legacyId), 'Legacy fixture uses a valid eight-character poll ID');
+    verify($storedLegacy !== null && !array_key_exists('retentionPolicy', $storedLegacy), 'Legacy fixture is persisted without retention metadata');
+    [$unknownPolicyId,$unknownPolicyManage] = $makeRetentionFixture('Unknown policy test', [
+        'retentionPolicy'=>'account_persistent_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>false
+    ]);
+    verify(find_poll($legacyId, $instant('2040-01-01T00:00:00Z'))['title'] === 'Legacy retention test', 'Legacy poll without policy is not expired or migrated');
+    verify(find_poll($unknownPolicyId, $instant('2040-01-01T00:00:00Z'))['title'] === 'Unknown policy test', 'Unknown future policy is not expired');
+    set_closed($unknownPolicyId, $unknownPolicyManage, true, $instant('2040-01-01T00:00:00Z'));
+    $unknownPolicyClosed = find_poll($unknownPolicyId, $instant('2040-01-01T00:00:00Z'));
+    verify($unknownPolicyClosed['closed'] === true && !array_key_exists('closedAt', $unknownPolicyClosed), 'Closing an unknown-policy poll remains supported without adding retention metadata');
+    $legacyBeforeClose = find_poll($legacyId, $instant('2026-01-01T00:00:00Z'));
+    set_closed($legacyId, $legacyManage, true, $instant('2026-01-02T00:00:00Z'));
+    $legacyAfterClose = find_poll($legacyId, $instant('2026-01-02T00:00:00Z'));
+    verify(!array_key_exists('retentionPolicy', $legacyAfterClose) && !array_key_exists('closedAt', $legacyAfterClose), 'Closing legacy poll does not silently migrate retention metadata');
+    verify($legacyBeforeClose['title'] === $legacyAfterClose['title'] && find_poll($lifecycleId, $instant('2026-01-20T12:00:00Z'))['title'] === 'Lifecycle test', 'Retention mutations preserve other polls');
 
     // Corrupt data must be rejected; it must never be silently treated as an empty database.
     file_put_contents($path, '');

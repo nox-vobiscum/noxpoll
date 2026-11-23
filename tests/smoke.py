@@ -5,12 +5,14 @@ the developer's actual var/polls.json.
 """
 import http.cookiejar
 import html
+import json
 import os
 import re
 import socket
 import subprocess
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -363,7 +365,125 @@ if __name__ == '__main__':
         assert_contains(german_home,'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.')
         german_reload,_=get(host,german_location)
         assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in german_reload
-        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, deletion authorization/CSRF/confirmation, closed-poll deletion, 303 secret-free redirect, stale links/cookie, unrelated-data preservation, DE/EN feedback')
+
+        page,_=get(host,'/')
+        page,expired_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Expired open poll','dates':'["2030-06-05"]','retentionPolicy':'account_persistent_v1'})
+        expired_id=urllib.parse.urlsplit(expired_url).path.split('/')[-1]
+        expired_token=urllib.parse.parse_qs(urllib.parse.urlsplit(expired_url).query)['manage'][0]
+        expired_host_url=poll_url(expired_id,manage=expired_token,lang='en')
+        expired_host_page,_=get(host,expired_host_url)
+        expired_csrf=csrf(expired_host_page)
+        expired_guest=client()
+        expired_guest_page,_=get(expired_guest,poll_url(expired_id,lang='en'))
+        assert_contains(expired_guest_page,'Expired open poll')
+        expired_guest_csrf=csrf(expired_guest_page)
+        polls=json.loads(storage.read_text(encoding='utf-8'))
+        assert polls[expired_id]['retentionPolicy']=='anonymous_v1'
+        polls[expired_id]['createdAt']=(datetime.now(timezone.utc)-timedelta(days=181)).isoformat(timespec='seconds')
+        polls[expired_id]['voters']=[{
+            'name':'Expired Secret Participant',
+            'votes':{'2030-06-05':'yes'},
+            'proofHash':'0'*64,
+            'updatedAt':'2026-01-01T00:00:00+00:00'
+        }]
+        survivor_before_expired_delete=polls[survivor_id].copy()
+        storage.write_text(json.dumps(polls),encoding='utf-8')
+        expired_storage_before_rejection=storage.read_bytes()
+        expired_guest_page,_=get(expired_guest,poll_url(expired_id,lang='en'))
+        assert_contains(expired_guest_page,'Poll not found.')
+        assert 'Expired Secret Participant' not in expired_guest_page
+        assert 'class="results"' not in expired_guest_page
+        assert 'name="action" value="vote"' not in expired_guest_page
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_vote,_=post(expired_guest,poll_url(expired_id,lang='en'),{'csrf':expired_guest_csrf,'action':'vote','name':'Morgan','vote[2030-06-05]':'yes'})
+        assert_contains(expired_vote,'Poll not found.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_host_page,_=get(host,expired_host_url)
+        assert_contains(expired_host_page,'Delete poll')
+        assert_contains(expired_host_page,'Type DELETE to confirm.')
+        assert 'Expired open poll' not in expired_host_page
+        assert 'Expired Secret Participant' not in expired_host_page
+        assert 'class="results"' not in expired_host_page
+        assert 'name="action" value="delete"' in expired_host_page
+        assert 'name="action" value="vote"' not in expired_host_page
+        assert 'name="action" value="close"' not in expired_host_page
+        assert len(re.findall(r'<form\b',expired_host_page))==1
+        expired_not_owner,_=get(host,poll_url(expired_id,manage='0'*48,lang='en'))
+        assert_contains(expired_not_owner,'Poll not found.')
+        assert 'Delete poll' not in expired_not_owner
+        assert 'name="action" value="delete"' not in expired_not_owner
+        assert 'Expired Secret Participant' not in expired_not_owner
+        expired_unauthorized_delete,_=post(host,poll_url(expired_id,manage='0'*48,lang='en'),{'csrf':expired_csrf,'action':'delete','confirmation':'DELETE'})
+        assert_contains(expired_unauthorized_delete,'Poll not found.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_close,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'close','closed':'1'})
+        assert_contains(expired_close,'Poll not found.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_reopen,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'close','closed':'0'})
+        assert_contains(expired_reopen,'Poll not found.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_bad_csrf,_=post(host,expired_host_url,{'csrf':'invalid','action':'delete','confirmation':'DELETE'})
+        assert_contains(expired_bad_csrf,'Session expired; reload the page.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_missing_confirmation,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'delete'})
+        assert_contains(expired_missing_confirmation,'Type DELETE to confirm deletion.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_wrong_confirmation,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'delete','confirmation':'delete'})
+        assert_contains(expired_wrong_confirmation,'Type DELETE to confirm deletion.')
+        assert storage.read_bytes()==expired_storage_before_rejection
+        expired_status,expired_location=post_without_redirect(host,expired_host_url,{'csrf':expired_csrf,'action':'delete','confirmation':'DELETE'})
+        assert expired_status==303
+        assert expired_location and urllib.parse.urlsplit(expired_location).path=='/'
+        expired_query=urllib.parse.parse_qs(urllib.parse.urlsplit(expired_location).query)
+        assert expired_query=={'lang':['en']}
+        assert expired_token not in expired_location
+        assert not {'deleted','manage','created','saved'} & set(expired_query)
+        expired_other_session=client()
+        expired_other_home,_=get(expired_other_session,expired_location)
+        assert 'The poll and its answers have been deleted from active storage.' not in expired_other_home
+        expired_home,_=get(host,expired_location)
+        assert_contains(expired_home,'The poll and its answers have been deleted from active storage.')
+        expired_home_reload,_=get(host,expired_location)
+        assert 'The poll and its answers have been deleted from active storage.' not in expired_home_reload
+        polls_after_expiry=json.loads(storage.read_text(encoding='utf-8'))
+        assert expired_id not in polls_after_expiry
+        assert polls_after_expiry[survivor_id]==survivor_before_expired_delete
+
+        page,_=get(host,'/')
+        page,unknown_policy_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Unknown future policy','dates':'["2030-06-05"]'})
+        unknown_policy_id=urllib.parse.urlsplit(unknown_policy_url).path.split('/')[-1]
+        unknown_policy_token=urllib.parse.parse_qs(urllib.parse.urlsplit(unknown_policy_url).query)['manage'][0]
+        unknown_policy_manage_url=poll_url(unknown_policy_id,manage=unknown_policy_token,lang='en')
+        unknown_polls=json.loads(storage.read_text(encoding='utf-8'))
+        unknown_polls[unknown_policy_id].update({'retentionPolicy':'account_persistent_v1','createdAt':'2020-01-01T00:00:00Z'})
+        storage.write_text(json.dumps(unknown_polls),encoding='utf-8')
+        unknown_guest_page,_=get(client(),poll_url(unknown_policy_id,lang='en'))
+        assert_contains(unknown_guest_page,'Unknown future policy')
+        assert 'name="action" value="vote"' in unknown_guest_page
+        unknown_host_page,_=get(host,unknown_policy_manage_url)
+        unknown_closed_page,_=post(host,unknown_policy_manage_url,{'csrf':csrf(unknown_host_page),'action':'close','closed':'1'})
+        assert_contains(unknown_closed_page,'This poll is closed.')
+        unknown_polls_after=json.loads(storage.read_text(encoding='utf-8'))
+        assert unknown_polls_after[unknown_policy_id]['retentionPolicy']=='account_persistent_v1'
+        assert unknown_polls_after[unknown_policy_id]['closed'] is True
+
+        page,_=get(host,'/')
+        page,late_reopen_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Late reopen poll','dates':'["2030-06-05"]'})
+        late_reopen_id=urllib.parse.urlsplit(late_reopen_url).path.split('/')[-1]
+        late_reopen_token=urllib.parse.parse_qs(urllib.parse.urlsplit(late_reopen_url).query)['manage'][0]
+        late_reopen_manage_url=poll_url(late_reopen_id,manage=late_reopen_token,lang='en')
+        page,_=get(host,late_reopen_manage_url)
+        original_created=(datetime.now(timezone.utc)-timedelta(days=181)).isoformat(timespec='seconds')
+        recent_closed=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat(timespec='seconds')
+        polls=json.loads(storage.read_text(encoding='utf-8'))
+        polls[late_reopen_id].update({'retentionPolicy':'anonymous_v1','createdAt':original_created,'closed':True,'closedAt':recent_closed})
+        storage.write_text(json.dumps(polls),encoding='utf-8')
+        late_reopen_storage_before=storage.read_bytes()
+        late_reopen_page,_=post(host,late_reopen_manage_url,{'csrf':csrf(page),'action':'close','closed':'0'})
+        assert_contains(late_reopen_page,'Poll expired.')
+        assert_contains(late_reopen_page,'This poll is closed.')
+        assert storage.read_bytes()==late_reopen_storage_before
+        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN feedback')
     finally:
         try:
             if server is not None:
