@@ -133,6 +133,43 @@ if __name__ == '__main__':
         assert 'RewriteRule ^p(/.*)?$ index.php [L]' in apache_rules
         host=client(); page,_=get(host)
         assert_contains(page,'Umfrage erstellen')
+        assert_contains(page,'Anonyme Umfragen laufen nach 180 Tagen ab')
+        assert 'href="/?page=faq&amp;lang=de#retention"' in page
+        home_en,_=get(client(),'/?lang=en')
+        assert_contains(home_en,'Create poll')
+        assert_contains(home_en,'Anonymous polls expire after 180 days')
+        assert 'href="/?page=faq&amp;lang=en#retention"' in home_en
+        faq_de,_=get(client(),'/?page=faq&lang=de')
+        assert_contains(faq_de,'Häufige Fragen')
+        for phrase in ('180 Tage nach ihrer Erstellung','30 Tage nach dem Schließen','Mehrfaches Schließen verlängert die Frist nicht','Wiederöffnen setzt die ursprüngliche Frist nicht zurück','vertraulichen Verwaltungslink','sofort unzugänglich','UTC (Weltzeit)','nicht garantiert genau um Mitternacht','Sicherungskopien'):
+            assert_contains(faq_de,phrase)
+        faq_en,_=get(client(),'/?page=faq&lang=en')
+        assert_contains(faq_en,'Frequently asked questions')
+        for phrase in ('180 days after creation','30 days after closing','does not extend the deadline','does not reset that original deadline','confidential management link','inaccessible immediately','after midnight UTC','not guaranteed to run exactly at midnight','existing backups'):
+            assert_contains(faq_en,phrase)
+        assert 'href="/?page=faq&amp;lang=de"' in faq_de and 'href="/?page=faq&amp;lang=en"' in faq_de
+        faq_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',faq_de).group(1))
+        faq_switch_page,_=get(client(),faq_switch_en)
+        assert_contains(faq_switch_page,'Frequently asked questions')
+        faq_switch_de=html.unescape(re.search(r'href="([^"]+)" lang="de"',faq_en).group(1))
+        faq_switch_page,_=get(client(),faq_switch_de)
+        assert_contains(faq_switch_page,'Häufige Fragen')
+        about_de,_=get(client(),'/?page=about&lang=de')
+        assert_contains(about_de,'kostenloses, leichtes Werkzeug')
+        assert_contains(about_de,'Erstelle eine Umfrage, teile den Link, stimme ab')
+        assert_contains(about_de,'Namen und Antworten sind für alle sichtbar')
+        assert_contains(about_de,'Neue anonyme Umfragen laufen nach 180 Tagen ab')
+        assert 'href="/?page=faq&amp;lang=de#retention"' in about_de
+        about_en,_=get(client(),'/?page=about&lang=en')
+        assert_contains(about_en,'free, lightweight tool')
+        assert_contains(about_en,'Create a poll, share its link, vote')
+        assert_contains(about_en,'visible to anyone who has the shareable participant link')
+        assert_contains(about_en,'New anonymous polls expire after 180 days')
+        assert 'href="/?page=faq&amp;lang=en#retention"' in about_en
+        assert 'href="/?page=about&amp;lang=de"' in about_de and 'href="/?page=about&amp;lang=en"' in about_de
+        about_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',about_de).group(1))
+        about_switch_page,_=get(client(),about_switch_en)
+        assert_contains(about_switch_page,'About NoxPoll')
         missing_de,_=get(client(),'/p/missing-poll?lang=de')
         assert_contains(missing_de,'Die Umfrage wurde nicht gefunden.')
         assert_contains(missing_de,'Neue Umfrage erstellen')
@@ -182,8 +219,28 @@ if __name__ == '__main__':
         assert urllib.parse.parse_qs(management_share.query)=={'manage':[token]}
         assert f'href="{poll_url(pid)}"' in page
         assert f'href="{poll_path(pid)}?manage={token}&amp;created=1&amp;lang=en"' in page
+        assert 'class="retention-info-link"' in page
+        assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
+        info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
+        assert info_destinations
+        assert '/?page=faq&amp;lang=de#retention' in page
+        assert all(token not in html.unescape(destination) for destination in info_destinations)
+        invalid_info,_=get(client(),f'/?page=internal&poll={pid}&manage={token}')
+        assert_contains(invalid_info,'Die Umfrage wurde nicht gefunden.')
+        assert 'Test meeting' not in invalid_info and token not in invalid_info
+        assert f'page=internal' not in invalid_info
+        assert 'Warning:' not in invalid_info and 'Notice:' not in invalid_info
         guest1=client(); page,_=get(guest1,poll_path(pid)); guest1_csrf=csrf(page)
         assert_contains(page,'Test meeting')
+        assert 'class="retention-info-link"' in page
+        assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
+        info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
+        footer_nav=re.search(r'<nav class="footer-links".*?</nav>',page,re.DOTALL)
+        assert footer_nav
+        info_destinations += re.findall(r'<a href="([^"]+)"',footer_nav.group(0))
+        assert info_destinations
+        assert all(token not in html.unescape(destination) for destination in info_destinations)
+        assert '/?page=faq&amp;lang=de#retention' in page
         assert token not in page
         votes={'vote[2030-06-05]':'yes','vote[2030-06-07]':'no'}
         page,saved_url=post(guest1,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Julia',**votes})
@@ -215,6 +272,12 @@ if __name__ == '__main__':
         page,_=get(host,poll_url(pid,manage=token))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
+        host_info_links=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
+        host_footer=re.search(r'<nav class="footer-links".*?</nav>',page,re.DOTALL)
+        assert host_footer
+        host_info_links += re.findall(r'<a href="([^"]+)"',host_footer.group(0))
+        assert host_info_links and all(token not in html.unescape(destination) for destination in host_info_links)
+        assert '/?page=faq&amp;lang=de#retention' in page
         page,_=get(guest2,poll_url(pid,lang='en'))
         assert f'href="{poll_path(pid)}?lang=de"' in page
         assert f'href="{poll_path(pid)}?lang=en"' in page
@@ -545,7 +608,7 @@ if __name__ == '__main__':
         assert failed_cleanup_id not in retried_polls
         assert retried_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
         assert cleanup_marker.is_file()
-        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, daily traffic-triggered cleanup, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN feedback')
+        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, daily traffic-triggered cleanup, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN FAQ/About retention information and navigation')
     finally:
         try:
             if server is not None:

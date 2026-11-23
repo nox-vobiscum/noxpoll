@@ -15,3 +15,13 @@
 .results-matrix tfoot td span{display:inline-block;margin-right:8px}
 .results-matrix tr:last-child th,.results-matrix tr:last-child td{border-bottom:0}
 .delete-poll summary{min-height:44px;padding-block:12px;cursor:pointer}
+.poll-title-row{display:flex;align-items:flex-start;gap:8px}
+.poll-title-row h1{flex:1;min-width:0}
+.retention-info-link{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;font-weight:700;text-decoration:none}
+.retention-info-link:hover{background:var(--selected)}
+.retention-note{font-size:.84rem;color:var(--muted);margin:0 0 20px}
+.info-page h1{margin-bottom:24px}
+.info-page h2{font-size:1.2rem}
+.info-page li{margin-bottom:12px;line-height:1.55}
+footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;color:var(--muted);font-size:.82rem}
+.footer-links{display:flex;gap:14px}
