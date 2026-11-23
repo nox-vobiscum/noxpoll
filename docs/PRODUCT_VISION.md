@@ -21,6 +21,7 @@ NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
 - **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner reported registering `noxpoll.at`; live DNS/hosting is unverified. Logo and public tagline remain open.
+- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the current POC's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
 
@@ -95,6 +96,8 @@ Not every theoretical combination must be valid or supported. Specialized busine
 ## 5. First MVP — asynchronous scheduling poll
 
 **Confirmed MVP focus:** Deliver a complete, Doodle-like scheduling experience before expanding into multiple answer types or live facilitation.
+
+**Pilot-scope qualification (2026-11-23):** The first limited-use implementation is deliberately **date-only**, shows named interim results to all link holders, and has no participant-proposed options or configurable hiding. The wider host-flow descriptions below remain product direction, not promises of shipped pilot features; see [MVP_001.md](MVP_001.md).
 
 ### 5.1 Host flow
 

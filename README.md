@@ -8,7 +8,7 @@ NoxPoll is the selected product name for a free, independent polling tool being 
 
 ## Starting point
 
-The first MVP is **asynchronous group scheduling**, in the spirit of a straightforward Doodle-style availability poll. A host proposes dates or time slots, shares a link, and participants can respond **Yes / No / Maybe** without an account. The host retains control of the poll and can configure how participants contribute and whether interim results are visible.
+The first pilot is **asynchronous date-only scheduling**, in the spirit of a straightforward Doodle-style availability poll. A host proposes calendar days, shares a link, and participants answer **Yes / If needed / No** (DE: **Ja / Wenn nötig / Nein**) without an account. The pilot deliberately shows the complete named response matrix to everyone with the participant link, including interim results; configurable visibility and participant-proposed options are future candidates.
 
 The PHP/vanilla-JS POC implements date-only scheduling, a named participant-by-date results matrix visible to link holders, management-link close/reopen and short share URLs. The intended pilot is initially only two or three real polls, but public creation still requires abuse and privacy safeguards. It is **not a complete or publicly released MVP**.
 
