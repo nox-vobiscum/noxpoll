@@ -20,7 +20,8 @@ NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
-- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. Domain, logo and public tagline remain open.
+- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner reported registering `noxpoll.at`; live DNS/hosting is unverified. Logo and public tagline remain open.
+- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the current POC's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
 
@@ -96,6 +97,8 @@ Not every theoretical combination must be valid or supported. Specialized busine
 
 **Confirmed MVP focus:** Deliver a complete, Doodle-like scheduling experience before expanding into multiple answer types or live facilitation.
 
+**Pilot-scope qualification (2026-11-23):** The first limited-use implementation is deliberately **date-only**, shows named interim results to all link holders, and has no participant-proposed options or configurable hiding. The wider host-flow descriptions below remain product direction, not promises of shipped pilot features; see [MVP_001.md](MVP_001.md).
+
 ### 5.1 Host flow
 
 - Create a poll with a clear title and proposed dates and/or time slots.
@@ -105,7 +108,7 @@ Not every theoretical combination must be valid or supported. Specialized busine
   1. **Disabled** — only the host can add options.
   2. **Immediate** — participant suggestions become available to everyone without approval.
   3. **Approval required** — suggestions become votable only after host approval.
-- Configure whether participants may view interim results.
+- **Long-term candidate:** Configure interim-result visibility. **First scheduling pilot override:** All participant-link holders see the full named per-date matrix and totals, including interim results, with a pre-vote forwarding disclosure. See [MVP_001.md](MVP_001.md).
 - Review results and explicitly close/complete the poll or determine an outcome.
 
 The three proposal modes are a **confirmed product decision**. The default mode and precise approval/editing UX have not yet been chosen.
@@ -117,7 +120,7 @@ The three proposal modes are a **confirmed product decision**. The default mode 
 - Review and later **edit their own previous responses**, without claiming ownership through a name alone.
 - Propose additional dates/options only if enabled by the host.
 - Forward the participation link.
-- See interim results only when the host allows it; a participant must not bypass hidden-result settings.
+- **Long-term intent:** Enforce host-configured visibility, when implemented. **Current pilot:** named interim results are deliberately visible to all participant-link holders; hidden results are not a current feature.
 
 ### 5.3 Results and ownership
 
@@ -209,7 +212,7 @@ Live behavior, anonymity safeguards, presenter control, update latency, and whet
 | Approve pending suggestions | Yes | No |
 | Change own response | Supported | Supported |
 | Change another participant's response | **Undecided; not implicitly permitted** | No |
-| See interim results | Yes | Host-configurable |
+| See interim results | Yes | **First pilot:** visible with participant link; **later candidate:** host-configurable |
 | Share participation link | Yes | Yes |
 
 Participants should not receive host privileges simply because they know the participant link or enter the host's name.
@@ -255,7 +258,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Responsive UI, accessible controls and coherent light/dark/system behavior.
 - A **subtle green-leaning accent** is under consideration, not a final palette.
 - Shared design **principles** are desirable; a shared runtime UI library or single codebase is not required.
-- Product name **NoxPoll** is selected. Domain, logo, color tokens and public tagline remain undecided.
+- Product name **NoxPoll** is selected. Domain `noxpoll.at` is reported registered, while live configuration, logo, color tokens and public tagline remain undecided.
 
 ## 12. Architecture and operational constraints — guardrails, not stack decisions
 
@@ -267,7 +270,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Avoid promising offline-first polling when remote responses require connectivity.
 - Security, privacy, retention, abuse protection and backup/restore must be designed before public operation.
 
-**No framework, database, runtime, host, OAuth provider, CI pipeline or deployment strategy has been approved yet.** PHP + a hosting database, Google login/AppData and various live transports have been discussed as possibilities, not selected as an architecture.
+**Implementation snapshot (2026-11-23):** The date-only PHP/JSON POC and a gated GitHub Actions FTPS pipeline have been committed; All-Inkl is the intended host. Their existence does not establish production approval or permanent architecture. A database, OAuth provider and live transport remain undecided; see [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## 13. Roadmap — candidate sequence, not delivery commitment
 
@@ -321,13 +324,14 @@ The following separates **confirmed intent** from **deliberately open design det
 | D-011 | Live audience polling and presentation must remain a feasible extension | **Confirmed direction** |
 | D-012 | EasyTimer and NoxPoll remain independent; link first, richer integration only later | **Confirmed** |
 | D-013 | Related EasyTimer CI/UX, with potentially green accent | **Confirmed direction; palette open** |
-| D-014 | Product name: **NoxPoll**; technology, auth mechanism, domain and release infrastructure remain undecided | **Name confirmed; other decisions open** |
+| D-014 | Name **NoxPoll** confirmed; `noxpoll.at` registered per Product Owner; PHP/JSON POC and gated FTPS committed, production approval and long-term architecture open | **Name/domain confirmed; release not approved** |
+| D-016 | First pilot: named participant-by-date matrix and interim totals visible to all participant-link holders, with pre-vote disclosure | **Confirmed and merged (MVP-001D)** |
+| D-017 | First pilot: no mandatory account/password to create or participate; still requires public-creation abuse safeguards | **Confirmed; limits open** |
+| D-018 | Eight-character Base64url public ID at `/p/<id>` with independent 48-character management token | **Merged (URL-001)** |
 | D-015 | Poll ending must not silently terminate or control an EasyTimer rundown, nor vice versa | **Confirmed** |
 
 ## 16. Current state and next product-design work
 
-**As of 2026-11-20: product decisions remain conceptual; a date-only scheduling POC exists locally and is proposed for integration.** This file is not evidence of complete MVP functionality, production readiness or public availability.
-
-The next product-design activity should refine the **MVP host and participant journeys**, defaults and edge cases into testable acceptance criteria before selecting a database or coding the first feature. Preserve the wider poll model as a design guardrail while avoiding speculative implementation of live/conditional features during the scheduling MVP.
+**As of 2026-11-23:** The date-only POC, named results matrix and short URLs have been integrated into `main`; public release and hosting verification remain open. Next planned design: **MVP-001E deletion, retention and privacy**, with remaining pilot protections in [MVP_001.md](MVP_001.md), [BACKLOG.md](BACKLOG.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md). Preserve the wider poll model as a design guardrail while avoiding speculative implementation of live/conditional features during the scheduling MVP.
 
 Update this file when product decisions are explicitly accepted or changed. Do not reinterpret proposals as commitments, and do not duplicate the same specification in the README or developer briefing.
