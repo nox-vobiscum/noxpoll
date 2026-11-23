@@ -79,7 +79,7 @@ Source hierarchy:
 
 When these disagree, investigate and make the conflict explicit. A successful commit, push or workflow trigger is not proof of a working deployment.
 
-The project currently has a private GitHub repository with a `main` branch. A branching model, CI checks, staging and release pipeline are **not yet established**. Do not copy EasyTimer's or Planning Poker's pipelines by assumption.
+**Current-state update (2026-11-23):** Feature branches and PRs are used, a seven-check Windows test runner exists, and a gated GitHub Actions FTPS workflow is committed. Its production transfer is not thereby approved or verified. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 5. Engineering principles
 
@@ -149,12 +149,12 @@ Documentation is part of the product and its definition of done, not optional cl
 
 ## 9. Boundaries and current unknowns
 
-As of 2026-11-20, with an experimental local POC proposed for integration:
+As of 2026-11-23, with the experimental date-only POC integrated into `main` but not publicly released:
 
 - **Confirmed product direction:** scheduling poll as MVP; longer-term mixed question types, cumulative point voting, personal conditional rules, optional live presentation and loose linking into the Facilitator Toolbox.
-- **Not yet decided for production:** application framework, database and hosting implementation, exact auth/token design, storage lifecycle, branch strategy, automated test stack and CI/CD. Current PHP/file storage is a POC implementation only.
-- **Experimental only:** a PHP/vanilla-JS scheduling POC exists, reviewed on feature branches and accepted in the local browser by the Product Owner. See [`POC_001.md`](POC_001.md); this is not the completed MVP, an approved architecture or a public release.
-- **Branding follow-up:** the prototype UI still uses legacy easyPoll labels and requires a separate NoxPoll UI-brand alignment before public launch.
+- **Implemented on `main`, not production-approved:** PHP/vanilla-JS scheduling, NoxPoll branding, named results matrix, short URLs, local tests, and a gated deployment workflow. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- **Still open:** poll deletion/retention, abuse/resource limits, privacy/legal information, real hosting and CI/deployment checks, and mobile/keyboard acceptance. See [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), and [BACKLOG.md](BACKLOG.md).
+- **Historical POC evidence:** [POC_001.md](POC_001.md) keeps older Windows test and review notes; old easyPoll identifiers have been replaced without a production legacy migration.
 - **External references:** Doodle, EasyPoll.eu and Mentimeter are functional research references, not sources for copying proprietary code, branding, copy or distinctive design.
 
 Do not turn planned capabilities into implementation claims. When future documents establish a decision or verified state, update this section or replace it with a concise authoritative reference.

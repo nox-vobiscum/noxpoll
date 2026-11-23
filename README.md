@@ -4,13 +4,13 @@
 
 NoxPoll is the selected product name for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
 
-> **Status — experimental local POC (2026-11-20).** A working date-only scheduling prototype is proposed for integration; no production application has been deployed. NoxPoll is the selected brand. Technology, domain and release plan are not final.
+> **Status — experimental pilot under development (2026-11-23).** The PHP date-only prototype, named results matrix and short `/p/<id>` URLs are merged into `main`; no live production service or final MVP acceptance is claimed. The domain `noxpoll.at` was reported registered; hosting, privacy, deletion and operational safeguards remain outstanding. See [project status](docs/PROJECT_STATUS.md).
 
 ## Starting point
 
 The first MVP is **asynchronous group scheduling**, in the spirit of a straightforward Doodle-style availability poll. A host proposes dates or time slots, shares a link, and participants can respond **Yes / No / Maybe** without an account. The host retains control of the poll and can configure how participants contribute and whether interim results are visible.
 
-The experimental PHP/vanilla-JS POC demonstrates the date-only core workflow, but is **not a complete or publicly released MVP**. Exact flows and edge cases are still being refined.
+The PHP/vanilla-JS POC implements date-only scheduling, a named participant-by-date results matrix visible to link holders, management-link close/reopen and short share URLs. The intended pilot is initially only two or three real polls, but public creation still requires abuse and privacy safeguards. It is **not a complete or publicly released MVP**.
 
 ## Where it can grow
 
@@ -24,6 +24,9 @@ The product direction favors low-friction defaults, a modular but modest design,
 
 Project knowledge is maintained in the repository rather than relying on past chats.
 
+- **[Current project state](docs/PROJECT_STATUS.md)** — merged evidence and chat-to-repository reconciliation.
+- **[Backlog](docs/BACKLOG.md)** — deferred ideas, UX follow-ups and unfinished work.
+- **[MVP pilot acceptance](docs/MVP_001.md)** — binding scope and release gates.
 - **[Product vision and decisions](docs/PRODUCT_VISION.md)** — authoritative product goals, confirmed decisions, MVP boundaries, future directions and open questions.
 - **[Developer briefing](docs/BRIEFING.md)** — collaboration rules, language conventions, repository authority, testing expectations and approval gates.
 - **[POC-001 test and scope reference](docs/POC_001.md)** — local execution, tested behaviors, limitations, and Windows verification.
@@ -41,7 +44,7 @@ NoxPoll is an independent project. Other polling tools are used only as function
 
 ---
 
-*“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Domain, logo and tagline remain undecided.*
+*“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Domain `noxpoll.at` is reported registered; logo and public tagline remain open and live hosting is not verified.*
 
 ## Experimental local prototype
 
@@ -55,4 +58,4 @@ From the repository root, with PHP 8.1+:
 php -S 127.0.0.1:8088 -t public public/router.php
 ```
 
-Run the isolated regression tests with `php tests/store.php`, `python tests/test_parallel_writes.py` and `python tests/smoke.py`. See [POC-001](docs/POC_001.md). No deployment is authorized.
+Windows: run `tests/run-all.cmd` in an external `cmd` terminal when PHP is unavailable on the VS Code/PowerShell PATH. It runs seven isolated syntax and regression checks. See [POC-001](docs/POC_001.md) for individual tests and [deployment documentation](docs/DEPLOYMENT.md) for the separate FTPS activation gate.
