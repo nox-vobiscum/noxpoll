@@ -1,6 +1,19 @@
 <?php
 declare(strict_types=1);
 
+const NOXPOLL_MAX_STORED_POLLS = 200;
+const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
+const NOXPOLL_MAX_STORAGE_BYTES = 16 * 1024 * 1024;
+
+final class CapacityLimitException extends DomainException {
+    public string $limit;
+
+    public function __construct(string $limit) {
+        $this->limit = $limit;
+        parent::__construct('Capacity limit reached.');
+    }
+}
+
 function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
 function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6)), '+/', '-_'), '='); }
@@ -95,8 +108,25 @@ function write_poll_file(string $path, string $encoded, ?callable $replace = nul
     }
 }
 
+function encode_poll_snapshot(array $polls): string {
+    return json_encode($polls, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+}
+
+function encode_limited_poll_snapshot(array $polls, int $maxBytes): string {
+    $encoded = encode_poll_snapshot($polls);
+    if (strlen($encoded) > $maxBytes) throw new CapacityLimitException('storage');
+    return $encoded;
+}
+
+function mutation_storage_limit(int $maxStorageBytes): int {
+    if ($maxStorageBytes < 0 || $maxStorageBytes > NOXPOLL_MAX_STORAGE_BYTES) {
+        throw new InvalidArgumentException('Invalid storage capacity test limit.');
+    }
+    return $maxStorageBytes;
+}
+
 /** All POC readers and writers use one stable lock, independent of the replaced data file. */
-function with_polls(callable $action, bool $write = false, ?callable $writeWhen = null, ?callable $afterAction = null, ?callable $replace = null): mixed {
+function with_polls(callable $action, bool $write = false, ?callable $writeWhen = null, ?callable $afterAction = null, ?callable $replace = null, ?int $maxStorageBytes = null): mixed {
     $path = data_path();
     $directory = dirname($path);
     if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
@@ -113,7 +143,9 @@ function with_polls(callable $action, bool $write = false, ?callable $writeWhen 
         if (!is_array($data)) throw new RuntimeException('Invalid poll storage.');
         $result = $action($data);
         if ($write && ($writeWhen === null || $writeWhen($result))) {
-            $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $encoded = $maxStorageBytes === null
+                ? encode_poll_snapshot($data)
+                : encode_limited_poll_snapshot($data, $maxStorageBytes);
             write_poll_file($path, $encoded, $replace);
         }
         if ($afterAction !== null) $afterAction($result);
@@ -168,8 +200,10 @@ function run_daily_retention_cleanup(DateTimeImmutable $now, ?callable $replace 
     return $result['purged'];
 }
 
-function create_poll(string $title, string $description, array $dates): array {
+/** The optional lower storage limit is a deterministic boundary-test seam. */
+function create_poll(string $title, string $description, array $dates, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): array {
     return with_polls(function (&$polls) use ($title, $description, $dates): array {
+        if (count($polls) >= NOXPOLL_MAX_STORED_POLLS) throw new CapacityLimitException('polls');
         $id = null;
         for ($attempt = 0; $attempt < 10; ++$attempt) {
             $candidate = new_poll_id();
@@ -180,7 +214,7 @@ function create_poll(string $title, string $description, array $dates): array {
         $polls[$id] = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
             'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]];
         return [$id, $manage];
-    }, true);
+    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
 }
 function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
     if (!valid_poll_id($id)) return null;
@@ -189,7 +223,8 @@ function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
         return $polls[$id];
     });
 }
-function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null): string {
+/** The optional lower storage limit is a deterministic boundary-test seam. */
+function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): string {
     return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now) {
         if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
         $poll = &$polls[$pollId];
@@ -210,6 +245,7 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
             if (hash_equals($voter['proofHash'], token_hash($proof))) { $found=$i; break; }
         }
         if ($found === null) {
+            if (count($poll['voters']) >= NOXPOLL_MAX_PARTICIPANTS_PER_POLL) throw new CapacityLimitException('participants');
             $proof = new_token(24);
             $poll['voters'][] = ['name'=>$name,'votes'=>$votes,'proofHash'=>token_hash($proof),'updatedAt'=>gmdate('c')];
         } else {
@@ -218,7 +254,7 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
             $poll['voters'][$found]['updatedAt']=gmdate('c');
         }
         return $proof;
-    }, true);
+    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
 }
 function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {
     with_polls(function (&$polls) use ($id,$manage,$closed,$now): void {

@@ -60,6 +60,16 @@ $copy=[
 $copy['de'] += ['delete'=>'Umfrage löschen','deleteWarning'=>'Die Umfrage und alle abgegebenen Antworten werden aus dem aktiven Speicher entfernt. Diese Aktion kann nicht rückgängig gemacht werden.','deleteType'=>'Zur Bestätigung DELETE eingeben.','deleteConfirm'=>'Endgültig löschen','deleteInvalid'=>'Gib DELETE ein, um die Löschung zu bestätigen.','deleted'=>'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.'];
 $copy['en'] += ['delete'=>'Delete poll','deleteWarning'=>'The poll and all submitted answers will be removed from active storage. This action cannot be undone.','deleteType'=>'Type DELETE to confirm.','deleteConfirm'=>'Permanently delete','deleteInvalid'=>'Type DELETE to confirm deletion.','deleted'=>'The poll and its answers have been deleted from active storage.'];
 $copy['de'] += [
+ 'pollLimit'=>'Die maximale Anzahl gespeicherter Umfragen ist erreicht. Es können derzeit keine neuen Umfragen erstellt werden.',
+ 'participantLimit'=>'Diese Umfrage hat die maximale Zahl von 100 Teilnehmenden erreicht.',
+ 'storageLimit'=>'Der verfügbare Speicherplatz ist ausgeschöpft. Bitte versuche es später erneut.'
+];
+$copy['en'] += [
+ 'pollLimit'=>'The maximum number of stored polls has been reached. No new polls can be created right now.',
+ 'participantLimit'=>'This poll has reached its limit of 100 participants.',
+ 'storageLimit'=>'The available storage capacity has been reached. Please try again later.'
+];
+$copy['de'] += [
  'faq'=>'Häufige Fragen','about'=>'Über NoxPoll','retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
  'retentionLink'=>'Informationen zur Aufbewahrungsdauer','faqTitle'=>'Häufige Fragen','aboutTitle'=>'Über NoxPoll',
  'faqRetentionTitle'=>'Wie lange ist meine Umfrage verfügbar?','faqExpiryOpen'=>'Neue anonyme Umfragen laufen 180 Tage nach ihrer Erstellung ab, solange sie geöffnet sind.','faqExpiryClosed'=>'Wird eine Umfrage geschlossen, läuft sie 30 Tage nach dem Schließen ab.','faqRepeatedClose'=>'Mehrfaches Schließen verlängert die Frist nicht.','faqReopen'=>'Vor Ablauf der ursprünglichen 180 Tage kannst du eine noch zugängliche Umfrage wieder öffnen. Das Wiederöffnen setzt die ursprüngliche Frist nicht zurück.','faqManualDelete'=>'Als Host kannst du deine Umfrage und alle abgegebenen Antworten schon vorher über deinen vertraulichen Verwaltungslink löschen.','faqInaccessible'=>'Mit Ablauf wird die Umfrage sofort unzugänglich.','faqPhysicalDelete'=>'Die Daten werden beim nächsten fälligen täglichen Aufräumen aus dem aktiven Speicher entfernt. Ein normaler Website-Aufruf nach Mitternacht nach UTC (Weltzeit) stößt es an.','faqNoMidnight'=>'Es läuft nicht garantiert genau um Mitternacht und ohne Besucher erfolgt kein Aufruf.','faqBackups'=>'Die Entfernung aus dem aktiven Speicher bedeutet nicht, dass vorhandene Sicherungskopien sofort gelöscht werden. Wie lange diese aufbewahrt werden, ist noch festzulegen.',
@@ -147,6 +157,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             move($language==='en'?'/?lang=en':'/');
         }
         throw new DomainException('Unknown action.');
+    } catch (CapacityLimitException $e) {
+        $error=match ($e->limit) {
+            'polls'=>$t['pollLimit'],
+            'participants'=>$t['participantLimit'],
+            'storage'=>$t['storageLimit'],
+            default=>$t['error']
+        };
     } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():$t['error']; }
     if ($pollId) { $poll=find_poll($pollId); }
 }
