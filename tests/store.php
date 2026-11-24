@@ -15,8 +15,18 @@ function rejects(callable $action, string $message): void {
     try { $action(); } catch (DomainException|JsonException|RuntimeException $e) { return; }
     throw new RuntimeException('FAILED: expected rejection of '.$message);
 }
+function rejects_capacity(callable $action, string $limit, string $message): void {
+    try { $action(); } catch (CapacityLimitException $e) {
+        verify($e->limit === $limit, 'Correct capacity limit rejects '.$message);
+        return;
+    }
+    throw new RuntimeException('FAILED: expected capacity rejection of '.$message);
+}
 
 try {
+    verify(NOXPOLL_MAX_STORED_POLLS === 200, 'Configured poll limit is 200 stored polls');
+    verify(NOXPOLL_MAX_PARTICIPANTS_PER_POLL === 100, 'Configured participant limit is 100 per poll');
+    verify(NOXPOLL_MAX_STORAGE_BYTES === 16 * 1024 * 1024, 'Configured active storage limit is 16 MiB');
     [$id, $manage] = create_poll('Review test', '', ['2030-06-05', '2030-06-07']);
     verify(valid_poll_id($id), 'Generated poll ID matches the URL-safe format');
     verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');
@@ -299,11 +309,83 @@ try {
     verify(!array_key_exists('retentionPolicy', $legacyAfterClose) && !array_key_exists('closedAt', $legacyAfterClose), 'Closing legacy poll does not silently migrate retention metadata');
     verify($legacyBeforeClose['title'] === $legacyAfterClose['title'] && find_poll($lifecycleId, $instant('2026-01-20T12:00:00Z'))['title'] === 'Lifecycle test', 'Retention mutations preserve other polls');
 
+    $snapshotFixture = ['fixed'=>['title'=>str_repeat('x', 32)]];
+    $fixtureSnapshot = encode_poll_snapshot($snapshotFixture);
+    $fixtureBytes = strlen($fixtureSnapshot);
+    verify(strlen(encode_limited_poll_snapshot($snapshotFixture, $fixtureBytes + 1)) === $fixtureBytes, 'Storage snapshot below byte limit is accepted');
+    verify(strlen(encode_limited_poll_snapshot($snapshotFixture, $fixtureBytes)) === $fixtureBytes, 'Storage snapshot exactly at byte limit is accepted');
+    rejects_capacity(fn() => encode_limited_poll_snapshot($snapshotFixture, $fixtureBytes - 1), 'storage', 'snapshot one byte above storage limit');
+
+    $pollLimitPath = $directory.'/poll-limit.json';
+    putenv('NOXPOLL_DATA_PATH='.$pollLimitPath);
+    $pollLimitIds = [];
+    for ($index = 0; $index < NOXPOLL_MAX_STORED_POLLS - 1; ++$index) {
+        [$pollLimitId] = create_poll('Poll limit '.$index, '', ['2030-06-05']);
+        $pollLimitIds[] = $pollLimitId;
+    }
+    verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS - 1, 'Poll creation succeeds immediately below the configured limit');
+    [$lastPollId, $lastPollManage] = create_poll('Poll at limit', '', ['2030-06-05']);
+    verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS, 'Poll creation reaches the configured limit');
+    with_polls(function (&$polls) use ($pollLimitIds): void {
+        unset($polls[$pollLimitIds[0]]['retentionPolicy']);
+        $polls[$pollLimitIds[1]]['retentionPolicy'] = 'account_persistent_v1';
+    }, true);
+    set_closed($lastPollId, $lastPollManage, true);
+    set_closed($lastPollId, $lastPollManage, false);
+    verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS, 'Closing and reopening are allowed at the poll-count limit');
+    $atPollLimitSnapshot = file_get_contents($pollLimitPath);
+    rejects_capacity(fn() => create_poll('Over poll limit', '', ['2030-06-05']), 'polls', 'creation at the poll limit');
+    verify(file_get_contents($pollLimitPath) === $atPollLimitSnapshot, 'Rejected poll creation preserves exact stored snapshot');
+    $limitedPolls = with_polls(fn($polls) => $polls);
+    verify(!array_key_exists('retentionPolicy', $limitedPolls[$pollLimitIds[0]]), 'Capacity rejection does not migrate legacy records');
+    verify($limitedPolls[$pollLimitIds[1]]['retentionPolicy'] === 'account_persistent_v1', 'Capacity rejection does not modify unknown-policy records');
+    delete_poll($lastPollId, $lastPollManage);
+    verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS - 1, 'Deletion succeeds while the poll-count limit is exhausted');
+    putenv('NOXPOLL_DATA_PATH='.$path);
+
+    $participantLimitPath = $directory.'/participant-limit.json';
+    putenv('NOXPOLL_DATA_PATH='.$participantLimitPath);
+    [$participantPollId] = create_poll('Participant limit', '', ['2030-06-05']);
+    $participantProofs = [];
+    for ($index = 0; $index < NOXPOLL_MAX_PARTICIPANTS_PER_POLL; ++$index) {
+        $participantProofs[] = record_vote($participantPollId, 'Participant '.$index, ['2030-06-05'=>'yes'], null);
+    }
+    verify(count(find_poll($participantPollId)['voters']) === NOXPOLL_MAX_PARTICIPANTS_PER_POLL, 'New participants can fill the participant limit');
+    $atParticipantLimitSnapshot = file_get_contents($participantLimitPath);
+    rejects_capacity(fn() => record_vote($participantPollId, 'Additional participant', ['2030-06-05'=>'no'], null), 'participants', 'new participant at participant limit');
+    verify(file_get_contents($participantLimitPath) === $atParticipantLimitSnapshot, 'Rejected participant preserves exact stored snapshot');
+    verify(record_vote($participantPollId, 'Updated participant', ['2030-06-05'=>'maybe'], $participantProofs[0]) === $participantProofs[0], 'Existing participant can update with valid proof at the participant limit');
+    $updatedParticipantPoll = find_poll($participantPollId);
+    verify(count($updatedParticipantPoll['voters']) === NOXPOLL_MAX_PARTICIPANTS_PER_POLL, 'Existing participant update does not increase participant count');
+    verify($updatedParticipantPoll['voters'][0]['name'] === 'Updated participant', 'Existing participant update is stored');
+    putenv('NOXPOLL_DATA_PATH='.$path);
+
+    $storageLimitPath = $directory.'/storage-limit.json';
+    putenv('NOXPOLL_DATA_PATH='.$storageLimitPath);
+    [$storageLimitId, $storageLimitManage] = create_poll('Storage limit', '', ['2030-06-05']);
+    $beforeRejectedStorageMutations = file_get_contents($storageLimitPath);
+    rejects_capacity(fn() => create_poll('Rejected storage create', '', ['2030-06-05'], 1), 'storage', 'creation exceeding test storage limit');
+    verify(file_get_contents($storageLimitPath) === $beforeRejectedStorageMutations, 'Rejected storage-limited creation preserves exact snapshot');
+    rejects_capacity(fn() => record_vote($storageLimitId, 'Rejected voter', ['2030-06-05'=>'yes'], null, null, 1), 'storage', 'vote exceeding test storage limit');
+    verify(file_get_contents($storageLimitPath) === $beforeRejectedStorageMutations, 'Rejected storage-limited vote preserves exact snapshot');
+    set_closed($storageLimitId, $storageLimitManage, true);
+    verify(find_poll($storageLimitId)['closed'] === true, 'Closing a poll is not blocked by a smaller storage test limit');
+    set_closed($storageLimitId, $storageLimitManage, false);
+    delete_poll($storageLimitId, $storageLimitManage);
+    verify(find_poll($storageLimitId) === null, 'Deletion is not blocked when the snapshot exceeds the test capacity');
+    [$cleanupAtCapacityId] = create_poll('Cleanup at capacity', '', ['2030-06-05']);
+    with_polls(function (&$polls) use ($cleanupAtCapacityId): void {
+        $polls[$cleanupAtCapacityId]['createdAt'] = '2020-01-01T00:00:00Z';
+    }, true);
+    verify(run_daily_retention_cleanup($instant('2031-01-01T00:00:00Z')) === 1, 'Automatic cleanup is not blocked when the snapshot exceeds the test capacity');
+    verify(find_poll($cleanupAtCapacityId) === null, 'Cleanup removes the expired poll while over the test capacity');
+    putenv('NOXPOLL_DATA_PATH='.$path);
+
     // Corrupt data must be rejected; it must never be silently treated as an empty database.
     file_put_contents($path, '');
     rejects(fn() => find_poll($id), 'empty existing data file');
     verify(file_get_contents($path) === '', 'Corrupt file is not overwritten');
-    echo "PASS: atomic storage, stable lock, exact vote set, invalid input, identity, authorization, failed replacement, corruption refusal\n";
+    echo "PASS: atomic storage, stable lock, vote and capacity limits, invalid input, identity, authorization, failed replacement, corruption refusal\n";
 } finally {
     if (isset($cleanupDirectory) && is_dir($cleanupDirectory)) {
         foreach (array_merge(glob($cleanupDirectory.'/*') ?: [], glob($cleanupDirectory.'/.polls-*') ?: []) as $file) {

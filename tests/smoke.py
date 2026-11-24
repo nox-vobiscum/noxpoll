@@ -608,7 +608,57 @@ if __name__ == '__main__':
         assert failed_cleanup_id not in retried_polls
         assert retried_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
         assert cleanup_marker.is_file()
-        print('PASS: date bounds, creation, named matrix, participant visibility, vote editing/totals, close/reopen, retention expiry and host-only deletion, expiry mutation rejection, late-reopen rejection, unknown policies, daily traffic-triggered cleanup, deletion authorization/CSRF/confirmation, single-use flash and secret-free redirects, stale links/cookie, unrelated-data preservation, DE/EN FAQ/About retention information and navigation')
+        poll_limit_records={}
+        for index in range(200):
+            poll_id=f'{index:08d}'
+            poll_limit_records[poll_id]={
+                'id':poll_id,'title':'Capacity fixture','description':'','dates':['2030-06-05'],
+                'ownerHash':f'{index:064x}','closed':False,'createdAt':'2026-01-01T00:00:00+00:00',
+                'retentionPolicy':'account_persistent_v1','voters':[]
+            }
+        storage.write_text(json.dumps(poll_limit_records),encoding='utf-8')
+        poll_limit_snapshot=storage.read_bytes()
+        for language,message in (
+            ('de','Die maximale Anzahl gespeicherter Umfragen ist erreicht.'),
+            ('en','The maximum number of stored polls has been reached.')
+        ):
+            capacity_client=client()
+            home,_=get(capacity_client,f'/?lang={language}')
+            rejected_create,_=post(capacity_client,'/',{
+                'csrf':csrf(home),'action':'create','title':'Over capacity','dates':'["2030-06-05"]'
+            })
+            assert_contains(rejected_create,message)
+            assert str(storage) not in rejected_create
+            assert 'Capacity fixture' not in rejected_create
+            assert storage.read_bytes()==poll_limit_snapshot
+
+        participant_poll_id='CapLim01'
+        participant_limit_poll={
+            'id':participant_poll_id,'title':'Participant capacity fixture','description':'','dates':['2030-06-05'],
+            'ownerHash':'a'*64,'closed':False,'createdAt':datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'retentionPolicy':'anonymous_v1','voters':[
+                {
+                    'name':f'Existing {index}','votes':{'2030-06-05':'yes'},
+                    'proofHash':f'{index+1:064x}','updatedAt':'2026-01-01T00:00:00+00:00'
+                } for index in range(100)
+            ]
+        }
+        storage.write_text(json.dumps({participant_poll_id:participant_limit_poll}),encoding='utf-8')
+        participant_limit_snapshot=storage.read_bytes()
+        for language,message in (
+            ('de','Diese Umfrage hat die maximale Zahl von 100 Teilnehmenden erreicht.'),
+            ('en','This poll has reached its limit of 100 participants.')
+        ):
+            capacity_client=client()
+            home,_=get(capacity_client,f'/?lang={language}')
+            poll_page,_=get(capacity_client,poll_path(participant_poll_id)+f'?lang={language}')
+            rejected_vote,_=post(capacity_client,poll_path(participant_poll_id),{
+                'csrf':csrf(poll_page),'action':'vote','name':'New participant','vote[2030-06-05]':'no'
+            })
+            assert_contains(rejected_vote,message)
+            assert str(storage) not in rejected_vote
+            assert storage.read_bytes()==participant_limit_snapshot
+        print('PASS: creation, poll/participant capacity and DE/EN feedback, vote editing/totals, close/reopen, retention expiry/cleanup and host-only deletion, authorization/CSRF/confirmation, secret-free redirects, unrelated-data preservation and DE/EN FAQ/About')
     finally:
         try:
             if server is not None:
