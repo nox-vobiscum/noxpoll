@@ -4,6 +4,12 @@ declare(strict_types=1);
 const NOXPOLL_MAX_STORED_POLLS = 200;
 const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
 const NOXPOLL_MAX_STORAGE_BYTES = 16 * 1024 * 1024;
+/** Provisional per-client fixed windows: attempts per window length in seconds. */
+const NOXPOLL_RATE_LIMITS = [
+    'create' => ['limit' => 6, 'window' => 3600],
+    'vote' => ['limit' => 150, 'window' => 600],
+];
+const NOXPOLL_RATE_LIMIT_MAX_ENTRIES = 5000;
 
 final class CapacityLimitException extends DomainException {
     public string $limit;
@@ -12,6 +18,19 @@ final class CapacityLimitException extends DomainException {
         $this->limit = $limit;
         parent::__construct('Capacity limit reached.');
     }
+}
+
+final class RateLimitExceededException extends RuntimeException {
+    public int $retryAfter;
+
+    public function __construct(int $retryAfter) {
+        $this->retryAfter = $retryAfter;
+        parent::__construct('Rate limit exceeded.');
+    }
+}
+
+final class RateLimitUnavailableException extends RuntimeException {
+    public function __construct() { parent::__construct('Rate limiting unavailable.'); }
 }
 
 function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
@@ -198,6 +217,102 @@ function run_daily_retention_cleanup(DateTimeImmutable $now, ?callable $replace 
         $replace
     );
     return $result['purged'];
+}
+
+function rate_limit_state_path(): string { return data_path().'.ratelimit.json'; }
+function rate_limit_key_path(): string { return data_path().'.ratelimit.key'; }
+
+/** IPv4-mapped IPv6 counts as IPv4; IPv6 clients are grouped by their /64 prefix. */
+function rate_limit_client_identity(string $remoteAddr): string {
+    if (filter_var($remoteAddr, FILTER_VALIDATE_IP) === false) return 'unknown';
+    $binary = inet_pton($remoteAddr);
+    if ($binary === false) return 'unknown';
+    if (strlen($binary) === 16 && str_starts_with($binary, str_repeat("\0", 10)."\xff\xff")) $binary = substr($binary, 12);
+    return strlen($binary) === 4 ? 'ipv4:'.inet_ntop($binary) : 'ipv6:'.bin2hex(substr($binary, 0, 8)).'/64';
+}
+
+function rate_limit_key(string $path): string {
+    if (!file_exists($path)) {
+        if (file_exists(rate_limit_state_path())) throw new RuntimeException('Missing rate-limit key for existing state.');
+        write_poll_file($path, bin2hex(random_bytes(32))."\n");
+    }
+    if (!is_file($path)) throw new RuntimeException('Invalid rate-limit key.');
+    $raw = file_get_contents($path);
+    if ($raw === false || !preg_match('/^[a-f0-9]{64}\n?$/D', $raw)) throw new RuntimeException('Invalid rate-limit key.');
+    return hex2bin(trim($raw));
+}
+
+function read_rate_limit_entries(string $path): array {
+    if (!file_exists($path)) return [];
+    if (!is_file($path)) throw new RuntimeException('Invalid rate-limit storage.');
+    $raw = file_get_contents($path);
+    if ($raw === false || $raw === '') throw new RuntimeException('Cannot read rate-limit storage.');
+    $state = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+    if (!is_array($state) || array_keys($state) !== ['version', 'entries'] || $state['version'] !== 1 || !is_array($state['entries'])) {
+        throw new RuntimeException('Invalid rate-limit storage.');
+    }
+    foreach ($state['entries'] as $hash => $entry) {
+        if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash) || !is_array($entry)
+            || array_keys($entry) !== ['action', 'expires', 'count']
+            || !is_string($entry['action']) || !is_int($entry['expires']) || !is_int($entry['count']) || $entry['count'] < 1) {
+            throw new RuntimeException('Invalid rate-limit storage.');
+        }
+    }
+    return $state['entries'];
+}
+
+/**
+ * Counts one attempt in a fixed per-client window, stored apart from poll data.
+ * Returns 0 when permitted, otherwise the seconds until the window ends.
+ * $now, $limits and $maxEntries are deterministic test seams; request handling omits them.
+ */
+function consume_rate_limit(string $action, string $remoteAddr, ?int $now = null, ?array $limits = null, int $maxEntries = NOXPOLL_RATE_LIMIT_MAX_ENTRIES): int {
+    $rule = ($limits ?? NOXPOLL_RATE_LIMITS)[$action] ?? null;
+    if (!is_array($rule) || !is_int($rule['limit'] ?? null) || !is_int($rule['window'] ?? null)
+        || $rule['limit'] < 1 || $rule['window'] < 1 || $maxEntries < 1) {
+        throw new InvalidArgumentException('Invalid rate-limit configuration.');
+    }
+    $now ??= time();
+    $statePath = rate_limit_state_path();
+    $directory = dirname($statePath);
+    if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        throw new RuntimeException('Rate-limit directory unavailable.');
+    }
+    $lock = fopen($statePath.'.lock', 'c');
+    if ($lock === false) throw new RuntimeException('Rate-limit lock unavailable.');
+    try {
+        if (!flock($lock, LOCK_EX)) throw new RuntimeException('Rate-limit storage busy.');
+        $key = rate_limit_key(rate_limit_key_path());
+        $entries = read_rate_limit_entries($statePath);
+        $stored = $entries;
+        $hash = hash_hmac('sha256', $action."\n".rate_limit_client_identity($remoteAddr), $key);
+        foreach ($entries as $entryHash => $entry) {
+            // A window ending further ahead than its length means the clock moved backwards.
+            if ($entry['expires'] <= $now || ($entryHash === $hash && $entry['expires'] - $now > $rule['window'])) {
+                unset($entries[$entryHash]);
+            }
+        }
+        $entry = $entries[$hash] ?? null;
+        $retryAfter = 0;
+        if ($entry !== null && $entry['count'] >= $rule['limit']) {
+            $retryAfter = $entry['expires'] - $now;
+        } elseif ($entry !== null) {
+            ++$entries[$hash]['count'];
+        } else {
+            while (count($entries) >= $maxEntries) {
+                $oldest = null;
+                foreach ($entries as $entryHash => $candidate) {
+                    if ($oldest === null || $candidate['expires'] < $entries[$oldest]['expires']) $oldest = $entryHash;
+                }
+                unset($entries[$oldest]);
+            }
+            $entries[$hash] = ['action' => $action, 'expires' => $now + $rule['window'], 'count' => 1];
+        }
+        if ($entries !== $stored) {
+            write_poll_file($statePath, json_encode(['version' => 1, 'entries' => $entries], JSON_FORCE_OBJECT | JSON_THROW_ON_ERROR));
+        }
+        return $retryAfter;
+    } finally { flock($lock, LOCK_UN); fclose($lock); }
 }
 
 /** The optional lower storage limit is a deterministic boundary-test seam. */

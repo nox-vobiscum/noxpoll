@@ -34,6 +34,16 @@ function route_query(array $overrides = []): array {
     return array_merge($query, $overrides);
 }
 function csrf_ok(): bool { return isset($_POST['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'], $_POST['csrf']); }
+function enforce_rate_limit(string $action): void {
+    $remoteAddr=is_string($_SERVER['REMOTE_ADDR']??null)?$_SERVER['REMOTE_ADDR']:'';
+    try {
+        $retryAfter=consume_rate_limit($action,$remoteAddr);
+    } catch (Throwable $error) {
+        error_log('NoxPoll rate limiter unavailable ('.get_class($error).': '.$error->getMessage().').');
+        throw new RateLimitUnavailableException();
+    }
+    if ($retryAfter>0) throw new RateLimitExceededException($retryAfter);
+}
 function cleaned_text(mixed $v, int $max): string { return is_string($v) ? mb_trim_safe(substr(trim($v),0,$max)) : ''; }
 function mb_trim_safe(string $s): string { return trim($s); }
 function valid_dates(mixed $submitted): array {
@@ -62,12 +72,14 @@ $copy['en'] += ['delete'=>'Delete poll','deleteWarning'=>'The poll and all submi
 $copy['de'] += [
  'pollLimit'=>'Die maximale Anzahl gespeicherter Umfragen ist erreicht. Es können derzeit keine neuen Umfragen erstellt werden.',
  'participantLimit'=>'Diese Umfrage hat die maximale Zahl von 100 Teilnehmenden erreicht.',
- 'storageLimit'=>'Der verfügbare Speicherplatz ist ausgeschöpft. Bitte versuche es später erneut.'
+ 'storageLimit'=>'Der verfügbare Speicherplatz ist ausgeschöpft. Bitte versuche es später erneut.',
+ 'rateLimited'=>'Zu viele Versuche in kurzer Zeit. Bitte warte etwas und versuche es dann erneut.'
 ];
 $copy['en'] += [
  'pollLimit'=>'The maximum number of stored polls has been reached. No new polls can be created right now.',
  'participantLimit'=>'This poll has reached its limit of 100 participants.',
- 'storageLimit'=>'The available storage capacity has been reached. Please try again later.'
+ 'storageLimit'=>'The available storage capacity has been reached. Please try again later.',
+ 'rateLimited'=>'Too many attempts in a short time. Please wait a while and try again.'
 ];
 $copy['de'] += [
  'faq'=>'Häufige Fragen','about'=>'Über NoxPoll','retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
@@ -119,6 +131,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
         if (!csrf_ok()) throw new DomainException('Session expired; reload the page.');
         $action=$_POST['action']??'';
+        if ($action==='create' || $action==='vote') enforce_rate_limit($action);
         if ($action==='create') {
             $title=cleaned_text($_POST['title']??'',110);
             $description=cleaned_text($_POST['description']??'',800);
@@ -157,6 +170,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             move($language==='en'?'/?lang=en':'/');
         }
         throw new DomainException('Unknown action.');
+    } catch (RateLimitExceededException $e) {
+        http_response_code(429);
+        header('Retry-After: '.$e->retryAfter);
+        $error=$t['rateLimited'];
+    } catch (RateLimitUnavailableException $e) {
+        http_response_code(503);
+        $error=$t['error'];
     } catch (CapacityLimitException $e) {
         $error=match ($e->limit) {
             'polls'=>$t['pollLimit'],

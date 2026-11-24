@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PHP = r"""require 'src/store.php'; create_poll('Parallel test', '', ['2030-06-05']);"""
 SEED = r"""require 'src/store.php'; [$id] = create_poll('Expired cleanup seed', '', ['2030-06-05']); with_polls(function (&$polls) use ($id): void { $polls[$id]['createdAt'] = '2020-01-01T00:00:00Z'; $polls[$id]['voters'] = [['name'=>'seed','votes'=>['2030-06-05'=>'yes'],'proofHash'=>str_repeat('a',64),'updatedAt'=>'2020-01-01T00:00:00Z']]; }, true);"""
 CLEANUP = r"""require 'src/store.php'; run_daily_retention_cleanup(new DateTimeImmutable('2025-01-01T00:00:00Z'));"""
+LIMITER = r"""require 'src/store.php'; echo consume_rate_limit('create', '198.51.100.7', 1900000000);"""
 
 def php_process(storage, script, label):
     env = os.environ.copy()
@@ -21,6 +22,7 @@ def php_process(storage, script, label):
     )
     if result.returncode:
         raise RuntimeError(f"PHP {label} failed: {result.stderr.strip()}")
+    return result.stdout
 
 def writer(storage):
     php_process(storage, PHP, "writer")
@@ -47,3 +49,16 @@ if __name__ == "__main__":
         assert not list(Path(directory).glob(".polls-*")), "Temporary files remain"
         assert Path(str(storage)+".retention-cleanup-date").read_text(encoding="utf-8") == "2025-01-01\n"
         print(f"PASS: {expected} concurrent writers and two daily cleanups preserved every live poll")
+    with tempfile.TemporaryDirectory(prefix="noxpoll-ratelimit-") as directory:
+        storage = Path(directory) / "polls.json"
+        attempts = 14
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            results = list(executor.map(lambda _: php_process(storage, LIMITER, "rate limiter"), range(attempts)))
+        assert results.count("0") == 6, f"Expected exactly 6 permitted concurrent attempts; got {results}"
+        assert all(result == "3600" for result in results if result != "0"), f"Unexpected Retry-After values: {results}"
+        state_text = Path(str(storage) + ".ratelimit.json").read_text(encoding="utf-8")
+        assert [entry["count"] for entry in json.loads(state_text)["entries"].values()] == [6]
+        assert "198.51.100.7" not in state_text, "Limiter state must not contain raw IP addresses"
+        assert not storage.exists(), "Rate limiting must not create poll storage"
+        assert not list(Path(directory).glob(".polls-*")), "Temporary files remain"
+        print(f"PASS: {attempts} concurrent create attempts permitted exactly 6 within one rate-limit window")
