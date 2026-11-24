@@ -381,11 +381,93 @@ try {
     verify(find_poll($cleanupAtCapacityId) === null, 'Cleanup removes the expired poll while over the test capacity');
     putenv('NOXPOLL_DATA_PATH='.$path);
 
+    $rateLimitPath = $directory.'/rate-limit.json';
+    putenv('NOXPOLL_DATA_PATH='.$rateLimitPath);
+    $rateStatePath = rate_limit_state_path();
+    $rateKeyPath = rate_limit_key_path();
+    $rateEntries = static fn(): array => json_decode(file_get_contents($rateStatePath), true, 8, JSON_THROW_ON_ERROR)['entries'];
+    verify(NOXPOLL_RATE_LIMITS === ['create'=>['limit'=>6,'window'=>3600], 'vote'=>['limit'=>150,'window'=>600]], 'Configured provisional rate limits are 6 creates/hour and 150 votes/10 minutes');
+    $t0 = 1900000000;
+    verify(!file_exists($rateKeyPath) && !file_exists($rateStatePath), 'Limiter initialization starts without key or state');
+    for ($attempt = 0; $attempt < 6; ++$attempt) {
+        verify(consume_rate_limit('create', '192.0.2.10', $t0 + $attempt) === 0, 'Create attempt '.($attempt + 1).' of 6 is permitted');
+    }
+    verify(is_file($rateKeyPath) && is_file($rateStatePath), 'Normal initialization creates key and state');
+    verify(consume_rate_limit('create', '192.0.2.10', $t0 + 10) === 3590, 'Seventh create attempt is blocked until the fixed window ends');
+    $blockedRateState = file_get_contents($rateStatePath);
+    verify(consume_rate_limit('create', '192.0.2.10', $t0 + 20) === 3580, 'Blocked create attempts do not extend the window');
+    verify(file_get_contents($rateStatePath) === $blockedRateState, 'Blocked attempt leaves limiter state unchanged');
+    $originalRateKey = file_get_contents($rateKeyPath);
+    verify(unlink($rateKeyPath), 'Missing-key fixture preserves exhausted limiter state');
+    rejects(fn() => consume_rate_limit('create', '192.0.2.10', $t0 + 21), 'missing key with existing exhausted limiter state');
+    verify(!file_exists($rateKeyPath), 'Missing key is not regenerated while limiter state exists');
+    verify(file_get_contents($rateStatePath) === $blockedRateState, 'Missing-key rejection preserves the exact limiter snapshot');
+    write_poll_file($rateKeyPath, $originalRateKey);
+    verify(consume_rate_limit('create', '192.0.2.10', $t0 + 21) === 3579, 'Restoring the original key restores the exhausted create counter');
+    verify(file_get_contents($rateStatePath) === $blockedRateState, 'Restored exhausted counter leaves the snapshot unchanged');
+    verify(consume_rate_limit('create', '192.0.2.10', $t0 + 3599) === 1, 'Create remains blocked in the last second of the window');
+    verify(consume_rate_limit('create', '192.0.2.10', $t0 + 3600) === 0, 'Create is permitted again at the next window boundary');
+    verify(!file_exists($rateLimitPath), 'Rate limiting never creates or writes poll storage');
+    verify(!str_contains(file_get_contents($rateStatePath), '192.0.2.10'), 'Limiter state contains no raw IPv4 address');
+    verify(preg_match('/^[a-f0-9]{64}\n$/D', file_get_contents($rateKeyPath)) === 1, 'Private persistent limiter key created');
+    $rateKey = file_get_contents($rateKeyPath);
+    for ($attempt = 0; $attempt < 150; ++$attempt) {
+        verify(consume_rate_limit('vote', '192.0.2.10', $t0 + 3600) === 0, 'Vote attempt '.($attempt + 1).' of 150 is permitted');
+    }
+    verify(consume_rate_limit('vote', '192.0.2.10', $t0 + 3650) === 550, '151st vote attempt is blocked until its 10-minute window ends');
+    verify(consume_rate_limit('vote', '192.0.2.10', $t0 + 4200) === 0, 'Vote is permitted again in the next window');
+    verify(file_get_contents($rateKeyPath) === $rateKey, 'Limiter key persists across attempts');
+    verify(consume_rate_limit('create', '192.0.2.11', $t0 + 3600) === 0, 'Different IPv4 clients have independent counters');
+
+    $small = ['create'=>['limit'=>2,'window'=>60], 'vote'=>['limit'=>2,'window'=>30]];
+    $t1 = $t0 + 100000;
+    verify(consume_rate_limit('create', '198.51.100.1', $t1, $small) === 0 && consume_rate_limit('create', '198.51.100.1', $t1, $small) === 0, 'Shared IP permits the documented attempts');
+    verify(consume_rate_limit('create', '198.51.100.1', $t1 + 1, $small) === 59, 'All clients behind one shared IP share its create window');
+    verify(consume_rate_limit('vote', '198.51.100.1', $t1 + 1, $small) === 0, 'Create and vote counters are independent');
+    verify(consume_rate_limit('create', '::ffff:198.51.100.1', $t1 + 2, $small) === 58, 'IPv4-mapped IPv6 address shares the IPv4 counter');
+    verify(consume_rate_limit('create', '2001:db8::1', $t1, $small) === 0 && consume_rate_limit('create', '2001:DB8:0:0:ffff::2', $t1, $small) === 0, 'IPv6 addresses in one /64 are counted together');
+    verify(consume_rate_limit('create', '2001:0db8:0000:0000::3', $t1 + 1, $small) === 59, 'Equivalent IPv6 notations share the /64 counter');
+    verify(consume_rate_limit('create', '2001:db8:0:1::1', $t1 + 1, $small) === 0, 'A different IPv6 /64 has an independent counter');
+    verify(!str_contains(strtolower(file_get_contents($rateStatePath)), '2001:db8'), 'Limiter state contains no raw IPv6 address');
+    verify(consume_rate_limit('create', '', $t1, $small) === 0 && consume_rate_limit('create', 'not-an-ip', $t1, $small) === 0, 'Missing and malformed addresses use one shared bucket');
+    verify(consume_rate_limit('create', '203.0.113.5, 192.0.2.99', $t1 + 1, $small) === 59, 'Proxy-style address lists are not parsed as trusted client addresses');
+
+    verify(consume_rate_limit('create', '198.51.100.2', $t1 + 1000, $small) === 0, 'Attempt after all small windows expired is permitted');
+    verify(array_column($rateEntries(), 'count') === [1], 'Expired limiter entries are removed automatically');
+    verify(consume_rate_limit('create', '198.51.100.2', $t1 + 1000, $small) === 0 && consume_rate_limit('create', '198.51.100.2', $t1 + 1001, $small) === 59, 'Window is blocked before the clock moves backwards');
+    verify(consume_rate_limit('create', '198.51.100.2', $t1 + 500, $small) === 0, 'Backwards clock movement starts a fresh bounded window');
+    for ($client = 0; $client < 5; ++$client) {
+        verify(consume_rate_limit('vote', '203.0.113.'.$client, $t1 + 1000 + $client, $small, 3) === 0, 'Bounded state accepts new client '.$client);
+    }
+    verify(count($rateEntries()) === 3, 'Limiter state is bounded to the configured entry count');
+    verify(consume_rate_limit('vote', '203.0.113.4', $t1 + 1010, $small, 3) === 0 && consume_rate_limit('vote', '203.0.113.4', $t1 + 1010, $small, 3) === 24, 'Newest bounded entry keeps its counter');
+    try {
+        consume_rate_limit('close', '192.0.2.10', $t1, $small);
+        throw new RuntimeException('FAILED: expected rejection of unknown rate-limit action');
+    } catch (InvalidArgumentException $e) {}
+
+    $validRateState = file_get_contents($rateStatePath);
+    foreach (['not json', '[]', '{"version":1,"entries":{"bad":{"action":"create","expires":1,"count":1}}}', '{"version":1,"entries":{}, "extra":1}'] as $corruptRateState) {
+        file_put_contents($rateStatePath, $corruptRateState);
+        rejects(fn() => consume_rate_limit('create', '192.0.2.50', $t1), 'corrupt limiter state');
+        verify(file_get_contents($rateStatePath) === $corruptRateState, 'Corrupt limiter state is not overwritten');
+    }
+    file_put_contents($rateStatePath, $validRateState);
+    file_put_contents($rateKeyPath, "short\n");
+    rejects(fn() => consume_rate_limit('create', '192.0.2.50', $t1), 'corrupt limiter key');
+    verify(file_get_contents($rateKeyPath) === "short\n" && file_get_contents($rateStatePath) === $validRateState, 'Corrupt limiter key is not replaced');
+    file_put_contents($rateKeyPath, $rateKey);
+    unlink($rateStatePath);
+    verify(mkdir($rateStatePath, 0700), 'Inaccessible limiter state fixture created');
+    rejects(fn() => consume_rate_limit('create', '192.0.2.50', $t1), 'inaccessible limiter state');
+    rmdir($rateStatePath);
+    putenv('NOXPOLL_DATA_PATH='.$path);
+
     // Corrupt data must be rejected; it must never be silently treated as an empty database.
     file_put_contents($path, '');
     rejects(fn() => find_poll($id), 'empty existing data file');
     verify(file_get_contents($path) === '', 'Corrupt file is not overwritten');
-    echo "PASS: atomic storage, stable lock, vote and capacity limits, invalid input, identity, authorization, failed replacement, corruption refusal\n";
+    echo "PASS: atomic storage, stable lock, vote and capacity limits, fixed-window rate limits, invalid input, identity, authorization, failed replacement, corruption refusal\n";
 } finally {
     if (isset($cleanupDirectory) && is_dir($cleanupDirectory)) {
         foreach (array_merge(glob($cleanupDirectory.'/*') ?: [], glob($cleanupDirectory.'/.polls-*') ?: []) as $file) {

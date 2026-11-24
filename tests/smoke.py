@@ -4,6 +4,7 @@ Requires PHP 8.1+ and Python 3. Uses a temporary data file; never deletes
 the developer's actual var/polls.json.
 """
 import http.cookiejar
+import hashlib
 import html
 import json
 import os
@@ -76,6 +77,21 @@ def post_without_redirect(c, path, payload):
         detail='timed out' if isinstance(reason,TimeoutError) else f'failed ({type(reason).__name__})'
         raise RuntimeError(f'HTTP POST {safe_path(path)} {detail}') from None
 
+def post_response(c, path, payload, headers=None):
+    """POST without following redirects; returns status, headers and body, including 4xx/5xx."""
+    cookie_handlers=[handler for handler in c.handlers if isinstance(handler,urllib.request.HTTPCookieProcessor)]
+    opener=urllib.request.build_opener(*cookie_handlers,NoRedirectHandler())
+    request=urllib.request.Request(URL+path,data=urllib.parse.urlencode(payload).encode(),headers=headers or {},method='POST')
+    try:
+        with opener.open(request,timeout=HTTP_TIMEOUT) as response:
+            return response.status,response.headers,response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code,error.headers,error.read().decode()
+    except (urllib.error.URLError,TimeoutError,OSError) as error:
+        reason=error.reason if isinstance(error,urllib.error.URLError) else error
+        detail='timed out' if isinstance(reason,TimeoutError) else f'failed ({type(reason).__name__})'
+        raise RuntimeError(f'HTTP POST {safe_path(path)} {detail}') from None
+
 def server_log_text(log):
     log.flush()
     log.seek(0)
@@ -114,6 +130,10 @@ if __name__ == '__main__':
     storage = Path(directory.name)/'polls.json'
     environment = os.environ.copy()
     environment['NOXPOLL_DATA_PATH'] = str(storage)
+    rate_limit_state = Path(str(storage)+'.ratelimit.json')
+    def reset_rate_limits():
+        # Independent scenarios start a fresh limiter window; enforcement is never disabled.
+        rate_limit_state.unlink(missing_ok=True)
     server_log=tempfile.TemporaryFile()
     server=None
     try:
@@ -414,6 +434,7 @@ if __name__ == '__main__':
         assert_contains(survivor_after_delete_de,'Survivor poll')
         assert_matrix_row(survivor_after_delete_de,'Casey',['Ja'])
 
+        reset_rate_limits()
         page,_=get(host,'/')
         page,german_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'German deletion','dates':'["2030-06-05"]'})
         german_id=urllib.parse.urlsplit(german_url).path.split('/')[-1]
@@ -565,6 +586,7 @@ if __name__ == '__main__':
         assert unknown_policy_id in polls_after_traffic_cleanup
         assert late_reopen_id in polls_after_traffic_cleanup
 
+        reset_rate_limits()
         page,_=get(host,'/')
         page,failure_probe_poll_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Cleanup failure survivor','dates':'["2030-06-05"]'})
         failure_probe_id=urllib.parse.urlsplit(failure_probe_poll_url).path.split('/')[-1]
@@ -658,7 +680,147 @@ if __name__ == '__main__':
             assert_contains(rejected_vote,message)
             assert str(storage) not in rejected_vote
             assert storage.read_bytes()==participant_limit_snapshot
-        print('PASS: creation, poll/participant capacity and DE/EN feedback, vote editing/totals, close/reopen, retention expiry/cleanup and host-only deletion, authorization/CSRF/confirmation, secret-free redirects, unrelated-data preservation and DE/EN FAQ/About')
+
+        # Rate limits: isolated limiter window and poll fixture; production thresholds stay in force.
+        reset_rate_limits()
+        rate_token='c'*48
+        rate_poll_id='RateLim1'
+        storage.write_text(json.dumps({rate_poll_id:{
+            'id':rate_poll_id,'title':'Rate limit fixture','description':'','dates':['2030-06-05'],
+            'ownerHash':hashlib.sha256(rate_token.encode()).hexdigest(),'closed':False,
+            'createdAt':datetime.now(timezone.utc).isoformat(timespec='seconds'),'retentionPolicy':'anonymous_v1','voters':[]
+        }}),encoding='utf-8')
+        rate_snapshot=storage.read_bytes()
+        rate_client=client()
+        home,_=get(rate_client,'/?lang=en')
+        rate_csrf=csrf(home)
+        for attempt in range(6):
+            status,_,body=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'','dates':'[]'})
+            assert status==200 and 'Please enter a title.' in body, f'Invalid create attempt {attempt+1} must be counted, not blocked'
+        assert storage.read_bytes()==rate_snapshot
+        rate_key=Path(str(storage)+'.ratelimit.key').read_text(encoding='utf-8').strip()
+        state_text=rate_limit_state.read_text(encoding='utf-8')
+        assert '127.0.0.1' not in state_text and rate_key not in state_text
+        forged={'X-Forwarded-For':'203.0.113.77','Forwarded':'for=203.0.113.77','X-Real-IP':'203.0.113.77','Client-IP':'203.0.113.77'}
+        status,headers,body=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'Blocked create','dates':'["2030-06-05"]'},forged)
+        assert status==429, f'Forged proxy headers must not bypass the create limit (status {status})'
+        retry_after=headers.get('Retry-After')
+        assert retry_after and retry_after.isdigit() and 1<=int(retry_after)<=3600
+        assert_contains(body,'Too many attempts in a short time.')
+        assert storage.read_bytes()==rate_snapshot
+        blocked_state=rate_limit_state.read_bytes()
+        shared_ip_client=client()
+        home_de,_=get(shared_ip_client,'/?lang=de')
+        status,headers,body_de=post_response(shared_ip_client,'/',{'csrf':csrf(home_de),'action':'create','title':'Gesperrt','dates':'["2030-06-05"]'})
+        assert status==429 and headers.get('Retry-After','').isdigit()
+        assert_contains(body_de,'Zu viele Versuche in kurzer Zeit.')
+        for rate_page in (body,body_de):
+            for sensitive in ('127.0.0.1','203.0.113.77',str(storage),'ratelimit',rate_key,rate_token,'RateLimit'):
+                assert sensitive not in rate_page, 'Rate-limit response must not expose internal details'
+        assert rate_limit_state.read_bytes()==blocked_state, 'Blocked requests must not extend or change the window'
+        status,_,body=post_response(rate_client,'/',{'csrf':'invalid','action':'create','title':'Forged','dates':'["2030-06-05"]'})
+        assert status==200 and 'Session expired; reload the page.' in body
+        assert storage.read_bytes()==rate_snapshot and rate_limit_state.read_bytes()==blocked_state
+
+        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
+        assert_contains(get(rate_client,'/?page=faq&lang=en')[0],'Frequently asked questions')
+        rate_guest=client()
+        guest_page,_=get(rate_guest,poll_url(rate_poll_id,lang='en'))
+        assert_contains(guest_page,'Rate limit fixture')
+        status,headers,_=post_response(rate_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(guest_page),'action':'vote','name':'Riley','vote[2030-06-05]':'yes'})
+        assert status==303 and 'saved=1' in headers.get('Location',''), 'Vote counter is independent of the exhausted create counter'
+        rate_state=json.loads(rate_limit_state.read_text(encoding='utf-8'))
+        for entry in rate_state['entries'].values():
+            if entry['action']=='vote': entry['count']=150
+        rate_limit_state.write_text(json.dumps(rate_state),encoding='utf-8')
+        vote_snapshot=storage.read_bytes()
+        status,headers,body=post_response(rate_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(guest_page),'action':'vote','name':'Riley edited','vote[2030-06-05]':'no'})
+        assert status==429 and 1<=int(headers['Retry-After'])<=600, 'Existing participant edits count toward the vote limit'
+        assert_contains(body,'Too many attempts in a short time.')
+        new_guest=client()
+        new_guest_page,_=get(new_guest,poll_url(rate_poll_id,lang='de'))
+        status,_,body=post_response(new_guest,poll_url(rate_poll_id,lang='de'),{'csrf':csrf(new_guest_page),'action':'vote','name':'Neu','vote[2030-06-05]':'yes'})
+        assert status==429 and 'Zu viele Versuche in kurzer Zeit.' in body
+        assert storage.read_bytes()==vote_snapshot
+        assert json.loads(storage.read_text(encoding='utf-8'))[rate_poll_id]['voters'][0]['name']=='Riley'
+
+        rate_host=client()
+        rate_manage_url=poll_url(rate_poll_id,manage=rate_token,lang='en')
+        host_page,_=get(rate_host,rate_manage_url)
+        status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':'1'})
+        assert status==303 and json.loads(storage.read_text(encoding='utf-8'))[rate_poll_id]['closed'] is True
+        status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':'0'})
+        assert status==303 and json.loads(storage.read_text(encoding='utf-8'))[rate_poll_id]['closed'] is False
+        polls=json.loads(storage.read_text(encoding='utf-8'))
+        polls['RateExp1']={
+            'id':'RateExp1','title':'Expired while limited','description':'','dates':['2030-06-05'],'ownerHash':'d'*64,'closed':False,
+            'createdAt':(datetime.now(timezone.utc)-timedelta(days=181)).isoformat(timespec='seconds'),'retentionPolicy':'anonymous_v1','voters':[]
+        }
+        storage.write_text(json.dumps(polls),encoding='utf-8')
+        cleanup_marker.write_text((datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()+'\n',encoding='utf-8')
+        get(client(),'/')
+        assert 'RateExp1' not in json.loads(storage.read_text(encoding='utf-8')), 'Automatic cleanup runs while rate limits are exhausted'
+
+        exhausted_state=rate_limit_state.read_bytes()
+        rate_key_path=Path(str(storage)+'.ratelimit.key')
+        original_rate_key=rate_key_path.read_bytes()
+        rate_key_path.unlink()
+        missing_key_snapshot=storage.read_bytes()
+        status,_,body=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'Key missing','dates':'["2030-06-05"]'})
+        assert status==503 and 'Something went wrong.' in body, 'Missing key with existing state fails closed for creation'
+        status,_,body_vote=post_response(new_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(new_guest_page),'action':'vote','name':'Key missing','vote[2030-06-05]':'yes'})
+        assert status==503 and 'Something went wrong.' in body_vote, 'Missing key with existing state fails closed for voting'
+        for failure_page in (body,body_vote):
+            assert_contains(failure_page,'<div role="alert" class="alert">Something went wrong.</div>')
+            failure_without_public_poll_link=failure_page.replace(URL+poll_path(rate_poll_id),'')
+            for sensitive in ('127.0.0.1',str(storage),'ratelimit',rate_key,rate_token,'RateLimit','Missing rate-limit key'):
+                assert sensitive not in failure_without_public_poll_link, f'Missing-key response must not expose internal details: {sensitive!r}'
+        assert not rate_key_path.exists(), 'Missing key must not be regenerated while state exists'
+        assert rate_limit_state.read_bytes()==exhausted_state and storage.read_bytes()==missing_key_snapshot
+        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
+        host_page,_=get(rate_host,rate_manage_url)
+        for closed in ('1','0'):
+            status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':closed})
+            assert status==303, 'Host close/reopen remains available with a missing limiter key'
+        rate_key_path.write_bytes(original_rate_key)
+        status,headers,_=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'Key restored','dates':'["2030-06-05"]'})
+        assert status==429 and 1<=int(headers['Retry-After'])<=3600, 'Original create counter remains effective after key restoration'
+        status,headers,_=post_response(new_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(new_guest_page),'action':'vote','name':'Key restored','vote[2030-06-05]':'yes'})
+        assert status==429 and 1<=int(headers['Retry-After'])<=600, 'Original vote counter remains effective after key restoration'
+        assert rate_limit_state.read_bytes()==exhausted_state
+        assert storage.read_bytes()==missing_key_snapshot
+        rate_limit_state.write_text('not json',encoding='utf-8')
+        unavailable_snapshot=storage.read_bytes()
+        status,_,body=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'Limiter down','dates':'["2030-06-05"]'})
+        assert status==503 and 'Something went wrong.' in body, 'Corrupt limiter state fails closed for creation'
+        status,_,body_vote=post_response(new_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(new_guest_page),'action':'vote','name':'Down','vote[2030-06-05]':'yes'})
+        assert status==503 and 'Something went wrong.' in body_vote, 'Corrupt limiter state fails closed for voting'
+        for failure_page in (body,body_vote):
+            assert str(storage) not in failure_page and 'ratelimit' not in failure_page and 'Syntax error' not in failure_page
+        assert storage.read_bytes()==unavailable_snapshot
+        assert rate_limit_state.read_text(encoding='utf-8')=='not json'
+        assert 'NoxPoll rate limiter unavailable' in server_log_text(server_log)
+        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
+        host_page,_=get(rate_host,rate_manage_url)
+        status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':'1'})
+        assert status==303, 'Host close remains available while the limiter is unavailable'
+
+        rate_state=json.loads(exhausted_state)
+        for entry in rate_state['entries'].values():
+            entry['expires']=int(time.time())-1
+        rate_limit_state.write_text(json.dumps(rate_state),encoding='utf-8')
+        status,headers,_=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'Next window','dates':'["2030-06-05"]'})
+        assert status==303 and urllib.parse.urlsplit(headers.get('Location','')).path.startswith('/p/'), 'Creation works again in the next window'
+
+        rate_state=json.loads(rate_limit_state.read_text(encoding='utf-8'))
+        for entry in rate_state['entries'].values():
+            entry['count']=6 if entry['action']=='create' else 150
+        rate_limit_state.write_text(json.dumps(rate_state),encoding='utf-8')
+        host_page,_=get(rate_host,rate_manage_url)
+        status,headers,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'delete','confirmation':'DELETE'})
+        assert status==303 and headers.get('Location')=='/?lang=en', 'Host deletion remains available while rate limits are exhausted'
+        assert rate_poll_id not in json.loads(storage.read_text(encoding='utf-8'))
+        print('PASS: creation, poll/participant capacity and DE/EN feedback, rate limits with 429/Retry-After and fail-closed limiter, vote editing/totals, close/reopen, retention expiry/cleanup and host-only deletion, authorization/CSRF/confirmation, secret-free redirects, unrelated-data preservation and DE/EN FAQ/About')
     finally:
         try:
             if server is not None:
