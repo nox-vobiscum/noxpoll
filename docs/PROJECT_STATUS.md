@@ -14,7 +14,7 @@
 
 **Operational context (until revoked by the Product Owner):** the owner is the sole actual user; polls contain disposable test data only; destructive tests may be performed within explicitly agreed test scope. This temporary condition does **not** weaken security, privacy or persistence requirements.
 
-**Next proposed slice:** NP-011 (singular/plural participant count) as a small change and first incremental-deployment verification. Not yet authorized. While `NOXPOLL_DEPLOY_ENABLED` is `true`, merging any runtime change to `main` deploys it.
+**Current slice:** NP-011 to NP-013 (singular/plural counts, localized closed-poll error, no stale save confirmation) are implemented and locally tested on `feature/np-011-013-ux-i18n`; review, merge, the first incremental-deployment verification and owner acceptance are pending. While `NOXPOLL_DEPLOY_ENABLED` is `true`, merging any runtime change to `main` deploys it.
 
 ---
 

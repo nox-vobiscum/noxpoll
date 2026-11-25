@@ -94,6 +94,13 @@ try {
     rejects(fn() => set_closed($id, 'not-a-real-secret', true), 'invalid host token');
     set_closed($id, $manage, true);
     rejects(fn() => record_vote($id, 'Max', $vote, null), 'write to closed poll');
+    try {
+        record_vote($id, 'Max', $vote, null);
+        verify(false, 'Closed poll write must throw');
+    } catch (PollClosedException $error) {
+        verify($error instanceof DomainException, 'Closed-poll error remains a domain error');
+    }
+    verify(count(find_poll($id)['voters']) === 1, 'Closed poll rejection adds no participant');
     set_closed($id, $manage, false);
     verify(find_poll($id)['closed'] === false, 'Reopen persists');
 

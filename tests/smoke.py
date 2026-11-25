@@ -332,7 +332,28 @@ if __name__ == '__main__':
         assert_contains(page,'Please answer each date.')
         page,_=get(guest2,poll_path(pid))
         assert_contains(page,'2 people')
+        assert_contains(page,'▦ 2 dates</span>')
         guest2_csrf = csrf(page)
+        # NP-012/NP-013: a German participant keeps a stale form (on a stale saved=1 URL) open while the host closes.
+        stale_page,_=get(guest1,poll_url(pid,saved='1'))
+        assert_contains(stale_page,'Deine Antworten wurden gespeichert.')
+        assert_contains(stale_page,'▦ 2 Termine</span>')
+        stale_csrf=csrf(stale_page)
+        page,_=get(host,poll_url(pid,manage=token,saved='1'))
+        page,close_url=post(host,poll_url(pid,manage=token,saved='1'),{'csrf':csrf(page),'action':'close','closed':'1'})
+        assert 'saved' not in urllib.parse.parse_qs(urllib.parse.urlsplit(close_url).query)
+        assert 'Deine Antworten wurden gespeichert.' not in page
+        before_stale=storage.read_bytes()
+        page,_=post(guest1,poll_url(pid,saved='1'),{'csrf':stale_csrf,'action':'vote','name':'Julia','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
+        assert_contains(page,'<div role="alert" class="alert">Diese Umfrage ist geschlossen.</div>')
+        assert 'This poll is closed.' not in page
+        assert 'Deine Antworten wurden gespeichert.' not in page
+        assert storage.read_bytes()==before_stale, 'Rejected stale vote must not change storage'
+        page,_=get(guest1,poll_url(pid,saved='1'))
+        assert 'Deine Antworten wurden gespeichert.' not in page
+        assert_contains(page,'2 Personen')
+        page,_=get(guest2,poll_url(pid,saved='1',lang='en'))
+        assert 'Your responses were saved.' not in page
         page,_=get(host,poll_url(pid,manage=token))
         page,close_url=post(host,poll_url(pid,manage=token),{'csrf':csrf(page),'action':'close','closed':'1'})
         assert urllib.parse.urlsplit(close_url).path==poll_path(pid)
@@ -344,12 +365,21 @@ if __name__ == '__main__':
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         # The closed poll must also reject forged POST requests.
         page,_=post(guest2,poll_path(pid),{'csrf':guest2_csrf,'action':'vote','name':'Max','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
-        assert_contains(page,'This poll is closed.')
+        assert_contains(page,'<div role="alert" class="alert">This poll is closed.</div>')
+        assert 'Your responses were saved.' not in page
         page,_=get(guest2,poll_url(pid,manage='0'*48))
         assert 'Host controls' not in page
         page,_=get(host,poll_url(pid,manage=token))
         page,_=post(host,poll_url(pid,manage=token),{'csrf':csrf(page),'action':'close','closed':'0'})
         assert_contains(page,'Umfrage schließen')
+        # Reopening restores normal voting/editing without duplicating participants.
+        page,_=get(guest1,poll_path(pid))
+        page,reopened_url=post(guest1,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Julia','vote[2030-06-05]':'no','vote[2030-06-07]':'yes'})
+        assert urllib.parse.parse_qs(urllib.parse.urlsplit(reopened_url).query)['saved']==['1']
+        assert_contains(page,'Deine Antworten wurden gespeichert.')
+        assert_contains(page,'◎ 2 Personen</span>')
+        assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
+        assert len(json.loads(storage.read_text(encoding='utf-8'))[pid]['voters'])==2
         conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
         assert_contains(conflict_page,'Die Umfrage wurde nicht gefunden.')
         assert_contains(conflict_page,'Neue Umfrage erstellen')
@@ -362,12 +392,37 @@ if __name__ == '__main__':
         assert_contains(empty_page, 'Noch keine Stimmen')
         assert 'results-matrix' not in empty_page
         assert_contains(empty_page, 'Wenn nötig')
+        # NP-011: singular/plural counts for 0 participants and 1 date in both languages.
+        assert_contains(empty_page, '▦ 1 Termin</span>')
+        assert_contains(empty_page, '◎ 0 Personen</span>')
+        empty_page_en,_=get(client(),poll_url(empty_id,lang='en'))
+        assert_contains(empty_page_en, '▦ 1 date</span>')
+        assert_contains(empty_page_en, '◎ 0 people</span>')
+        # NP-011: 0 dates cannot be created via HTTP (1–24 required); inject a synthetic record into isolated storage only.
+        before_zero=storage.read_text(encoding='utf-8')
+        zero_polls=json.loads(before_zero)
+        zero_polls['ZeroDate']={**zero_polls[empty_id],'id':'ZeroDate','dates':[],'voters':[]}
+        storage.write_text(json.dumps(zero_polls),encoding='utf-8')
+        zero_page,_=get(client(),poll_url('ZeroDate',lang='de'))
+        assert_contains(zero_page, '▦ 0 Termine</span>')
+        assert_contains(zero_page, '◎ 0 Personen</span>')
+        zero_page_en,_=get(client(),poll_url('ZeroDate',lang='en'))
+        assert_contains(zero_page_en, '▦ 0 dates</span>')
+        assert_contains(zero_page_en, '◎ 0 people</span>')
+        storage.write_text(before_zero,encoding='utf-8')
 
         page,_=get(host,'/')
         page,survivor_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Survivor poll','dates':'["2030-06-05"]'})
         survivor_id=urllib.parse.urlsplit(survivor_url).path.split('/')[-1]
         survivor_guest=client(); survivor_page,_=get(survivor_guest,poll_path(survivor_id))
         survivor_page,_=post(survivor_guest,poll_path(survivor_id),{'csrf':csrf(survivor_page),'action':'vote','name':'Casey','vote[2030-06-05]':'yes'})
+        # NP-011: exactly one participant uses the singular form in both languages.
+        assert_contains(survivor_page, '◎ 1 Person</span>')
+        assert_contains(survivor_page, '<p>1 Person</p>')
+        survivor_page_en,_=get(client(),poll_url(survivor_id,lang='en'))
+        assert_contains(survivor_page_en, '◎ 1 person</span>')
+        assert_contains(survivor_page_en, '<p>1 person</p>')
+        assert '1 people' not in survivor_page_en and '1 Personen' not in survivor_page
 
         host_poll_url=poll_url(pid,manage=token,lang='de')
         page,_=get(host,host_poll_url)
