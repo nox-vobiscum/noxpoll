@@ -46,6 +46,18 @@ def open_url(c, request, path, method, timeout=HTTP_TIMEOUT):
 def get(c, path='/', timeout=HTTP_TIMEOUT):
     return open_url(c,URL+path,path,'GET',timeout)
 
+def get_response(c, path):
+    """GET that returns status and body, including 4xx/5xx."""
+    try:
+        with c.open(URL+path,timeout=HTTP_TIMEOUT) as response:
+            return response.status,response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code,error.read().decode()
+    except (urllib.error.URLError,TimeoutError,OSError) as error:
+        reason=error.reason if isinstance(error,urllib.error.URLError) else error
+        detail='timed out' if isinstance(reason,TimeoutError) else f'failed ({type(reason).__name__})'
+        raise RuntimeError(f'HTTP GET {safe_path(path)} {detail}') from None
+
 def poll_path(poll_id):
     return '/p/'+poll_id
 
@@ -128,6 +140,7 @@ def assert_matrix_row(page, name, choices):
 if __name__ == '__main__':
     directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
     storage = Path(directory.name)/'polls.json'
+    storage.write_text('[]',encoding='utf-8')  # documented explicit first installation
     environment = os.environ.copy()
     environment['NOXPOLL_DATA_PATH'] = str(storage)
     rate_limit_state = Path(str(storage)+'.ratelimit.json')
@@ -137,7 +150,7 @@ if __name__ == '__main__':
     server_log=tempfile.TemporaryFile()
     server=None
     try:
-        server=subprocess.Popen(['php','-S',f'127.0.0.1:{PORT}','-t','public','public/router.php'],cwd=BASE,env=environment,stdout=server_log,stderr=server_log)
+        server=subprocess.Popen(['php','-d','display_errors=1','-d','error_reporting=E_ALL','-S',f'127.0.0.1:{PORT}','-t','public','public/router.php'],cwd=BASE,env=environment,stdout=server_log,stderr=server_log)
         deadline=time.monotonic()+5
         while time.monotonic()<deadline:
             if server.poll() is not None:
@@ -820,6 +833,85 @@ if __name__ == '__main__':
         status,headers,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'delete','confirmation':'DELETE'})
         assert status==303 and headers.get('Location')=='/?lang=en', 'Host deletion remains available while rate limits are exhausted'
         assert rate_poll_id not in json.loads(storage.read_text(encoding='utf-8'))
+
+        # Missing poll storage fails closed with 503; it is never replaced by an empty database.
+        reset_rate_limits()
+        lost_token='e'*48
+        lost_poll_id='LostSto1'
+        storage.write_text(json.dumps({lost_poll_id:{
+            'id':lost_poll_id,'title':'Restorable poll','description':'','dates':['2030-06-05'],
+            'ownerHash':hashlib.sha256(lost_token.encode()).hexdigest(),'closed':False,
+            'createdAt':datetime.now(timezone.utc).isoformat(timespec='seconds'),'retentionPolicy':'anonymous_v1',
+            'voters':[{'name':'Restored voter','votes':{'2030-06-05':'yes'},'proofHash':'f'*64,'updatedAt':'2030-01-01T00:00:00+00:00'}]
+        }}),encoding='utf-8')
+        lost_backup=storage.read_bytes()
+        lost_client=client()
+        lost_home,_=get(lost_client,'/?lang=en')
+        lost_csrf=csrf(lost_home)
+        lost_manage_url=poll_url(lost_poll_id,manage=lost_token)
+        storage_aside=Path(directory.name)/'polls.json.restore-test'
+        storage.rename(storage_aside)
+        cleanup_marker.unlink(missing_ok=True)
+        unavailable={'de':'Die Umfragedaten sind derzeit nicht verfügbar. Bitte versuche es später erneut.','en':'Poll data is currently unavailable. Please try again later.'}
+        leak_terms=[directory.name,str(storage),'polls.json','Exception','Stack trace','Fatal error','Warning:',lost_token]
+        def assert_no_leak(body):
+            for term in leak_terms:
+                assert term not in body, f'Storage failure response must not leak {term!r}'
+        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en']:
+            status,body=get_response(client(),path)
+            assert status==200, f'Informational page {path} remains available without poll storage'
+            assert unavailable['de'] not in body and unavailable['en'] not in body
+        for lang in ['de','en']:
+            for path in [poll_url(lost_poll_id,lang=lang),poll_url(lost_poll_id,manage=lost_token,lang=lang),poll_url('Unknown9',lang=lang)]:
+                status,body=get_response(client(),path)
+                assert status==503, f'Poll route returns 503 without poll storage ({lang})'
+                assert_contains(body,unavailable[lang])
+                assert 'Restorable poll' not in body and 'Restored voter' not in body
+                assert_no_leak(body)
+        status,_,body=post_response(lost_client,'/',{'csrf':lost_csrf,'action':'create','title':'Must not be stored','dates':'["2030-06-05"]'})
+        assert status==503, 'Poll creation fails with 503 without poll storage'
+        assert_contains(body,unavailable['en'])
+        assert_no_leak(body)
+        status,_,body=post_response(lost_client,poll_path(lost_poll_id)+'?lang=en',{'csrf':lost_csrf,'action':'vote','name':'Late voter','vote[2030-06-05]':'yes'})
+        assert status==503, 'Voting fails with 503 without poll storage'
+        assert_contains(body,unavailable['en'])
+        assert_no_leak(body)
+        status,_,body=post_response(lost_client,lost_manage_url,{'csrf':lost_csrf,'action':'close'})
+        assert status==503, 'Host close fails with 503 without poll storage'
+        assert_no_leak(body)
+        assert not storage.exists(), 'Missing poll storage must not be recreated by HTTP requests'
+        assert not cleanup_marker.exists(), 'Failed automatic cleanup must not record a successful marker'
+        assert list(Path(directory.name).glob('.polls-*'))==[], 'Failed storage access leaves no temporary replacement file'
+        server_text=server_log_text(server_log)
+        assert 'NoxPoll poll storage unavailable' in server_text and 'Stack trace' not in server_text, 'Storage failures are logged generically'
+        storage_aside.rename(storage)
+        assert storage.read_bytes()==lost_backup, 'Restored storage keeps original bytes'
+        status,body=get_response(client(),poll_url(lost_poll_id,lang='en'))
+        assert status==200 and 'Restorable poll' in body and 'Restored voter' in body, 'Restored poll and votes are served again'
+        status,body=get_response(client(),poll_url('Unknown9',lang='en'))
+        assert status==200 and 'Poll not found.' in body and unavailable['en'] not in body, 'Unknown poll ID behaves normally with healthy storage'
+        assert storage.read_bytes()==lost_backup, 'Reads after restore do not modify restored storage'
+
+        # An unopenable lock (path occupied by a directory) must not leak native PHP warnings.
+        lock_path=Path(str(storage)+'.lock')
+        lock_path.unlink(missing_ok=True)
+        lock_path.mkdir()
+        try:
+            for lang in ['de','en']:
+                for path in [poll_url(lost_poll_id,lang=lang),poll_url(lost_poll_id,manage=lost_token,lang=lang)]:
+                    status,body=get_response(client(),path)
+                    assert status==503, f'Unopenable storage lock returns controlled 503 ({lang})'
+                    assert_contains(body,unavailable[lang])
+                    assert_no_leak(body)
+                    for term in ('fopen','Failed to open','<b>Warning</b>','.lock',str(BASE)):
+                        assert term not in body, f'Lock failure must not leak native warning detail {term!r}'
+            assert storage.read_bytes()==lost_backup, 'Lock failure leaves poll data unchanged'
+        finally:
+            lock_path.rmdir()
+        status,body=get_response(client(),poll_url(lost_poll_id,lang='en'))
+        assert status==200 and 'Restorable poll' in body, 'Normal operation resumes after the lock path is restored'
+        assert storage.read_bytes()==lost_backup
+        print('PASS: missing poll storage returns DE/EN 503 without leaks or replacement storage, informational pages stay available, restore preserves polls and votes')
         print('PASS: creation, poll/participant capacity and DE/EN feedback, rate limits with 429/Retry-After and fail-closed limiter, vote editing/totals, close/reopen, retention expiry/cleanup and host-only deletion, authorization/CSRF/confirmation, secret-free redirects, unrelated-data preservation and DE/EN FAQ/About')
     finally:
         try:

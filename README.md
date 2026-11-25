@@ -52,7 +52,7 @@ The prototype remains intentionally smaller than the product vision. Its visible
 
 No compatibility migration is needed before the first public release: the Product Owner confirmed that no production legacy data exists. The new identifiers are used directly, with no legacy-key fallback.
 
-From the repository root, with PHP 8.1+:
+From the repository root, with PHP 8.1+, after creating the local poll storage `var/polls.json` with the content `[]` once (NoxPoll never creates or re-initializes it automatically; see [POC-001](docs/POC_001.md) and [deployment documentation](docs/DEPLOYMENT.md#first-installation-of-poll-storage)):
 
 ```bash
 php -S 127.0.0.1:8088 -t public public/router.php

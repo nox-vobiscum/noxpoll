@@ -37,6 +37,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="noxpoll-concurrency-") as directory:
         storage = Path(directory) / "polls.json"
         expected = 20
+        storage.write_text("[]", encoding="utf-8")  # documented explicit first installation
         seeder(storage)
         jobs = [writer] * expected + [cleaner, cleaner]
         with ThreadPoolExecutor(max_workers=8) as executor:
