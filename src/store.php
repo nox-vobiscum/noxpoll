@@ -35,6 +35,8 @@ final class RateLimitUnavailableException extends RuntimeException {
 
 /** Messages are fixed and never contain filesystem paths. */
 final class PollStorageUnavailableException extends RuntimeException {}
+/** Language-neutral domain error; the HTTP layer maps it to localized copy. */
+final class PollClosedException extends DomainException {}
 
 function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
@@ -354,7 +356,7 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
         if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
         $poll = &$polls[$pollId];
         if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
-        if ($poll['closed']) throw new DomainException('This poll is closed.');
+        if ($poll['closed']) throw new PollClosedException('This poll is closed.');
         $submittedDates = array_keys($votes);
         $expectedDates = $poll['dates'];
         sort($submittedDates);
