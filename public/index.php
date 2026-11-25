@@ -73,13 +73,15 @@ $copy['de'] += [
  'pollLimit'=>'Die maximale Anzahl gespeicherter Umfragen ist erreicht. Es können derzeit keine neuen Umfragen erstellt werden.',
  'participantLimit'=>'Diese Umfrage hat die maximale Zahl von 100 Teilnehmenden erreicht.',
  'storageLimit'=>'Der verfügbare Speicherplatz ist ausgeschöpft. Bitte versuche es später erneut.',
- 'rateLimited'=>'Zu viele Versuche in kurzer Zeit. Bitte warte etwas und versuche es dann erneut.'
+ 'rateLimited'=>'Zu viele Versuche in kurzer Zeit. Bitte warte etwas und versuche es dann erneut.',
+ 'storageUnavailable'=>'Die Umfragedaten sind derzeit nicht verfügbar. Bitte versuche es später erneut.'
 ];
 $copy['en'] += [
  'pollLimit'=>'The maximum number of stored polls has been reached. No new polls can be created right now.',
  'participantLimit'=>'This poll has reached its limit of 100 participants.',
  'storageLimit'=>'The available storage capacity has been reached. Please try again later.',
- 'rateLimited'=>'Too many attempts in a short time. Please wait a while and try again.'
+ 'rateLimited'=>'Too many attempts in a short time. Please wait a while and try again.',
+ 'storageUnavailable'=>'Poll data is currently unavailable. Please try again later.'
 ];
 $copy['de'] += [
  'faq'=>'Häufige Fragen','about'=>'Über NoxPoll','retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
@@ -111,24 +113,31 @@ $enLanguageUrl=$requestedPage?($infoPage!==''?'/?page='.rawurlencode($infoPage).
 $faqUrl='/?page=faq&lang='.$language;
 $aboutUrl='/?page=about&lang='.$language;
 $manage=is_string($_GET['manage']??null)?$_GET['manage']:'';
-$poll=find_poll($pollId); $isHost=$poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage));
-$expiredHost=false;
-if (!$poll && valid_poll_id($pollId) && $manage!=='') {
-    $expiredHost=with_polls(function ($polls) use ($pollId,$manage): bool {
-        $stored=$polls[$pollId]??null;
-        return is_array($stored)
-            && is_string($stored['ownerHash']??null)
-            && hash_equals($stored['ownerHash'],token_hash($manage))
-            && poll_expired($stored,new DateTimeImmutable('now',new DateTimeZone('UTC')));
-    });
+function poll_storage_unavailable(PollStorageUnavailableException $error): bool {
+    error_log('NoxPoll poll storage unavailable ('.$error->getMessage().').');
+    return true;
 }
-$isHost=$isHost||$expiredHost;
+$poll=null; $expiredHost=false; $storageUnavailable=false;
+try {
+    $poll=find_poll($pollId);
+    if (!$poll && valid_poll_id($pollId) && $manage!=='') {
+        $expiredHost=with_polls(function ($polls) use ($pollId,$manage): bool {
+            $stored=$polls[$pollId]??null;
+            return is_array($stored)
+                && is_string($stored['ownerHash']??null)
+                && hash_equals($stored['ownerHash'],token_hash($manage))
+                && poll_expired($stored,new DateTimeImmutable('now',new DateTimeZone('UTC')));
+        });
+    }
+} catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
+$isHost=($poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage))) || $expiredHost;
 $proof=$poll ? ($_COOKIE['noxpoll_v_'.$pollId]??null) : null;
 $existing=null;
 if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
 $error='';$created=null;
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
+        if ($storageUnavailable) throw new PollStorageUnavailableException('Poll storage unavailable before request.');
         if (!csrf_ok()) throw new DomainException('Session expired; reload the page.');
         $action=$_POST['action']??'';
         if ($action==='create' || $action==='vote') enforce_rate_limit($action);
@@ -177,6 +186,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     } catch (RateLimitUnavailableException $e) {
         http_response_code(503);
         $error=$t['error'];
+    } catch (PollStorageUnavailableException $e) {
+        if (!$storageUnavailable) $storageUnavailable=poll_storage_unavailable($e);
     } catch (CapacityLimitException $e) {
         $error=match ($e->limit) {
             'polls'=>$t['pollLimit'],
@@ -185,7 +196,19 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             default=>$t['error']
         };
     } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():$t['error']; }
-    if ($pollId) { $poll=find_poll($pollId); }
+    if ($pollId && !$storageUnavailable) {
+        try { $poll=find_poll($pollId); } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
+    }
+}
+if ($storageUnavailable) {
+    http_response_code(503);
+    $poll=null; $expiredHost=false; $isHost=false;
+    if ($pollId==='') $error=$t['storageUnavailable'];
+    // Host authority is unverified without storage, so error pages never echo the management token.
+    else {
+        $deLanguageUrl=poll_url($pollId,['lang'=>'de']);
+        $enLanguageUrl=poll_url($pollId,['lang'=>'en']);
+    }
 }
 $counts=$poll?tally($poll):[];
 function date_label(string $date, string $language): string {
@@ -228,6 +251,7 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 <div class="fields"><label for="title"><?=h($t['title'])?></label><input id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>"><label for="description"><?=h($t['description'])?></label><textarea id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['descriptionPlaceholder'])?>"></textarea></div>
 <p class="retention-note"><?=h($t['retentionNote'])?> <a href="<?=h($faqUrl.'#retention')?>"><?=h($t['learnMore'])?></a></p>
 <div class="calendar-area"><div class="cal-card"><div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>">‹</button><h3 id="cal-month"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>">›</button></div><div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>"></div></div><div class="selected-panel"><h3><?=h($t['picked'])?> <span id="selected-count" class="count-pill">0</span></h3><p id="empty-dates" class="muted"><?=h($t['noDates'])?></p><div id="selected-dates" class="chips"></div><div class="selected-footer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><?=h($t['pickHint'])?></div></div></div><div class="form-footer"><button class="primary" type="submit" id="create-button" disabled><?=h($t['formCreate'])?> <span aria-hidden="true">→</span></button></div></form></section>
+<?php elseif($storageUnavailable): ?><section class="surface center"><h1><?=h($t['storageUnavailable'])?></h1><a href="/" class="primary link-btn"><?=h($t['back'])?></a></section>
 <?php elseif($expiredHost): ?><section class="surface center"><h1><?=h($t['delete'])?></h1><p class="alert"><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"><?=h($t['deleteConfirm'])?></button></form></section>
 <?php elseif(!$poll): ?><section class="surface center"><h1><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"><?=h($t['back'])?></a></section>
 <?php else: ?>

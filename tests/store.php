@@ -22,8 +22,17 @@ function rejects_capacity(callable $action, string $limit, string $message): voi
     }
     throw new RuntimeException('FAILED: expected capacity rejection of '.$message);
 }
+function rejects_unavailable_storage(callable $action, string $message): void {
+    try { $action(); } catch (PollStorageUnavailableException $e) { return; }
+    throw new RuntimeException('FAILED: expected unavailable poll storage for '.$message);
+}
+/** Mirrors the documented first-installation step: storage is created explicitly as []. */
+function initialize_storage(string $storagePath): void {
+    verify(!file_exists($storagePath) && file_put_contents($storagePath, '[]') === 2, 'Explicitly initialize empty poll storage');
+}
 
 try {
+    initialize_storage($path);
     verify(NOXPOLL_MAX_STORED_POLLS === 200, 'Configured poll limit is 200 stored polls');
     verify(NOXPOLL_MAX_PARTICIPANTS_PER_POLL === 100, 'Configured participant limit is 100 per poll');
     verify(NOXPOLL_MAX_STORAGE_BYTES === 16 * 1024 * 1024, 'Configured active storage limit is 16 MiB');
@@ -143,6 +152,7 @@ try {
     $cleanupDirectory = $directory.'/cleanup';
     verify(mkdir($cleanupDirectory, 0700), 'Isolated cleanup test directory created');
     $cleanupPath = $cleanupDirectory.'/polls.json';
+    initialize_storage($cleanupPath);
     putenv('NOXPOLL_DATA_PATH='.$cleanupPath);
     $makeCleanupFixture = static function (string $title, array $metadata): string {
         [$fixtureId] = create_poll($title, '', ['2030-06-05']);
@@ -207,6 +217,7 @@ try {
     verify(purge_expired_polls($cleanupNow) === 0 && file_get_contents($cleanupPath) === $afterRepeatedCleanup, 'No-op purge does not rewrite the storage snapshot');
 
     $retryCleanupPath = $cleanupDirectory.'/retry-polls.json';
+    initialize_storage($retryCleanupPath);
     putenv('NOXPOLL_DATA_PATH='.$retryCleanupPath);
     $retryId = $makeCleanupFixture('Retry cleanup poll', ['retentionPolicy'=>'anonymous_v1','createdAt'=>'2020-01-01T00:00:00Z','closed'=>false]);
     $retrySnapshot = file_get_contents($retryCleanupPath);
@@ -317,6 +328,7 @@ try {
     rejects_capacity(fn() => encode_limited_poll_snapshot($snapshotFixture, $fixtureBytes - 1), 'storage', 'snapshot one byte above storage limit');
 
     $pollLimitPath = $directory.'/poll-limit.json';
+    initialize_storage($pollLimitPath);
     putenv('NOXPOLL_DATA_PATH='.$pollLimitPath);
     $pollLimitIds = [];
     for ($index = 0; $index < NOXPOLL_MAX_STORED_POLLS - 1; ++$index) {
@@ -344,6 +356,7 @@ try {
     putenv('NOXPOLL_DATA_PATH='.$path);
 
     $participantLimitPath = $directory.'/participant-limit.json';
+    initialize_storage($participantLimitPath);
     putenv('NOXPOLL_DATA_PATH='.$participantLimitPath);
     [$participantPollId] = create_poll('Participant limit', '', ['2030-06-05']);
     $participantProofs = [];
@@ -361,6 +374,7 @@ try {
     putenv('NOXPOLL_DATA_PATH='.$path);
 
     $storageLimitPath = $directory.'/storage-limit.json';
+    initialize_storage($storageLimitPath);
     putenv('NOXPOLL_DATA_PATH='.$storageLimitPath);
     [$storageLimitId, $storageLimitManage] = create_poll('Storage limit', '', ['2030-06-05']);
     $beforeRejectedStorageMutations = file_get_contents($storageLimitPath);
@@ -463,12 +477,73 @@ try {
     rmdir($rateStatePath);
     putenv('NOXPOLL_DATA_PATH='.$path);
 
+    // Missing poll storage fails closed; it is never silently initialized as an empty database.
+    $storageDirectory = $directory.'/storage';
+    $absentDirectory = $storageDirectory.'/absent';
+    verify(mkdir($storageDirectory, 0700), 'Isolated missing-storage test directory created');
+    $storageNow = $instant('2031-03-01T00:00:00Z');
+    $assertStorageOperationsRejected = static function (string $context) use ($storageNow): void {
+        rejects_unavailable_storage(fn() => with_polls(fn($polls) => $polls), $context.': read');
+        rejects_unavailable_storage(fn() => find_poll('Missing1', $storageNow), $context.': poll lookup');
+        rejects_unavailable_storage(fn() => create_poll('Must not be stored', '', ['2030-06-05']), $context.': create');
+        rejects_unavailable_storage(fn() => record_vote('Missing1', 'Ada', ['2030-06-05'=>'yes'], null, $storageNow), $context.': vote');
+        rejects_unavailable_storage(fn() => set_closed('Missing1', str_repeat('d', 36), true, $storageNow), $context.': close');
+        rejects_unavailable_storage(fn() => delete_poll('Missing1', str_repeat('d', 36)), $context.': delete');
+        rejects_unavailable_storage(fn() => with_polls(function (&$polls): void { $polls = []; }, true), $context.': raw write');
+        rejects_unavailable_storage(fn() => purge_expired_polls($storageNow), $context.': purge');
+        rejects_unavailable_storage(fn() => run_daily_retention_cleanup($storageNow), $context.': daily cleanup');
+    };
+
+    putenv('NOXPOLL_DATA_PATH='.$absentDirectory.'/polls.json');
+    $assertStorageOperationsRejected('missing storage directory');
+    verify(!file_exists($absentDirectory), 'Missing storage directory is not recreated by poll storage access');
+
+    $missingPath = $storageDirectory.'/polls.json';
+    putenv('NOXPOLL_DATA_PATH='.$missingPath);
+    $assertStorageOperationsRejected('missing storage file');
+    verify(!file_exists($missingPath), 'Missing storage file is not recreated as an empty database');
+    verify(!file_exists(retention_cleanup_marker_path()), 'Failed cleanup on missing storage writes no success marker');
+    verify(glob($storageDirectory.'/.polls-*') === [], 'Missing storage leaves no temporary replacement files');
+
+    initialize_storage($missingPath);
+    verify(with_polls(fn($polls) => $polls) === [] && find_poll('Unknown1', $storageNow) === null, 'Explicit [] storage is a valid empty database');
+    verify(run_daily_retention_cleanup($storageNow) === 0 && file_get_contents(retention_cleanup_marker_path()) === "2031-03-01\n", 'Cleanup succeeds on explicit [] storage and records the marker');
+    [$restoreId, $restoreManage] = create_poll('Restore fixture', '', ['2030-06-05', '2030-06-07']);
+    $restoreProof = record_vote($restoreId, 'Ada', ['2030-06-05'=>'yes', '2030-06-07'=>'maybe'], null);
+    record_vote($restoreId, 'Grace', ['2030-06-05'=>'no', '2030-06-07'=>'yes'], null);
+    verify(record_vote($restoreId, 'Ada', ['2030-06-05'=>'maybe', '2030-06-07'=>'yes'], $restoreProof) === $restoreProof, 'Nonempty storage remains writable');
+    $restoreBackup = file_get_contents($missingPath);
+    $restoreBefore = find_poll($restoreId);
+    verify(count($restoreBefore['voters']) === 2, 'Nonempty storage remains readable');
+
+    verify(unlink($missingPath), 'Simulate lost poll storage');
+    verify(unlink(retention_cleanup_marker_path()), 'Reset cleanup marker so lost storage exercises the cleanup path');
+    $assertStorageOperationsRejected('lost storage file');
+    verify(!file_exists($missingPath), 'Lost storage is not replaced by an empty database');
+    verify(!file_exists(retention_cleanup_marker_path()), 'Failed cleanup on lost storage writes no success marker');
+    verify(file_put_contents($missingPath, $restoreBackup) === strlen($restoreBackup), 'Restore poll storage backup');
+    verify(find_poll($restoreId) === $restoreBefore && file_get_contents($missingPath) === $restoreBackup, 'Restored storage preserves original polls and votes');
+    set_closed($restoreId, $restoreManage, true);
+    verify(find_poll($restoreId)['closed'] === true && find_poll($restoreId)['voters'] === $restoreBefore['voters'], 'Restored storage remains writable without losing votes');
+
+    file_put_contents($missingPath, '{invalid');
+    rejects_unavailable_storage(fn() => find_poll($restoreId), 'invalid JSON storage');
+    rejects_unavailable_storage(fn() => create_poll('Must not replace corrupt data', '', ['2030-06-05']), 'write to invalid JSON storage');
+    verify(file_get_contents($missingPath) === '{invalid', 'Invalid JSON storage is not overwritten');
+    putenv('NOXPOLL_DATA_PATH='.$path);
+
     // Corrupt data must be rejected; it must never be silently treated as an empty database.
     file_put_contents($path, '');
     rejects(fn() => find_poll($id), 'empty existing data file');
     verify(file_get_contents($path) === '', 'Corrupt file is not overwritten');
-    echo "PASS: atomic storage, stable lock, vote and capacity limits, fixed-window rate limits, invalid input, identity, authorization, failed replacement, corruption refusal\n";
+    echo "PASS: atomic storage, stable lock, vote and capacity limits, fixed-window rate limits, invalid input, identity, authorization, failed replacement, corruption refusal, fail-closed missing storage and restore\n";
 } finally {
+    if (isset($storageDirectory) && is_dir($storageDirectory)) {
+        foreach (array_merge(glob($storageDirectory.'/*') ?: [], glob($storageDirectory.'/.polls-*') ?: []) as $file) {
+            if (is_file($file)) unlink($file);
+        }
+        rmdir($storageDirectory);
+    }
     if (isset($cleanupDirectory) && is_dir($cleanupDirectory)) {
         foreach (array_merge(glob($cleanupDirectory.'/*') ?: [], glob($cleanupDirectory.'/.polls-*') ?: []) as $file) {
             if (is_file($file)) unlink($file);

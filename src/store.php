@@ -33,6 +33,9 @@ final class RateLimitUnavailableException extends RuntimeException {
     public function __construct() { parent::__construct('Rate limiting unavailable.'); }
 }
 
+/** Messages are fixed and never contain filesystem paths. */
+final class PollStorageUnavailableException extends RuntimeException {}
+
 function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
 function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6)), '+/', '-_'), '='); }
@@ -144,22 +147,29 @@ function mutation_storage_limit(int $maxStorageBytes): int {
     return $maxStorageBytes;
 }
 
-/** All POC readers and writers use one stable lock, independent of the replaced data file. */
+/**
+ * All POC readers and writers use one stable lock, independent of the replaced data file.
+ * Storage must already exist: a missing directory or polls.json is never treated as an empty
+ * database. First installation explicitly creates polls.json containing [] (docs/DEPLOYMENT.md).
+ */
 function with_polls(callable $action, bool $write = false, ?callable $writeWhen = null, ?callable $afterAction = null, ?callable $replace = null, ?int $maxStorageBytes = null): mixed {
     $path = data_path();
-    $directory = dirname($path);
-    if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
-        throw new RuntimeException('Storage directory unavailable.');
-    }
-    $lock = fopen($path.'.lock', 'c');
-    if ($lock === false) throw new RuntimeException('Storage lock unavailable.');
+    if (!is_dir(dirname($path))) throw new PollStorageUnavailableException('Poll storage directory missing.');
+    // Expected filesystem failures become typed exceptions; @ keeps native warnings (with paths) out of responses.
+    $lock = @fopen($path.'.lock', 'c');
+    if ($lock === false) throw new PollStorageUnavailableException('Poll storage lock unavailable.');
     try {
-        if (!flock($lock, $write ? LOCK_EX : LOCK_SH)) throw new RuntimeException('Storage busy.');
-        $exists = is_file($path);
-        $raw = $exists ? file_get_contents($path) : '';
-        if ($raw === false || ($exists && $raw === '')) throw new RuntimeException('Cannot read valid poll storage.');
-        $data = !$exists ? [] : json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($data)) throw new RuntimeException('Invalid poll storage.');
+        if (!@flock($lock, $write ? LOCK_EX : LOCK_SH)) throw new PollStorageUnavailableException('Poll storage busy.');
+        // Checked under the lock, so no locked writer can initialize storage after the check.
+        if (!is_file($path)) throw new PollStorageUnavailableException('Poll storage missing.');
+        $raw = @file_get_contents($path);
+        if ($raw === false || $raw === '') throw new PollStorageUnavailableException('Cannot read valid poll storage.');
+        try {
+            $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw new PollStorageUnavailableException('Invalid poll storage.', 0, $error);
+        }
+        if (!is_array($data)) throw new PollStorageUnavailableException('Invalid poll storage.');
         $result = $action($data);
         if ($write && ($writeWhen === null || $writeWhen($result))) {
             $encoded = $maxStorageBytes === null
