@@ -1,20 +1,20 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current snapshot: 2026-11-25.** Verified GitHub `main` HEAD and deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`. This file records as-of evidence only; it does not replace [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), [BACKLOG.md](BACKLOG.md) or [DEPLOYMENT.md](DEPLOYMENT.md).
+> **Current snapshot: 2026-11-25.** Verified GitHub `main` HEAD and currently deployed commit: `a7111534fa2188a874bf7a7d630aec6b25103e1e` (merge of PR #17; initial POC deployment was `00ab168`). This file records as-of evidence only; it does not replace [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), [BACKLOG.md](BACKLOG.md) or [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Snapshot 2026-11-25 — experimental POC deployment
 
 | State | Evidence |
 | --- | --- |
-| **Implemented on `main`** | Everything in the 2026-11-23 snapshot below plus deletion (MVP-001E.1), retention/cleanup and FAQ/About (MVP-001E.2A–2B.2), capacity limits (MVP-001C.1), rate limiting (MVP-001C.2) and fail-closed poll storage (BR-1, merged via PR #16). |
-| **Deployed (owner-performed)** | `00ab168` to `https://noxpoll.at/` via the FTPS workflow; first run needed an empty-state-file workaround; a later no-op run preserved `var/`. Poll storage was initialized once with `[]` as a genuinely new installation. Details and run links: [DEPLOYMENT.md](DEPLOYMENT.md#deployment-evidence-2026-11-25). The agent could not access the workflow runs; evidence is owner-reported. |
-| **Live acceptance (owner-reported)** | Desktop functional pass (NP-008), six targeted 404 checks for `src/`, `var/` and the state file (MVP-09), manual restore drill with test data (NP-005). |
-| **Not evidenced** | Mobile/touch, keyboard/accessibility, full DE/EN, voting after reopen, post-restore authorization/voting/cleanup, incremental deployment with changed runtime files, target-host locking/atomic replacement under concurrency, HTTPS enforcement/headers/PHP settings, All-Inkl snapshot restore. |
+| **Implemented on `main`** | Everything in the 2026-11-23 snapshot below plus deletion (MVP-001E.1), retention/cleanup and FAQ/About (MVP-001E.2A–2B.2), capacity limits (MVP-001C.1), rate limiting (MVP-001C.2), fail-closed poll storage (BR-1, merged via PR #16) and the NP-011 to NP-013 UX/i18n corrections (merged via PR #17). |
+| **Deployed (owner-performed)** | `00ab168` to `https://noxpoll.at/` via the FTPS workflow; first run needed an empty-state-file workaround; a later no-op run preserved `var/`. Poll storage was initialized once with `[]` as a genuinely new installation. `a711153` was then deployed automatically by workflow #13 as the first incremental synchronization (exactly `public/index.php` and `src/store.php` replaced, no deletions, existing poll data intact). Details and run links: [DEPLOYMENT.md](DEPLOYMENT.md#deployment-evidence-2026-11-25). The agent could not access the workflow runs; evidence is owner-reported or from the independent review. |
+| **Live acceptance (owner-reported)** | Desktop functional pass (NP-008), six targeted 404 checks for `src/`, `var/` and the state file (MVP-09), manual restore drill with test data (NP-005), live acceptance of NP-011 to NP-013 including vote editing after reopen (BACKLOG). |
+| **Not evidenced** | Mobile/touch, keyboard/accessibility, full DE/EN (English stale-form rejection only by automated tests), post-restore authorization/voting/cleanup, target-host locking/atomic replacement under concurrency, HTTPS enforcement/headers/PHP settings, All-Inkl snapshot restore. |
 | **Not released** | Public reachability is not MVP release approval. Release blockers TD-001 to TD-007, quality gaps TD-008 to TD-013 and NP-003 (privacy/legal) remain open. |
 
 **Operational context (until revoked by the Product Owner):** the owner is the sole actual user; polls contain disposable test data only; destructive tests may be performed within explicitly agreed test scope. This temporary condition does **not** weaken security, privacy or persistence requirements.
 
-**Current slice:** NP-011 to NP-013 (singular/plural counts, localized closed-poll error, no stale save confirmation) are implemented and locally tested on `feature/np-011-013-ux-i18n`; review, merge, the first incremental-deployment verification and owner acceptance are pending. While `NOXPOLL_DEPLOY_ENABLED` is `true`, merging any runtime change to `main` deploys it.
+**Completed slice:** NP-011 to NP-013 (singular/plural counts, localized closed-poll error, no stale save confirmation) are implemented, merged (PR #17), deployed incrementally (workflow #13) and owner-accepted on 2026-11-25. No next slice is authorized yet. While `NOXPOLL_DEPLOY_ENABLED` is `true`, merging any runtime change to `main` deploys it.
 
 ---
 
