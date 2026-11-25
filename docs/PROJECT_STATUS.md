@@ -1,6 +1,24 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Snapshot: 2026-11-23.** Verified GitHub `main` HEAD: `a5c5692f602780d6817ad85a2e0b04e412a97668`. This is a historical evidence snapshot, not a replacement for [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) or [BACKLOG.md](BACKLOG.md).
+> **Current snapshot: 2026-11-25.** Verified GitHub `main` HEAD and deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`. This file records as-of evidence only; it does not replace [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), [BACKLOG.md](BACKLOG.md) or [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Snapshot 2026-11-25 — experimental POC deployment
+
+| State | Evidence |
+| --- | --- |
+| **Implemented on `main`** | Everything in the 2026-11-23 snapshot below plus deletion (MVP-001E.1), retention/cleanup and FAQ/About (MVP-001E.2A–2B.2), capacity limits (MVP-001C.1), rate limiting (MVP-001C.2) and fail-closed poll storage (BR-1, merged via PR #16). |
+| **Deployed (owner-performed)** | `00ab168` to `https://noxpoll.at/` via the FTPS workflow; first run needed an empty-state-file workaround; a later no-op run preserved `var/`. Poll storage was initialized once with `[]` as a genuinely new installation. Details and run links: [DEPLOYMENT.md](DEPLOYMENT.md#deployment-evidence-2026-11-25). The agent could not access the workflow runs; evidence is owner-reported. |
+| **Live acceptance (owner-reported)** | Desktop functional pass (NP-008), six targeted 404 checks for `src/`, `var/` and the state file (MVP-09), manual restore drill with test data (NP-005). |
+| **Not evidenced** | Mobile/touch, keyboard/accessibility, full DE/EN, voting after reopen, post-restore authorization/voting/cleanup, incremental deployment with changed runtime files, target-host locking/atomic replacement under concurrency, HTTPS enforcement/headers/PHP settings, All-Inkl snapshot restore. |
+| **Not released** | Public reachability is not MVP release approval. Release blockers TD-001 to TD-007, quality gaps TD-008 to TD-013 and NP-003 (privacy/legal) remain open. |
+
+**Operational context (until revoked by the Product Owner):** the owner is the sole actual user; polls contain disposable test data only; destructive tests may be performed within explicitly agreed test scope. This temporary condition does **not** weaken security, privacy or persistence requirements.
+
+**Next proposed slice:** NP-011 (singular/plural participant count) as a small change and first incremental-deployment verification. Not yet authorized. While `NOXPOLL_DEPLOY_ENABLED` is `true`, merging any runtime change to `main` deploys it.
+
+---
+
+> **Historical snapshot: 2026-11-23.** Verified GitHub `main` HEAD: `a5c5692f602780d6817ad85a2e0b04e412a97668`. Statements below reflect that date (for example "no deletion yet" and "no production availability claim") and are superseded where the 2026-11-25 snapshot above differs.
 
 ## Confirmed identity and implementation
 

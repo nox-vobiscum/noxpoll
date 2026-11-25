@@ -20,7 +20,7 @@ NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
-- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner reported registering `noxpoll.at`; live DNS/hosting is unverified. Logo and public tagline remain open.
+- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). Logo and public tagline remain open.
 - Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the current POC's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
@@ -258,7 +258,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Responsive UI, accessible controls and coherent light/dark/system behavior.
 - A **subtle green-leaning accent** is under consideration, not a final palette.
 - Shared design **principles** are desirable; a shared runtime UI library or single codebase is not required.
-- Product name **NoxPoll** is selected. Domain `noxpoll.at` is reported registered, while live configuration, logo, color tokens and public tagline remain undecided.
+- Product name **NoxPoll** is selected. Domain `noxpoll.at` serves an experimental POC since 2026-11-25; release configuration, logo, color tokens and public tagline remain undecided (tagline candidates: NP-214).
 
 ## 12. Architecture and operational constraints — guardrails, not stack decisions
 

@@ -4,13 +4,13 @@
 
 NoxPoll is the selected product name for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
 
-> **Status — experimental pilot under development (2026-11-23).** The PHP date-only prototype, named results matrix and short `/p/<id>` URLs are merged into `main`; no live production service or final MVP acceptance is claimed. The domain `noxpoll.at` was reported registered; hosting, privacy, deletion and operational safeguards remain outstanding. See [project status](docs/PROJECT_STATUS.md).
+> **Status — experimental POC deployed, not released (2026-11-25).** The PHP date-only prototype is publicly reachable at [noxpoll.at](https://noxpoll.at/) as an owner-operated experimental deployment with disposable test data. It includes the named results matrix, short `/p/<id>` URLs, host deletion, retention, capacity and rate limits, and fail-closed poll storage. This is **not** an MVP release: privacy/legal information, mobile/accessibility acceptance, hosting hardening and backup lifecycle remain open. See [project status](docs/PROJECT_STATUS.md).
 
 ## Starting point
 
 The first pilot is **asynchronous date-only scheduling**, in the spirit of a straightforward Doodle-style availability poll. A host proposes calendar days, shares a link, and participants answer **Yes / If needed / No** (DE: **Ja / Wenn nötig / Nein**) without an account. The pilot deliberately shows the complete named response matrix to everyone with the participant link, including interim results; configurable visibility and participant-proposed options are future candidates.
 
-The PHP/vanilla-JS POC implements date-only scheduling, a named participant-by-date results matrix visible to link holders, management-link close/reopen and short share URLs. The intended pilot is initially only two or three real polls, but public creation still requires abuse and privacy safeguards. It is **not a complete or publicly released MVP**.
+The PHP/vanilla-JS POC implements date-only scheduling, a named participant-by-date results matrix visible to link holders, management-link close/reopen and deletion, and short share URLs. The intended pilot is initially only two or three real polls, but public creation still requires abuse and privacy safeguards. It is **not a complete or publicly released MVP**.
 
 ## Where it can grow
 
@@ -31,7 +31,7 @@ Project knowledge is maintained in the repository rather than relying on past ch
 - **[Developer briefing](docs/BRIEFING.md)** — collaboration rules, language conventions, repository authority, testing expectations and approval gates.
 - **[POC-001 test and scope reference](docs/POC_001.md)** — local execution, tested behaviors, limitations, and Windows verification.
 - **[Technical debt register](docs/TECHNICAL_DEBT.md)** — open release blockers and risk boundaries.
-- **[Deployment guide](docs/DEPLOYMENT.md)** — prepared main-path-filtered FTPS workflow and production safety gate.
+- **[Deployment guide](docs/DEPLOYMENT.md)** — main-path-filtered FTPS workflow, first installation of poll storage and live deployment evidence.
 
 The product vision owns **what and why**; the developer briefing owns **how we work**. Implementation, architecture, backlog and release documentation will be added only when needed.
 
@@ -44,7 +44,7 @@ NoxPoll is an independent project. Other polling tools are used only as function
 
 ---
 
-*“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Domain `noxpoll.at` is reported registered; logo and public tagline remain open and live hosting is not verified.*
+*“Best of all worlds, sharply consolidated” remains an internal design maxim, not a public claim. Logo and public tagline remain open; `noxpoll.at` currently serves only the experimental POC.*
 
 ## Experimental local prototype
 
