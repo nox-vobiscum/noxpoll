@@ -72,4 +72,141 @@ Initially deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`; currently
 
 **Runtime warning:** GitHub Actions reported that `actions/checkout@v4` and `SamKirkland/FTP-Deploy-Action@v4.3.5` target Node.js 20 and were forced to run on Node.js 24; the deployment succeeded regardless (TD-013).
 
+## Target-host acceptance — MVP-001F security hardening (SEC-01/02/03/05)
+
+The following procedures verify the four security findings in MVP-001F and are required before marking the slice complete on the target host.
+
+### SEC-01/02 — Cookie hardening (PHPSESSID, noxpoll_v_*, noxpoll_lang)
+
+On the production target host (https://noxpoll.at/), using a fresh browser session:
+
+**Verify session cookie Secure/HttpOnly attributes:**
+1. Open Developer Tools (F12 → Storage/Application → Cookies) on https://noxpoll.at/
+2. Create a new poll by filling in the form and submitting (e.g., poll with 2 dates, text title).
+3. Inspect the PHPSESSID cookie: confirm **Secure=true** and **HttpOnly=true**.
+4. If PHPSESSID shows Secure=false in production HTTPS, the hardening is not in effect and indicates a PHP/server override or reverse-proxy behavior not detected by is_https().
+
+**Verify participant-identity cookie Secure/HttpOnly attributes:**
+1. After poll creation, vote on the poll in the same browser.
+2. Inspect the noxpoll_v_* cookie (name includes a UUID): confirm **Secure=true** and **HttpOnly=true**.
+
+**Verify language cookie hardening:**
+1. Click language toggle (DE/EN) or navigate with `?lang=de` / `?lang=en` query string.
+2. Inspect noxpoll_lang cookie: confirm **Secure=true** and **HttpOnly=true**.
+3. Verify poll results page still displays in the selected language (HttpOnly does not affect functionality).
+
+**Verdict:** All three cookie attributes must be Secure=true and HttpOnly=true in production HTTPS. If Secure=false for PHPSESSID, escalate to Product Owner and restore previous version until the root cause (PHP ini override, reverse proxy, CDN) is identified.
+
+### SEC-03 — Request-body size limit (65536 bytes = 64 KiB)
+
+**Exact boundary test with curl (Windows PowerShell):**
+
+```powershell
+# 1. Test 65535 bytes (must NOT be rejected)
+$payload = @{title = "Test"; dates = @("2025-01-15", "2025-01-16"); name = ""} | ConvertTo-Json
+$body = $payload -replace '""', ('"' + ('x' * 65472) + '"')  # Pad to exactly 65535 encoded bytes
+$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
+Write-Host "Payload length: $($bodyBytes.Length) bytes"
+$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
+Write-Host "65535 bytes: HTTP $($response.StatusCode)"
+# Expected: HTTP 200 (poll created) or HTTP 400 (validation error), NOT 413
+
+# 2. Test 65536 bytes (must NOT be rejected)
+$body = $payload -replace '""', ('"' + ('x' * 65473) + '"')
+$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
+Write-Host "Payload length: $($bodyBytes.Length) bytes"
+$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
+Write-Host "65536 bytes: HTTP $($response.StatusCode)"
+# Expected: HTTP 200 or HTTP 400, NOT 413
+
+# 3. Test 65537 bytes (must be rejected with HTTP 413)
+$body = $payload -replace '""', ('"' + ('x' * 65474) + '"')
+$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
+Write-Host "Payload length: $($bodyBytes.Length) bytes"
+$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
+Write-Host "65537 bytes: HTTP $($response.StatusCode)"
+# Expected: HTTP 413 (Request Entity Too Large)
+```
+
+Adjust the padding calculation to achieve exact byte lengths. Use Content-Length headers to verify transmission size:
+
+```powershell
+$uri = "https://noxpoll.at/"
+$body = ...  # 65537 bytes as above
+$request = [System.Net.HttpWebRequest]::CreateHttp($uri)
+$request.Method = "POST"
+$request.ContentLength = $body.Length
+# ... send request and inspect response code
+```
+
+**Verdict:**
+- 65535 bytes: HTTP 200 or 400 (accepted by size guard).
+- 65536 bytes: HTTP 200 or 400 (accepted by size guard).
+- 65537 bytes: HTTP 413 (rejected by size guard).
+
+If 65537 bytes returns HTTP 400 instead of 413, the application-level size guard is not in effect. If it returns HTTP 200, neither the Apache nor PHP guard is enforced.
+
+### SEC-05 — Host validation
+
+**Test 1: Valid production hostname**
+```powershell
+$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -SkipHttpErrorCheck
+# Expected: HTTP 200 (start page loads)
+```
+
+**Test 2: Localhost still works in development (local only)**
+```powershell
+# Local PHP CLI-server (not applicable on production All-Inkl)
+# If a development server is running on localhost:8088:
+$response = Invoke-WebRequest -Uri "http://localhost:8088/" -SkipHttpErrorCheck
+# Expected: HTTP 200 (start page loads, no Host rejection)
+```
+
+**Test 3: Invalid Host header rejection (requires curl to set arbitrary Host)**
+```bash
+# Using Git Bash or WSL on Windows:
+curl -H "Host: evil.com" "https://noxpoll.at/" -v
+# Expected: HTTP 400 (Bad Request), no session created, no poll data accessed
+```
+
+**Test 4: Forwarded-Host cannot override (requires curl)**
+```bash
+curl -H "X-Forwarded-Host: evil.com" "https://noxpoll.at/" -v
+# Expected: HTTP 200 (request accepted), but generated links use https://noxpoll.at/, not evil.com
+# Inspect page source or JSON response for absolute URLs; none should use X-Forwarded-Host value
+```
+
+**Test 5: WWW subdomain rejected**
+```bash
+curl "https://www.noxpoll.at/" -v
+# Expected: HTTP 400 (Bad Request) if the DNS resolves www.noxpoll.at to the same server
+# If www.noxpoll.at does not resolve, this test is not applicable
+```
+
+**Verdict:**
+- Production hostname (noxpoll.at) must return HTTP 200.
+- Invalid Host headers must return HTTP 400 before session creation.
+- Forwarded headers must not influence origin decisions.
+- If a request with Host: evil.com is accepted (HTTP 200), the validation is not in effect.
+
+### SEC-01/02/03/05 — Full cycle acceptance
+
+1. Create a poll with votes in a fresh production session (verifies no session fixation, cookie handling, host acceptance).
+2. Edit a vote and confirm results update (cookie persistence across requests).
+3. Close and reopen the poll (authorization, storage access).
+4. Delete the poll with the host link (bearer-token verification, storage mutation).
+5. Verify poll data persists in backup and cleanup does not remove unexpired records.
+
+**Verdict:** All existing workflows must continue to function without behavioral changes.
+
+### Rollback procedure
+
+If any target-host acceptance step fails:
+
+1. Contact Product Owner and report the specific failure (e.g., "PHPSESSID Secure=false in HTTPS" or "65537 bytes HTTP 200 instead of 413").
+2. Merge a revert of the security-hardening feature branch on the development repository (do not modify production data).
+3. Analyze the root cause (e.g., PHP ini_set override, All-Inkl reverse-proxy header behavior, different hosting configuration).
+4. File a separate issue or task with the finding and required investigation.
+5. Do not re-deploy until the specific failure is explained and an alternative implementation is approved.
+
 The workflow does not itself validate that the production site is safe to use. All live-release decisions remain subject to `docs/MVP_001.md` and `docs/TECHNICAL_DEBT.md`.
