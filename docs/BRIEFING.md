@@ -1,6 +1,6 @@
 # NoxPoll — Developer Briefing
 
-> **Status:** Initial collaboration and development contract, 2026-11-18. NoxPoll is the selected product name. The product is in the concept phase; no application architecture, deployment pipeline or runtime has been approved.
+> **Current status (2026-11-29):** Experimental PHP scheduling POC deployed, not MVP-released. DEVENV-001 is complete; MVP-001F is locally verified and pending final review, integration, deployment and target-host acceptance. See [current state and verification evidence](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification).
 
 ## 1. Purpose and authority
 
@@ -8,7 +8,7 @@ This is the primary onboarding and collaboration reference for human and AI cont
 
 - [`../README.md`](../README.md) gives the concise product introduction and current public-facing project status.
 - [`PRODUCT_VISION.md`](PRODUCT_VISION.md) owns detailed product decisions, MVP intent, future directions and unresolved questions. Do not duplicate those details here.
-- Future backlog, changelog, ADR and release documents are to be introduced when needed, not presumed to exist.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md), [BACKLOG.md](BACKLOG.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) and [DEPLOYMENT.md](DEPLOYMENT.md) own current evidence, deferred work, risks and delivery procedures. Introduce further documents only when needed.
 
 **The Product Owner has final authority** over product behavior, priorities, scope, acceptance, architecture decisions and releases. An AI agent is a contributor, not a product owner. Its proposal, output or confidence is never a substitute for approval.
 
@@ -79,7 +79,31 @@ Source hierarchy:
 
 When these disagree, investigate and make the conflict explicit. A successful commit, push or workflow trigger is not proof of a working deployment.
 
-**Current-state update (2026-11-25):** Feature branches and PRs are used, a seven-check Windows test runner exists, and the gated GitHub Actions FTPS workflow has deployed an experimental POC to `noxpoll.at` (owner-performed, owner-reported evidence). This is not MVP release approval. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
+**Current-state update (2026-11-29):** Use the Linux workflow below; retain the Windows runner and historical evidence. Feature branches/PRs and the gated FTPS workflow exist. MVP-001F remains pending final review and delivery; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns exact local verification and [DEPLOYMENT.md](DEPLOYMENT.md) owns hosting evidence. Public reachability is not release approval.
+
+### Current development workflow
+
+DEVENV-001 is complete. Work inside Ubuntu/WSL2 with VS Code Remote WSL, opening the Linux checkout from the WSL terminal (`code .`). Ensure `php`, `python3`, `node` and `npm` resolve inside Linux; do not use Windows executable/PATH workarounds as the current workflow. Follow the [verified environment and migration checkpoint](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification); exact versions and detailed PASS evidence live there only. No new runner or dependencies are required.
+
+From the repository root, initialize `var/polls.json` with exactly `[]` only for a genuinely new local installation; never overwrite existing poll data. See [storage initialization rules](DEPLOYMENT.md#first-installation-of-poll-storage). Start the local HTTP server as described in [README.md](../README.md#experimental-local-prototype). Existing checks can be run directly in Linux:
+
+```bash
+php -l public/index.php
+php -l public/router.php
+php -l src/store.php
+node --check public/assets/app.js
+php tests/store.php
+python3 tests/test_parallel_writes.py
+python3 tests/smoke.py
+python3 tests/test_deploy_package.py
+git diff --check
+git status --short --branch
+```
+
+Choose checks proportionate to the approved change and applicable gates. A documentation-only correction needs factual/reference/scope review and `git diff --check`, not repetition of an already successful runtime regression suite solely because prose changed. Report checks actually run separately from historical or PO-provided results.
+
+The former Windows PHP verification exception is no longer needed. Keep `tests/run-all.cmd` unchanged and preserve [historical Windows evidence](POC_001.md). NP-301/NP-305 are superseded by the environment migration, not resolved Windows portability defects. The accepted shared contracts were consulted for this package; [alignment status](PROJECT_STATUS.md#shared-standard-alignment) records that central v1.0 is not yet approved for adoption. This correction performs no formal adoption.
+
 
 ## 5. Engineering principles
 

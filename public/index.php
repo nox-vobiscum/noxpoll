@@ -1,6 +1,51 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__).'/src/store.php';
+
+function is_https(): bool {
+    return !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+}
+
+function is_local_development(): bool {
+    return PHP_SAPI === 'cli-server';
+}
+
+function validate_host(): void {
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+
+    if (is_local_development()) {
+        // Local development: accept localhost or 127.0.0.1 with optional port 1-65535
+        if (preg_match('/^(localhost|127\.0\.0\.1)(?::(\d+))?$/D', $host, $matches)) {
+            if (isset($matches[2])) {
+                $port = (int)$matches[2];
+                if ($port >= 1 && $port <= 65535) {
+                    return;
+                }
+            } else {
+                // Default port (implicit 80 for HTTP)
+                return;
+            }
+        }
+    } else {
+        // Production: exact hostname match
+        if ($host === 'noxpoll.at') {
+            return;
+        }
+    }
+
+    http_response_code(400);
+    header('Content-Type: text/plain');
+    exit("Bad Request: Invalid Host header.\n");
+}
+
+validate_host();
+
+if (!empty($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > 65536) {
+    http_response_code(413);
+    header('Content-Type: text/plain');
+    exit("Payload Too Large: Request body exceeds 64 KiB limit.\n");
+}
+
 try {
     run_daily_retention_cleanup(new DateTimeImmutable('now', new DateTimeZone('UTC')));
 } catch (Throwable $error) {
@@ -11,14 +56,15 @@ header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','use_strict_mode'=>true]);
+session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','cookie_secure'=>is_https(),'use_strict_mode'=>true]);
 if (!isset($_SESSION['csrf'])) $_SESSION['csrf'] = new_token();
 function h(string $str): string { return htmlspecialchars($str, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 function current_url(): string {
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    if (!preg_match('/^[a-zA-Z0-9.:-]+$/D', $host)) $host='localhost';
-    return ($secure?'https':'http').'://'.$host.'/';
+    if (is_local_development()) {
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        return 'http://'.$host.'/';
+    }
+    return 'https://noxpoll.at/';
 }
 function move(string $to): never { header('Location: '.$to, true, 303); exit; }
 function poll_path(string $id): string { return '/p/'.rawurlencode($id); }
@@ -62,7 +108,7 @@ function valid_dates(mixed $submitted): array {
 }
 function locale(): string { return ($_GET['lang']??$_COOKIE['noxpoll_lang']??'de')==='en'?'en':'de'; }
 $language=locale();
-if (isset($_GET['lang'])) setcookie('noxpoll_lang',$language,['expires'=>time()+31536000,'path'=>'/','samesite'=>'Lax']);
+if (isset($_GET['lang'])) setcookie('noxpoll_lang',$language,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
 $copy=[
  'de'=>['brand'=>'NoxPoll','new'=>'Neue Umfrage','intro'=>'Finde einen Termin. Ganz einfach.','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','back'=>'Neue Umfrage erstellen','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Wenn nötig','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','participants'=>'Teilnehmende','totals'=>'Gesamt','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','visibilityNotice'=>'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden.','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person gibt pro Termin an: Ja, Wenn nötig oder Nein.','people'=>['Person','Personen'],'daysCount'=>['Termin','Termine']],
  'en'=>['brand'=>'NoxPoll','new'=>'New poll','intro'=>'Find a date. Without the hassle.','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'If needed','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','participants'=>'Participants','totals'=>'Totals','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','visibilityNotice'=>'Notice: Your name and answers will be visible to anyone with the participant link. The link can be forwarded.','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person answers Yes, If needed or No for every date.','people'=>['person','people'],'daysCount'=>['date','dates']]
@@ -161,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                 $validated[$date]=$votes[$date];
             }
             $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null);
-            setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off','samesite'=>'Lax']);
+            setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
             move(poll_url($pollId,route_query(['saved'=>'1'])));
         }
         if ($action==='close') {

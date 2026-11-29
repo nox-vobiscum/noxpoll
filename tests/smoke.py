@@ -4,6 +4,8 @@ Requires PHP 8.1+ and Python 3. Uses a temporary data file; never deletes
 the developer's actual var/polls.json.
 """
 import http.cookiejar
+import http.client
+import http.cookies
 import hashlib
 import html
 import json
@@ -57,6 +59,47 @@ def get_response(c, path):
         reason=error.reason if isinstance(error,urllib.error.URLError) else error
         detail='timed out' if isinstance(reason,TimeoutError) else f'failed ({type(reason).__name__})'
         raise RuntimeError(f'HTTP GET {safe_path(path)} {detail}') from None
+
+def security_response(path='/', method='GET', headers=None, body=None):
+    """Direct loopback request; permits explicit or missing Host, never redirects."""
+    connection=http.client.HTTPConnection('127.0.0.1',PORT,timeout=HTTP_TIMEOUT)
+    try:
+        connection.putrequest(method,path,skip_host=True,skip_accept_encoding=True)
+        for name,value in (headers or {}).items():
+            connection.putheader(name,value)
+        if body is not None:
+            connection.putheader('Content-Type','application/x-www-form-urlencoded')
+            connection.putheader('Content-Length',str(len(body)))
+        connection.endheaders(body)
+        with connection.getresponse() as response:
+            return response.status,response.headers,response.read().decode('utf-8')
+    finally:
+        connection.close()
+
+def assert_http_cookie(headers, name):
+    """Require exactly one named cookie with the local HTTP security policy."""
+    matches=[]
+    for header in headers.get_all('Set-Cookie',[]):
+        parsed=http.cookies.SimpleCookie()
+        parsed.load(header)
+        if name in parsed:
+            matches.append(parsed[name])
+    assert len(matches)==1, f'Expected exactly one Set-Cookie for {name}'
+    cookie=matches[0]
+    assert cookie['httponly'], f'{name}: HttpOnly must be present'
+    assert cookie['samesite'].lower()=='lax', f'{name}: SameSite must be Lax'
+    assert not cookie['secure'], f'{name}: Secure must be absent on local HTTP'
+    assert cookie['path']=='/', f'{name}: expected cookie path /'
+
+def assert_share_origin(page, origin, poll_id, token):
+    """Check the actual two absolute share fields, not relative navigation links."""
+    section=re.search(r'<section class="surface host-links">(.*?)</section>',page,re.DOTALL)
+    assert section, 'Expected host share section'
+    fields=[html.unescape(value) for value in re.findall(r'<input readonly value="([^"]+)"',section.group(1))]
+    assert len(fields)==2, 'Expected participant and management share fields'
+    expected=origin+poll_path(poll_id)
+    assert fields[0]==expected, 'Participant share URL must have the exact expected origin and path'
+    assert fields[1]==expected+'?'+urllib.parse.urlencode({'manage':token}), 'Management share URL must have the exact expected origin, path and token'
 
 def poll_path(poll_id):
     return '/p/'+poll_id
@@ -140,6 +183,8 @@ def assert_matrix_row(page, name, choices):
 if __name__ == '__main__':
     directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
     storage = Path(directory.name)/'polls.json'
+    session_directory = Path(directory.name)/'sessions'
+    session_directory.mkdir()
     storage.write_text('[]',encoding='utf-8')  # documented explicit first installation
     environment = os.environ.copy()
     environment['NOXPOLL_DATA_PATH'] = str(storage)
@@ -150,7 +195,7 @@ if __name__ == '__main__':
     server_log=tempfile.TemporaryFile()
     server=None
     try:
-        server=subprocess.Popen(['php','-d','display_errors=1','-d','error_reporting=E_ALL','-S',f'127.0.0.1:{PORT}','-t','public','public/router.php'],cwd=BASE,env=environment,stdout=server_log,stderr=server_log)
+        server=subprocess.Popen(['php','-d','display_errors=1','-d','error_reporting=E_ALL','-d',f'session.save_path={session_directory}','-S',f'127.0.0.1:{PORT}','-t','public','public/router.php'],cwd=BASE,env=environment,stdout=server_log,stderr=server_log)
         deadline=time.monotonic()+5
         while time.monotonic()<deadline:
             if server.poll() is not None:
@@ -888,6 +933,150 @@ if __name__ == '__main__':
         status,headers,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'delete','confirmation':'DELETE'})
         assert status==303 and headers.get('Location')=='/?lang=en', 'Host deletion remains available while rate limits are exhausted'
         assert rate_poll_id not in json.loads(storage.read_text(encoding='utf-8'))
+
+        # SEC-01/02/03/05: local application security regressions.
+        # Production FPM, actual HTTPS and Apache enforcement require target-host acceptance.
+        reset_rate_limits()
+        local_host=f'127.0.0.1:{PORT}'
+        localhost_host=f'localhost:{PORT}'
+        forwarded={'X-Forwarded-Host':'attacker.invalid','X-Forwarded-Proto':'https',
+                   'Forwarded':'host=attacker.invalid;proto=https'}
+
+        # Fresh requests verify actual session and language cookie attributes,
+        # including when untrusted forwarded headers claim HTTPS.
+        for accepted_host in (local_host,localhost_host,'localhost','127.0.0.1',
+                              'localhost:1','127.0.0.1:65535'):
+            status,headers,body=security_response('/?lang=en',headers={'Host':accepted_host,**forwarded})
+            assert status==200, f'Valid local Host must be accepted: {accepted_host}'
+            assert_contains(body,'Create poll')
+            assert_http_cookie(headers,'PHPSESSID')
+            assert_http_cookie(headers,'noxpoll_lang')
+
+        # Create a real poll and inspect its absolute share URLs with both local hostnames.
+        sec_host=client()
+        home,_=get(sec_host,'/')
+        sec_page,sec_url=post(sec_host,'/',{
+            'csrf':csrf(home),'action':'create','title':'SEC origin test','dates':'["2030-06-05"]'
+        })
+        sec_location=urllib.parse.urlsplit(sec_url)
+        sec_id=sec_location.path.split('/')[-1]
+        assert re.fullmatch(r'[A-Za-z0-9_-]{8}',sec_id)
+        sec_token=urllib.parse.parse_qs(sec_location.query)['manage'][0]
+        assert re.fullmatch(r'[a-f0-9]{48}',sec_token)
+        assert_share_origin(sec_page,URL,sec_id,sec_token)
+        share_path=poll_url(sec_id,manage=sec_token,created='1',lang='en')
+        for accepted_host in (local_host,localhost_host):
+            status,headers,body=security_response(share_path,headers={'Host':accepted_host,**forwarded})
+            assert status==200, 'Valid Host with forwarded headers must succeed'
+            assert_share_origin(body,'http://'+accepted_host,sec_id,sec_token)
+            assert_http_cookie(headers,'PHPSESSID')
+            assert_http_cookie(headers,'noxpoll_lang')
+
+        # An independent participant votes and edits using the same identity cookie.
+        sec_guest=client()
+        sec_path=poll_url(sec_id,lang='en')
+        guest_page,_=get(sec_guest,sec_path)
+        vote_payload={'csrf':csrf(guest_page),'action':'vote','name':'Security voter',
+                      'vote[2030-06-05]':'yes'}
+        status,headers,_=post_response(sec_guest,sec_path,vote_payload,forwarded)
+        assert status==303, 'Vote must succeed with forwarded headers ignored'
+        assert_http_cookie(headers,'noxpoll_v_'+sec_id)
+        guest_page,_=get(sec_guest,sec_path)
+        assert_matrix_row(guest_page,'Security voter',['Yes'])
+        vote_payload.update({'csrf':csrf(guest_page),'vote[2030-06-05]':'no'})
+        status,headers,_=post_response(sec_guest,sec_path,vote_payload,forwarded)
+        assert status==303, 'Vote edit must succeed'
+        assert_http_cookie(headers,'noxpoll_v_'+sec_id)
+        guest_page,_=get(sec_guest,sec_path)
+        assert_matrix_row(guest_page,'Security voter',['No'])
+        voters=json.loads(storage.read_text(encoding='utf-8'))[sec_id]['voters']
+        assert len(voters)==1 and voters[0]['name']=='Security voter'
+        assert voters[0]['votes']=={'2030-06-05':'no'}, 'Vote edit must not duplicate the participant'
+        print('PASS: local Host acceptance, exact absolute share origins, forwarded-header isolation, all three HTTP cookie policies and vote identity')
+
+        # Build real URL-encoded bodies; harmless extra form data supplies exact padding.
+        def padded_form(payload,target):
+            fields={**payload,'padding':''}
+            base=urllib.parse.urlencode(fields).encode('ascii')
+            assert len(base)<=target
+            fields['padding']='x'*(target-len(base))
+            encoded=urllib.parse.urlencode(fields).encode('ascii')
+            assert len(encoded)==target, 'Incorrect encoded request-body length'
+            return fields,encoded
+
+        # At and below the boundary, valid creation must actually succeed.
+        size_client=client()
+        for size in (65535,65536):
+            home,_=get(size_client,'/')
+            fields,encoded=padded_form({
+                'csrf':csrf(home),'action':'create','title':f'Security size {size}',
+                'dates':'["2030-06-05"]'
+            },size)
+            before_ids=set(json.loads(storage.read_text(encoding='utf-8')))
+            status,headers,_=post_response(size_client,'/',fields)
+            assert status==303, f'{len(encoded)} bytes: expected successful creation (303), got {status}'
+            location=headers.get('Location','')
+            created_id=urllib.parse.urlsplit(location).path.split('/')[-1]
+            after_ids=set(json.loads(storage.read_text(encoding='utf-8')))
+            assert after_ids==before_ids|{created_id} and created_id not in before_ids
+            print(f'PASS: {len(encoded)} encoded request bytes -> HTTP {status}, poll created')
+
+        # Make retention cleanup due, so a misplaced guard cannot pass just because
+        # the ordinary daily cleanup would otherwise be a no-op.
+        size_home,_=get(size_client,'/')
+        oversized_fields,oversized_body=padded_form({
+            'csrf':csrf(size_home),'action':'create','title':'Must not be stored',
+            'dates':'["2030-06-05"]'
+        },65537)
+        cleanup_marker.write_text((datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()+'\n',encoding='utf-8')
+        protected_paths=(storage,rate_limit_state,rate_key_path,cleanup_marker)
+        def security_snapshot():
+            return (
+                tuple(path.read_bytes() if path.exists() else None for path in protected_paths),
+                {path.name:path.read_bytes() for path in session_directory.iterdir() if path.is_file()}
+            )
+        def assert_rejected(status,headers,before,expected):
+            assert status==expected, f'Expected HTTP {expected}, got {status}'
+            assert not headers.get_all('Set-Cookie',[]), 'Rejected request must not issue cookies'
+            assert security_snapshot()==before, 'Rejected request must not change poll, limiter, retention or session state'
+
+        # Unauthenticated malformed hosts, including missing Host and invalid ports.
+        # An invalid Host must not be rescued by a valid-looking forwarded Host.
+        for invalid_host in (None,'','attacker.invalid','noxpoll.at','www.noxpoll.at',
+                             'localhost:0','127.0.0.1:65536','localhost:abc','localhost:'):
+            headers={'X-Forwarded-Host':local_host,'X-Forwarded-Proto':'http'}
+            if invalid_host is not None:
+                headers['Host']=invalid_host
+            before=security_snapshot()
+            status,response_headers,_=security_response(headers=headers)
+            assert_rejected(status,response_headers,before,400)
+
+        # An invalid Host must also reject a mutation with a valid session/CSRF.
+        before=security_snapshot()
+        status,headers,_=post_response(size_client,'/',{
+            'csrf':csrf(size_home),'action':'create','title':'Invalid Host mutation',
+            'dates':'["2030-06-05"]'
+        },{'Host':'attacker.invalid','X-Forwarded-Host':local_host})
+        assert_rejected(status,headers,before,400)
+        print('PASS: invalid/missing local Host and invalid ports rejected; forwarded Host cannot rescue requests; no cookies or state changes')
+
+        # Fresh connection: no prior GET, no cookies and no session.
+        # The body is identical to the authenticated oversized request below.
+        before=security_snapshot()
+        status,headers,_=security_response(method='POST',headers={'Host':local_host},body=oversized_body)
+        assert_rejected(status,headers,before,413)
+
+        # Authenticated request with valid CSRF: proves rejection is not merely CSRF failure.
+        before=security_snapshot()
+        status,headers,_=post_response(size_client,'/',oversized_fields)
+        assert_rejected(status,headers,before,413)
+        print(f'PASS: {len(oversized_body)} encoded request bytes -> HTTP 413 with and without session; no cookies or state changes')
+
+        # Positive control: an ordinary valid request now performs due cleanup.
+        status,_,_=security_response(headers={'Host':local_host})
+        assert status==200
+        assert cleanup_marker.read_text(encoding='utf-8').strip()==datetime.now(timezone.utc).date().isoformat()
+        print('PASS: due retention cleanup runs on a valid request, not rejected requests')
 
         # Missing poll storage fails closed with 503; it is never replaced by an empty database.
         reset_rate_limits()

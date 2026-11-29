@@ -4,7 +4,7 @@
 
 NoxPoll is the selected product name for a free, independent polling tool being conceived as part of a **Facilitator Toolbox**. It aims to make group decisions simple: no advertising, no artificial premium tiers, and no sign-in requirement unless authentication provides a substantial benefit.
 
-> **Status — experimental POC deployed, not released (2026-11-25).** The PHP date-only prototype is publicly reachable at [noxpoll.at](https://noxpoll.at/) as an owner-operated experimental deployment with disposable test data. It includes the named results matrix, short `/p/<id>` URLs, host deletion, retention, capacity and rate limits, and fail-closed poll storage. This is **not** an MVP release: privacy/legal information, mobile/accessibility acceptance, hosting hardening and backup lifecycle remain open. See [project status](docs/PROJECT_STATUS.md).
+> **Status — experimental POC deployed, not released; documentation checkpoint 2026-11-29.** The PHP date-only prototype is publicly reachable at [noxpoll.at](https://noxpoll.at/) as an owner-operated experimental deployment with disposable test data. It includes the named results matrix, short `/p/<id>` URLs, host deletion, retention, capacity and rate limits, and fail-closed poll storage. This is **not** an MVP release: privacy/legal information, mobile/accessibility acceptance, hosting hardening and backup lifecycle remain open. DEVENV-001 is complete; MVP-001F is locally verified, pending final review, integration, deployment and target-host acceptance. See [project status and authoritative verification evidence](docs/PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification).
 
 ## Starting point
 
@@ -52,10 +52,10 @@ The prototype remains intentionally smaller than the product vision. Its visible
 
 No compatibility migration is needed before the first public release: the Product Owner confirmed that no production legacy data exists. The new identifiers are used directly, with no legacy-key fallback.
 
-From the repository root, with PHP 8.1+, after creating the local poll storage `var/polls.json` with the content `[]` once (NoxPoll never creates or re-initializes it automatically; see [POC-001](docs/POC_001.md) and [deployment documentation](docs/DEPLOYMENT.md#first-installation-of-poll-storage)):
+Use Ubuntu/WSL2 with VS Code Remote WSL, with PHP, Python 3, Node.js and npm available inside Linux. See the [current contributor workflow](docs/BRIEFING.md#current-development-workflow) and [verified migration environment](docs/PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification). From the repository root inside WSL, with PHP 8.1+, after creating the local poll storage `var/polls.json` with the content `[]` once (NoxPoll never creates or re-initializes it automatically; see [POC-001](docs/POC_001.md) and [deployment documentation](docs/DEPLOYMENT.md#first-installation-of-poll-storage)):
 
 ```bash
 php -S 127.0.0.1:8088 -t public public/router.php
 ```
 
-Windows: run `tests/run-all.cmd` in an external `cmd` terminal when PHP is unavailable on the VS Code/PowerShell PATH. It runs seven isolated syntax and regression checks. See [POC-001](docs/POC_001.md) for individual tests and [deployment documentation](docs/DEPLOYMENT.md) for the separate FTPS activation gate.
+Run the existing checks directly in Linux as listed in the [contributor workflow](docs/BRIEFING.md#current-development-workflow). The existing Windows runner `tests/run-all.cmd` and [Windows verification history](docs/POC_001.md) remain available as historical/fallback material; DEVENV-001 supersedes the former Windows setup work without fixing its portability issues. The [FTPS activation gate](docs/DEPLOYMENT.md) remains separate.

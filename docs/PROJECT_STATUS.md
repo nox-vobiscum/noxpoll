@@ -1,8 +1,38 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current snapshot: 2026-11-25.** Verified GitHub `main` HEAD and currently deployed commit: `a7111534fa2188a874bf7a7d630aec6b25103e1e` (merge of PR #17; initial POC deployment was `00ab168`). This file records as-of evidence only; it does not replace [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), [BACKLOG.md](BACKLOG.md) or [DEPLOYMENT.md](DEPLOYMENT.md).
+> **Current documentation checkpoint: 2026-11-29.** DEVENV-001 is complete (Product Owner confirmation). MVP-001F is integration-ready following independent review and Product Owner acceptance, pending separate PO authorization for merge and deployment. Target-host acceptance and remaining MVP release blockers remain open. Public reachability is not MVP release approval.
 
-## Snapshot 2026-11-25 — experimental POC deployment
+## DEVENV-001 and MVP-001F local verification
+
+This section is the authoritative detailed record of the Product Owner-provided migration and local security verification. The documentation contributor did not execute these checks. Evidence applies to the exact migration checkpoint, not automatically to later runtime changes.
+
+- Repository: `nox-vobiscum/noxpoll`; branch: `feature/mvp-001f-security-hardening`.
+- Migration checkpoint (runtime unchanged): `e07dfaf463e4dc21fadcfb5cd62af8f8216c3d50`; remote `main` at documentation preflight: `aacdff50ae881ed5b568e908c00dd48ed2186b60`.
+- Environment: Ubuntu/WSL2, VS Code Remote WSL, PHP CLI 8.5.4, Python 3.14.4, Node.js 22.22.1, npm 9.2.0.
+- **PASS (PO-reported):** `php -l public/index.php`, `php -l public/router.php`, `php -l src/store.php`, `node --check public/assets/app.js`, `php tests/store.php`, `python3 tests/test_parallel_writes.py`, `python3 tests/smoke.py`, `python3 tests/test_deploy_package.py` (4/4), `git diff --check` and `git status --short --branch`. Working tree and index were clean afterwards.
+- **PASS (PO-reported security regression):** valid local hosts and exact absolute share origins; forwarded-header isolation; local HTTP cookie policy for all three cookie types; participant identity preserved on vote edits; invalid/missing hosts and invalid ports rejected.
+- **PASS (PO-reported request boundaries):** 65535 and 65536 encoded bytes returned HTTP 303 and created polls; 65537 returned HTTP 413 with and without an existing session. Rejected requests changed neither cookies nor relevant state; due retention cleanup occurred only on admissible requests.
+
+DEVENV-001 replaces Windows as the current development workflow. The previously approved Windows PHP verification exception is no longer needed. NP-301 and NP-305 are superseded by this migration, without asserting that Windows PATH or packaging portability problems were fixed; historical evidence and the existing Windows runner remain preserved.
+
+### Review closure and Product Owner acceptance (2026-11-29)
+
+- **Independent review and focused re-review: PASS.** F-001 and F-002 are resolved; no outstanding material review findings remain.
+- **Product Owner acceptance:** the documentation correction package is accepted; review closure, commit and normal push to the existing feature branch are authorized.
+- Existing runtime review and the WSL regression evidence recorded above remain valid; runtime code, tests and workflows are unchanged from the migration checkpoint. Runtime tests are not repeated solely for documentation changes.
+- **MVP-001F is integration-ready**, pending separate Product Owner authorization for merge and deployment. This checkpoint authorizes no merge, deployment or live probes.
+
+MVP-001F's implemented local mitigations and review closure do not close release blockers. Detailed confirmed hosting evidence and prepared, unexecuted target-host procedures have one home in [DEPLOYMENT.md](DEPLOYMENT.md#confirmed-hosting-evidence-and-outstanding-acceptance); residual risks are owned by [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). Target-host acceptance and remaining MVP release blockers remain open.
+
+## Shared-standard alignment
+
+The accepted foundation (FOUND-001) and collaboration/quality contracts (COLLAB-001) in [nox-playbook](https://github.com/nox-vobiscum/nox-playbook/tree/86b7faba54cbd3abfa2b7ade876ef1d8f92105c8) were consulted for this correction: [principles](https://github.com/nox-vobiscum/nox-playbook/blob/86b7faba54cbd3abfa2b7ade876ef1d8f92105c8/PRINCIPLES.md), [collaboration](https://github.com/nox-vobiscum/nox-playbook/blob/86b7faba54cbd3abfa2b7ade876ef1d8f92105c8/COLLABORATION.md) and [quality](https://github.com/nox-vobiscum/nox-playbook/blob/86b7faba54cbd3abfa2b7ade876ef1d8f92105c8/QUALITY.md). Central v1.0 adoption release is not yet approved; this is an alignment check, not formal adoption or project migration to that standard. Apply LEAN, KISS, Knowledge DRY, capability/feasibility preflight and exception-based reporting within this authorized package.
+
+---
+
+> **Historical snapshot: 2026-11-25.** The following records that date, including deployed revision `a7111534fa2188a874bf7a7d630aec6b25103e1e` (PR #17; initial deployment `00ab168`). Newer local and hosting evidence above supersedes older unknowns; this is not a statement of today's deployed HEAD.
+
+## Historical snapshot 2026-11-25 — experimental POC deployment
 
 | State | Evidence |
 | --- | --- |
