@@ -1,6 +1,6 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current documentation checkpoint: 2026-11-29.** DEVENV-001 is complete (Product Owner confirmation). MVP-001F is integration-ready following independent review and Product Owner acceptance, pending separate PO authorization for merge and deployment. Target-host acceptance and remaining MVP release blockers remain open. Public reachability is not MVP release approval.
+> **Current documentation checkpoint: 2026-11-30.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
 ## DEVENV-001 and MVP-001F local verification
 
@@ -15,14 +15,21 @@ This section is the authoritative detailed record of the Product Owner-provided 
 
 DEVENV-001 replaces Windows as the current development workflow. The previously approved Windows PHP verification exception is no longer needed. NP-301 and NP-305 are superseded by this migration, without asserting that Windows PATH or packaging portability problems were fixed; historical evidence and the existing Windows runner remain preserved.
 
-### Review closure and Product Owner acceptance (2026-11-29)
+### Historical review closure and Product Owner acceptance (2026-11-29)
 
 - **Independent review and focused re-review: PASS.** F-001 and F-002 are resolved; no outstanding material review findings remain.
 - **Product Owner acceptance:** the documentation correction package is accepted; review closure, commit and normal push to the existing feature branch are authorized.
 - Existing runtime review and the WSL regression evidence recorded above remain valid; runtime code, tests and workflows are unchanged from the migration checkpoint. Runtime tests are not repeated solely for documentation changes.
-- **MVP-001F is integration-ready**, pending separate Product Owner authorization for merge and deployment. This checkpoint authorizes no merge, deployment or live probes.
+- **At this review checkpoint, MVP-001F was integration-ready** and merge, deployment and live probes still required separate Product Owner authorization. Those later authorizations and results are recorded below.
 
-MVP-001F's implemented local mitigations and review closure do not close release blockers. Detailed confirmed hosting evidence and prepared, unexecuted target-host procedures have one home in [DEPLOYMENT.md](DEPLOYMENT.md#confirmed-hosting-evidence-and-outstanding-acceptance); residual risks are owned by [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). Target-host acceptance and remaining MVP release blockers remain open.
+## MVP-001F final acceptance consolidation (2026-11-30)
+
+- **Implementation and review: PASS.** The migration checkpoint above supplies runtime and WSL regression evidence. Independent review and focused re-review passed on 2026-11-29; F-001 (outstanding hosting verification) and F-002 (actual forwarded-header cookie issuance) are resolved, with no outstanding material review findings. The PO accepted the documentation correction package; feature checkpoint `e2e84e8e34881c688f2555f7269f2021553016d0` preserved the reviewed runtime/tests/workflows.
+- **Integration and deployment: PASS, separately PO-authorized.** [PR #18](https://github.com/nox-vobiscum/noxpoll/pull/18) integrated the exact approved feature tree. The resulting main revision, mandatory CI checks, strict FTPS transfer and accepted pre-integration backup are recorded once in [deployment evidence](DEPLOYMENT.md#mvp-001f-deployment-evidence-2026-11-29). Existing runtime review and local regression remain valid; no local runtime suite was rerun solely for documentation changes.
+- **Target-host acceptance: verified results plus explicit PO acceptance of deviations/limitations.** [DEPLOYMENT.md](DEPLOYMENT.md#target-host-acceptance--mvp-001f-security-hardening-sec-01020305) owns SEC-01/02/03/05, the session strict-mode check, focused Host investigation, runtime diagnostics, full-cycle results and test-data cleanup. [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#mvp-001f-accepted-residual-risks-2026-11-30) owns the accepted residual risks and their reassessment boundary. Unobserved private state and infrastructure behavior are not relabeled verified.
+- **Formal closure: PO-approved, 2026-11-30.** MVP-001F is closed with the documented residual risks and evidence limitations. The PO's scoped acceptance removes the previously outstanding limitations as package-closure blockers, without relabeling unknown infrastructure behavior as verified. No further infrastructure investigation or provider support request is required at this stage.
+
+General MVP release is **not approved**. Privacy/legal disclosures, backup lifecycle and recovery, target-host concurrency/durability, live abuse controls, mobile/accessibility/full DE/EN acceptance and remaining product/authorization/timezone decisions stay governed by [MVP_001.md](MVP_001.md), [BACKLOG.md](BACKLOG.md) and the open technical debt register. The PO authorized this final documentation correction, commit and safe feature-branch push only; no new probes, runtime/configuration changes or deployment.
 
 ## Shared-standard alignment
 
