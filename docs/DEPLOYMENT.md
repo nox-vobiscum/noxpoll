@@ -1,6 +1,6 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
+**Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
 ## Reference and triggers
 
@@ -31,7 +31,7 @@ The dedicated FTP account is restricted to the NoxPoll **project root**, so the 
 4. After the separate production GO, set `NOXPOLL_DEPLOY_ENABLED=true`. Then changes to `public/**` or `src/**` on `main` trigger automatic FTPS upload; docs-only merges do not. **While the variable stays `true`, merging a runtime change into `main` is a deployment.** The agent has not inspected its current value; check it before every runtime merge.
 5. **New FTP account only:** before the first enabled run, create an empty, zero-byte `/.noxpoll-ftps-state.json` in the dedicated FTP account root (see [evidence](#deployment-evidence-2026-11-25)). Never empty or replace an existing populated state file.
 6. The FTP action uses strict explicit FTPS on port 21 with `dangerous-clean-slate: false` and excluded `var/**`. Previously **tracked runtime files** can still be removed by incremental synchronization; `var/**` must never enter the tracked release artifact. Do not use a shared FTP directory.
-7. Roll back code via a separately reviewed revert of runtime files. Never reset or delete actual poll data during deployment.
+7. Roll back code only after explicit Product Owner authorization for the rollback, merge and deployment, via a separately reviewed revert of runtime files. Never reset or delete actual poll data during deployment.
 
 ## First installation of poll storage
 
@@ -50,7 +50,7 @@ For a genuine first installation only, create the storage once by FTP:
 
 ## Deployment evidence (2026-11-25)
 
-Initially deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`; currently deployed: `a7111534fa2188a874bf7a7d630aec6b25103e1e` (workflow #13). The agent could not open the workflow runs (GitHub API/web returned 404 for its credentials); the following is **owner-reported** evidence with run links.
+Initially deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`; last deployed revision evidenced in this record: `a7111534fa2188a874bf7a7d630aec6b25103e1e` (workflow #13). The agent could not open the workflow runs (GitHub API/web returned 404 for its credentials); the following is **owner-reported** evidence with run links.
 
 **Initial FTPS deployment — [workflow #11](https://github.com/nox-vobiscum/noxpoll/actions/runs/45607242893):**
 
@@ -72,141 +72,188 @@ Initially deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`; currently
 
 **Runtime warning:** GitHub Actions reported that `actions/checkout@v4` and `SamKirkland/FTP-Deploy-Action@v4.3.5` target Node.js 20 and were forced to run on Node.js 24; the deployment succeeded regardless (TD-013).
 
+## Confirmed hosting evidence and outstanding acceptance
+
+The following consolidates historical hosting evidence supplied by the Product Owner for this documentation closure. These checks were not executed by the documentation contributor and do not establish deployment or acceptance of MVP-001F:
+
+- HTTP redirects to HTTPS; certificate verification passed.
+- HSTS `max-age=600000`, restrictive CSP, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` were confirmed.
+- Private resources were not publicly accessible (targeted paths are recorded in the [deployment evidence](#deployment-evidence-2026-11-25)).
+- `var/` has permissions `0700` with functional PHP read/write access; sensitive files have `0600`, lock files `0644`.
+- Configurable KAS access logs and visitor statistics are disabled. This does not establish the behavior or retention of provider-internal logs.
+- Initial, no-op and incremental FTPS deployments passed as recorded above. The manual storage restore drill passed for its limited scope; [NP-005](BACKLOG.md) owns the drill details and broader backup lifecycle gaps.
+
+**Still outstanding:** HTTPS cookie policy after hardening deployment, actual webserver request-limit enforcement, production hostname policy, `open_basedir` / hosting isolation, provider-internal logs, live rate limiting and target-host concurrency. Broader backup lifecycle acceptance remains open. See [TD-001 to TD-007](TECHNICAL_DEBT.md). Public reachability is not MVP release approval.
+
+The following platform verification also remains outstanding on the target host; the confirmed evidence above does not settle these checks:
+
+- Actual target-host PHP version and `display_errors` configuration, plus PHP error-logging configuration and behavior. PHP error logging is distinct from configurable KAS access logs/statistics and provider-internal logs.
+- FTPS jail confinement to the NoxPoll project and file ownership. Confirmed restrictive permission values and functional PHP read/write access do not establish ownership or account confinement.
+- Target-host `flock`, `rename` and `fsync` semantics: cooperative locking, atomic replacement and durability, including behavior under concurrent HTTP requests. Local checks and the limited restore drill do not establish these target-host semantics.
+
 ## Target-host acceptance — MVP-001F security hardening (SEC-01/02/03/05)
 
-The following procedures verify the four security findings in MVP-001F and are required before marking the slice complete on the target host.
+**Prepared procedures; NOT RUN in this documentation correction.** MVP-001F is locally verified at the [DEVENV-001 checkpoint](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification), pending final review, integration, authorized deployment and target-host acceptance. Obtain explicit Product Owner authorization before live testing, and separately for merge, deployment or rollback. Use only authorized disposable test data; keep management URLs, cookie jars and captures out of Git and shared logs. Confirm tools, host access and safe state observation before testing; unavailable evidence remains pending.
 
-### SEC-01/02 — Cookie hardening (PHPSESSID, noxpoll_v_*, noxpoll_lang)
+### SEC-01/02 — Complete cookie policy
 
-On the production target host (https://noxpoll.at/), using a fresh browser session:
+After authorized hardening deployment, inspect actual `Set-Cookie` responses and browser storage in a fresh HTTPS session at `https://noxpoll.at/`:
 
-**Verify session cookie Secure/HttpOnly attributes:**
-1. Open Developer Tools (F12 → Storage/Application → Cookies) on https://noxpoll.at/
-2. Create a new poll by filling in the form and submitting (e.g., poll with 2 dates, text title).
-3. Inspect the PHPSESSID cookie: confirm **Secure=true** and **HttpOnly=true**.
-4. If PHPSESSID shows Secure=false in production HTTPS, the hardening is not in effect and indicates a PHP/server override or reverse-proxy behavior not detected by is_https().
+| Cookie | Trigger | Required policy |
+| --- | --- | --- |
+| `PHPSESSID` | First admissible page request | `Secure`, `HttpOnly`, `SameSite=Lax`; PHP uses strict session mode. Lifetime/path/domain are inherited from PHP session configuration (usual defaults: session lifetime, `Path=/`, no Domain). Record actual target settings and verify appropriate lifetime and application scope without an unnecessarily broad domain. |
+| `noxpoll_v_<poll-id>` | Successful vote, including edit | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. Poll ID is the eight-character public ID, not a UUID. |
+| `noxpoll_lang` | Explicit `?lang=de` / `?lang=en`, including the language switch | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. |
 
-**Verify participant-identity cookie Secure/HttpOnly attributes:**
-1. After poll creation, vote on the poll in the same browser.
-2. Inspect the noxpoll_v_* cookie (name includes a UUID): confirm **Secure=true** and **HttpOnly=true**.
+Create a poll, vote from a separate participant session, then edit the response. Verify one participant remains with updated answers and the same identity; cookie proof values may be refreshed. Switch language and verify persistence after navigation without a `lang` parameter. Confirm the session remains usable through create, vote and management requests; strict mode alone is not a complete session-fixation test.
 
-**Verify language cookie hardening:**
-1. Click language toggle (DE/EN) or navigate with `?lang=de` / `?lang=en` query string.
-2. Inspect noxpoll_lang cookie: confirm **Secure=true** and **HttpOnly=true**.
-3. Verify poll results page still displays in the selected language (HttpOnly does not affect functionality).
+For local CLI-server HTTP, all three cookies retain `HttpOnly` and `SameSite=Lax`, but have no `Secure` attribute; the persistent cookie scope/lifetimes stay as above. This is intentional local behavior, already covered by the reported regression evidence. PHP's `HTTPS` server variable controls cookie Secure flags; arbitrary forwarded headers are ignored. Canonical production link generation alone does not prove HTTPS detection is correct. Escalate a target mismatch; do not automatically roll back.
 
-**Verdict:** All three cookie attributes must be Secure=true and HttpOnly=true in production HTTPS. If Secure=false for PHPSESSID, escalate to Product Owner and restore previous version until the root cause (PHP ini override, reverse proxy, CDN) is identified.
+### SEC-03 — Exact encoded request sizes (scheduling MVP only)
 
-### SEC-03 — Request-body size limit (65536 bytes = 64 KiB)
+The 65536-byte / 64 KiB limit is exclusively for the current scheduling MVP. Future image/file uploads require a separate approved request, format, validation, storage, quota, retention, privacy and abuse policy.
 
-**Exact boundary test with curl (Windows PowerShell):**
+The PHP guard checks `CONTENT_LENGTH` before session initialization, retention cleanup and request handling. Apache's `LimitRequestBody 65536` is configured in `public/.htaccess`; its actual target-host enforcement is not yet verified. A 413 response alone cannot identify the rejecting layer.
 
-```powershell
-# 1. Test 65535 bytes (must NOT be rejected)
-$payload = @{title = "Test"; dates = @("2025-01-15", "2025-01-16"); name = ""} | ConvertTo-Json
-$body = $payload -replace '""', ('"' + ('x' * 65472) + '"')  # Pad to exactly 65535 encoded bytes
-$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-Write-Host "Payload length: $($bodyBytes.Length) bytes"
-$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
-Write-Host "65535 bytes: HTTP $($response.StatusCode)"
-# Expected: HTTP 200 (poll created) or HTTP 400 (validation error), NOT 413
+**Linux/WSL preparation (Python 3 and curl):** use a private temporary directory. Generate URL-encoded bytes with an asserted final length; do not pad JSON or count unencoded characters. The following only prepares files:
 
-# 2. Test 65536 bytes (must NOT be rejected)
-$body = $payload -replace '""', ('"' + ('x' * 65473) + '"')
-$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-Write-Host "Payload length: $($bodyBytes.Length) bytes"
-$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
-Write-Host "65536 bytes: HTTP $($response.StatusCode)"
-# Expected: HTTP 200 or HTTP 400, NOT 413
-
-# 3. Test 65537 bytes (must be rejected with HTTP 413)
-$body = $payload -replace '""', ('"' + ('x' * 65474) + '"')
-$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-Write-Host "Payload length: $($bodyBytes.Length) bytes"
-$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -Method Post -Body $body -SkipHttpErrorCheck
-Write-Host "65537 bytes: HTTP $($response.StatusCode)"
-# Expected: HTTP 413 (Request Entity Too Large)
-```
-
-Adjust the padding calculation to achieve exact byte lengths. Use Content-Length headers to verify transmission size:
-
-```powershell
-$uri = "https://noxpoll.at/"
-$body = ...  # 65537 bytes as above
-$request = [System.Net.HttpWebRequest]::CreateHttp($uri)
-$request.Method = "POST"
-$request.ContentLength = $body.Length
-# ... send request and inspect response code
-```
-
-**Verdict:**
-- 65535 bytes: HTTP 200 or 400 (accepted by size guard).
-- 65536 bytes: HTTP 200 or 400 (accepted by size guard).
-- 65537 bytes: HTTP 413 (rejected by size guard).
-
-If 65537 bytes returns HTTP 400 instead of 413, the application-level size guard is not in effect. If it returns HTTP 200, neither the Apache nor PHP guard is enforced.
-
-### SEC-05 — Host validation
-
-**Test 1: Valid production hostname**
-```powershell
-$response = Invoke-WebRequest -Uri "https://noxpoll.at/" -SkipHttpErrorCheck
-# Expected: HTTP 200 (start page loads)
-```
-
-**Test 2: Localhost still works in development (local only)**
-```powershell
-# Local PHP CLI-server (not applicable on production All-Inkl)
-# If a development server is running on localhost:8088:
-$response = Invoke-WebRequest -Uri "http://localhost:8088/" -SkipHttpErrorCheck
-# Expected: HTTP 200 (start page loads, no Host rejection)
-```
-
-**Test 3: Invalid Host header rejection (requires curl to set arbitrary Host)**
 ```bash
-# Using Git Bash or WSL on Windows:
-curl -H "Host: evil.com" "https://noxpoll.at/" -v
-# Expected: HTTP 400 (Bad Request), no session created, no poll data accessed
+umask 077
+probe_dir=$(mktemp -d)
+export PROBE_DIR="$probe_dir"
+python3 - <<'PY'
+import os
+from pathlib import Path
+from urllib.parse import urlencode
+root = Path(os.environ['PROBE_DIR'])
+for size in (65535, 65536, 65537):
+    base = urlencode({'probe': '', 'padding': ''}).encode('ascii')
+    body = base + b'x' * (size - len(base))
+    assert len(body) == size
+    (root / f'probe-{size}.form').write_bytes(body)
+PY
+wc -c "$probe_dir"/*.form
 ```
 
-**Test 4: Forwarded-Host cannot override (requires curl)**
+**Non-creating request-limit probes:** after live-test authorization, send each file without `action`, CSRF token or cookies. Do not follow redirects. This avoids create/vote attempts and their rate counters, but admissible requests can still initialize sessions and trigger due retention cleanup. Record this side effect; these are not wholly state-free requests.
+
 ```bash
-curl -H "X-Forwarded-Host: evil.com" "https://noxpoll.at/" -v
-# Expected: HTTP 200 (request accepted), but generated links use https://noxpoll.at/, not evil.com
-# Inspect page source or JSON response for absolute URLs; none should use X-Forwarded-Host value
+for size in 65535 65536 65537; do
+  curl --http1.1 --silent --show-error --max-time 30 \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H 'Expect:' \
+    --data-binary "@$probe_dir/probe-$size.form" \
+    -D "$probe_dir/headers-$size.txt" -o "$probe_dir/response-$size.html" \
+    -w "$size bytes: HTTP %{http_code}, uploaded %{size_upload} bytes\n" \
+    'https://noxpoll.at/'
+done
 ```
 
-**Test 5: WWW subdomain rejected**
+65535 and 65536 must pass the size guard; without valid CSRF/action these probes normally render HTTP 200 with a validation error and create no poll. That is not functional poll-creation evidence. 65537 must return HTTP 413. Validate actual body length/Content-Length using a private request capture if needed; early upstream rejection can stop transmission before all bytes are uploaded.
+
+**Valid functional boundary cases:** use a fresh cookie jar, GET the form, extract its actual hidden `csrf` value, and prepare `application/x-www-form-urlencoded` fields `csrf`, `action=create`, a test `title`, and `dates` containing a JSON array of 1–24 valid future dates. Add `padding=''`, encode using `urlencode`, append ASCII `x` padding to that final field and assert final byte length as above. Keep the CSRF value paired with its cookie jar. The following prepares all three functional bodies and sends only the two admissible cases; it creates two disposable polls and requires corresponding live-test authorization:
+
 ```bash
-curl "https://www.noxpoll.at/" -v
-# Expected: HTTP 400 (Bad Request) if the DNS resolves www.noxpoll.at to the same server
-# If www.noxpoll.at does not resolve, this test is not applicable
+curl --silent --show-error --max-time 30 -c "$probe_dir/session.cookies" \
+  -o "$probe_dir/form.html" 'https://noxpoll.at/'
+python3 - <<'PY'
+import json, os, re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+root = Path(os.environ['PROBE_DIR'])
+page = (root / 'form.html').read_text(encoding='utf-8')
+csrf = re.search(r'name="csrf" value="([a-f0-9]+)"', page)
+assert csrf, 'No CSRF field; stop and investigate the GET response'
+date = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
+for size in (65535, 65536, 65537):
+    fields = {'csrf': csrf[1], 'action': 'create', 'title': f'Size acceptance {size}',
+              'dates': json.dumps([date]), 'padding': ''}
+    base = urlencode(fields).encode('ascii')
+    assert len(base) <= size
+    body = base + b'x' * (size - len(base))
+    assert len(body) == size
+    (root / f'create-{size}.form').write_bytes(body)
+PY
+for size in 65535 65536; do
+  curl --http1.1 --silent --show-error --max-time 30 \
+    -b "$probe_dir/session.cookies" -c "$probe_dir/session.cookies" \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H 'Expect:' \
+    --data-binary "@$probe_dir/create-$size.form" \
+    -D "$probe_dir/create-headers-$size.txt" -o "$probe_dir/create-response-$size.html" \
+    -w "$size bytes, valid create: HTTP %{http_code}\n" 'https://noxpoll.at/'
+done
 ```
 
-**Verdict:**
-- Production hostname (noxpoll.at) must return HTTP 200.
-- Invalid Host headers must return HTTP 400 before session creation.
-- Forwarded headers must not influence origin decisions.
-- If a request with Host: evil.com is accepted (HTTP 200), the validation is not in effect.
+Expect HTTP **303**, a valid poll Location and exactly one created poll per request. Follow each Location separately with the same jar and verify stored title/dates and share links. Respect existing create quotas/rate limits; a 429, CSRF failure or invalid date is not successful boundary acceptance.
 
-### SEC-01/02/03/05 — Full cycle acceptance
+Send a 65537-byte valid-form body both with its existing session and without cookies: expect 413, no `Set-Cookie`, no poll/session/rate-limit/retention state changes. Verify via authorized private state observation, including a due cleanup case with isolated fixtures. Never alter live retention markers or unrelated records for a probe. If safe observation is unavailable, report state invariants unverified rather than infer them from HTTP alone. A later admissible request may perform due cleanup.
 
-1. Create a poll with votes in a fresh production session (verifies no session fixation, cookie handling, host acceptance).
-2. Edit a vote and confirm results update (cookie persistence across requests).
-3. Close and reopen the poll (authorization, storage access).
-4. Delete the poll with the host link (bearer-token verification, storage mutation).
-5. Verify poll data persists in backup and cleanup does not remove unexpired records.
+```bash
+for mode in existing-session no-session; do
+  cookie_args=()
+  if [ "$mode" = existing-session ]; then
+    cookie_args=(-b "$probe_dir/session.cookies")
+  fi
+  curl --http1.1 --silent --show-error --max-time 30 "${cookie_args[@]}" \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H 'Expect:' \
+    --data-binary "@$probe_dir/create-65537.form" \
+    -D "$probe_dir/rejected-$mode.txt" -o "$probe_dir/rejected-$mode.html" \
+    -w "65537 bytes, $mode: HTTP %{http_code}\n" 'https://noxpoll.at/'
+done
+```
 
-**Verdict:** All existing workflows must continue to function without behavioral changes.
+**Prove webserver enforcement separately:** retain effective Apache configuration / provider confirmation and server-side request evidence that an oversized body was rejected before PHP. The application-specific body `Payload Too Large: Request body exceeds 64 KiB limit.` identifies the PHP guard; it does not prove `LimitRequestBody` worked. Status/body style alone is insufficient proof of upstream enforcement.
 
-### Rollback procedure
+For HTTP/1.1 chunked requests, omit Content-Length and let curl frame the same bodies:
 
-If any target-host acceptance step fails:
+```bash
+for size in 65535 65536 65537; do
+  curl --http1.1 --silent --show-error --max-time 30 \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H 'Expect:' \
+    -H 'Transfer-Encoding: chunked' -H 'Content-Length:' \
+    --data-binary "@$probe_dir/probe-$size.form" \
+    -D "$probe_dir/chunked-headers-$size.txt" \
+    -o "$probe_dir/chunked-response-$size.html" \
+    -w "$size decoded bytes, chunked: HTTP %{http_code}\n" \
+    'https://noxpoll.at/'
+done
+```
 
-1. Contact Product Owner and report the specific failure (e.g., "PHPSESSID Secure=false in HTTPS" or "65537 bytes HTTP 200 instead of 413").
-2. Merge a revert of the security-hardening feature branch on the development repository (do not modify production data).
-3. Analyze the root cause (e.g., PHP ini_set override, All-Inkl reverse-proxy header behavior, different hosting configuration).
-4. File a separate issue or task with the finding and required investigation.
-5. Do not re-deploy until the specific failure is explained and an alternative implementation is approved.
+The sizes refer to decoded entity bytes, excluding chunk framing. Record whether upstream accepts chunked transfer and whether it buffers/reframes before PHP. PHP's Content-Length-only guard cannot independently cover a body reaching it without Content-Length. 65537 decoded bytes must be rejected by the webserver limit; accepted boundary bodies should reach normal validation if chunked transfer is supported. An upstream blanket rejection of chunked requests proves only that transport policy, not the size boundary. If layer attribution is unavailable, webserver acceptance remains pending even with a 413. Do not disable the PHP guard, change hosting configuration or add diagnostic runtime code to obtain evidence under this procedure.
 
-The workflow does not itself validate that the production site is safe to use. All live-release decisions remain subject to `docs/MVP_001.md` and `docs/TECHNICAL_DEBT.md`.
+### SEC-05 — Host validation, actual share origins and forwarded isolation
+
+Application policy is exact `noxpoll.at` under non-CLI-server SAPIs; aliases, `www.noxpoll.at`, explicit production ports and missing/invalid Hosts are rejected. CLI-server development accepts only `localhost` or `127.0.0.1`, optionally with a port from 1 through 65535. This implemented policy is not final Product Owner acceptance of the production hostname policy and makes no staging-hostname decision.
+
+After authorized deployment, GET the valid production origin, create a disposable poll, and inspect the actual participant and management share values on its created page. Expect exactly `https://noxpoll.at/p/<id>` and `https://noxpoll.at/p/<id>?manage=<token>`; management secrets must remain private. Repeat GET of that created-page URL with `X-Forwarded-Host: attacker.invalid`, `X-Forwarded-Proto: http` and `Forwarded: host=attacker.invalid;proto=http`. The exact share values must remain unchanged. Inspect real generated values, not just absence of the attacker's text on the start page. Local equivalents use exactly `http://localhost:<port>` or `http://127.0.0.1:<port>` according to the accepted Host; forwarded claims of HTTPS must not change them.
+
+For forwarded-header cookie isolation, capture baseline `Set-Cookie` response headers without manipulated forwarded headers, then repeat the corresponding cookie-issuing requests with `X-Forwarded-Host: attacker.invalid`, `X-Forwarded-Proto: http` and `Forwarded: host=attacker.invalid;proto=http`, keeping the actual HTTPS origin and valid Host unchanged:
+
+| Cookie | Required cookie-issuing request under manipulated forwarded headers |
+| --- | --- |
+| `PHPSESSID` | An admissible page request in a fresh session, without an existing session cookie, that actually issues `Set-Cookie: PHPSESSID=...`. Use a separate fresh session for the baseline. |
+| `noxpoll_lang` | A request with an explicit `?lang=de` or `?lang=en` parameter that actually issues the language `Set-Cookie` header; use the same language parameter for the baseline. |
+| `noxpoll_v_<poll-id>` | A successful authorized vote or vote edit on disposable test data, with valid CSRF and participant proof as applicable, that actually issues the participant-identity `Set-Cookie` header. Use the corresponding successful baseline operation and verify identity-preserving edits. |
+
+Compare the attributes of each actual issued cookie with its baseline and the [SEC-01/02 policy](#sec-0102--complete-cookie-policy): Secure, HttpOnly, SameSite, Path, Domain/host-only scope and lifetime/expiry. Allow expected value changes and issuance-time shifts in expiry; forwarded headers must not alter policy. Existing browser cookie attributes alone are insufficient evidence, and a response without the respective `Set-Cookie` header does not verify that cookie's isolation. For the local HTTP equivalent, use forwarded claims of HTTPS and compare newly issued cookies with the local HTTP baseline; Secure must remain absent. These procedures require live-test authorization and were not executed in this correction.
+
+Use the canonical HTTPS URL so DNS/TLS/SNI stay valid while testing HTTP Host separately:
+
+```bash
+curl --http1.1 --silent --show-error --max-time 30 \
+  -H 'Host: attacker.invalid' -D - 'https://noxpoll.at/'
+curl --http1.1 --silent --show-error --max-time 30 \
+  -H 'Host: www.noxpoll.at' -D - 'https://noxpoll.at/'
+curl --http1.1 --silent --show-error --max-time 30 \
+  -H 'Host: noxpoll.at:443' -D - 'https://noxpoll.at/'
+```
+
+If a request reaches NoxPoll, expect HTTP 400 with `Bad Request: Invalid Host header.` before sessions, cleanup or mutations. Confirm no cookie or relevant state changes using authorized observation. Also verify missing/empty Host and invalid ports where the upstream permits such requests to reach PHP. HTTP/1.1 may reject missing Host upstream; use an appropriate raw client or HTTP/1.0 for layer-specific investigation without treating upstream behavior as PHP evidence.
+
+A different virtual host, upstream 400/403/421, redirect, DNS failure or TLS failure does not demonstrate application Host rejection. Calling `https://www.noxpoll.at/` tests separate DNS/certificate/virtual-host behavior; do not expect PHP 400 merely because DNS resolves. Do not bypass certificate validation. Record upstream isolation separately and keep application acceptance pending if PHP was not reached. Valid forwarded headers must never rescue an invalid Host.
+
+### Full-cycle acceptance and rollback gates
+
+With authorized disposable fixtures, verify create, vote, identity-preserving edit, close/reopen and explicitly confirmed host deletion. Verify unexpired records survive cleanup; follow [NP-005](BACKLOG.md) for backup/restore acceptance rather than assuming active-data deletion changes backups.
+
+If any check fails, report exact request, observed layer and failure to the Product Owner, preserving private evidence. Investigate within authorized scope and record unresolved acceptance. A revert requires separate review and **explicit Product Owner authorization for rollback, merge and deployment** before any action; a runtime merge can trigger deployment. Never reset/delete actual poll data. Redeploy only after the proposed correction and delivery are authorized. All release decisions remain subject to [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md).
