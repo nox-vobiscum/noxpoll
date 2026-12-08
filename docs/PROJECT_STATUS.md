@@ -1,6 +1,6 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current documentation checkpoint: 2026-11-30.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
+> **Current documentation checkpoint: 2026-12-08.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
 ## Recovery and public-pilot concept checkpoint (2026-12-08)
 
@@ -76,7 +76,7 @@ The accepted foundation (FOUND-001) and collaboration/quality contracts (COLLAB-
 
 ## Scope and open decisions
 
-First target: the Product Owner's next **two or three actual scheduling polls**, replacing a third-party Doodle-like workflow. Public no-login creation is a deliberate simplification, not a substitute for abuse controls, lifecycle safety, privacy or legal notices. MVP-001E (deletion, retention, privacy and backup/restore) is the next planned design/implementation slice; pilot deployment safeguards, date/day boundary policy, mobile/keyboard checks and All-Inkl configuration also remain open. No full visual redesign has been authorized.
+First target: the Product Owner's next **two or three actual scheduling polls**, replacing a third-party Doodle-like workflow. Public no-login creation is a deliberate simplification, not a substitute for abuse controls, lifecycle safety, privacy or legal notices. Historical next slice was MVP-001E; deletion and active retention are implemented. Current priorities are the 2026-12-08 recovery and public-pilot concept checkpoint above; privacy, backup/recovery and final acceptance remain open. No full visual redesign has been authorized.
 
 ### Valuable small observations
 
