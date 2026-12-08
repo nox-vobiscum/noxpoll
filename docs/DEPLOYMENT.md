@@ -4,6 +4,14 @@
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
+## Target environment strategy — PO direction 2026-12-08 (not implemented)
+
+Establish an All-Inkl staging subdomain for NoxPoll. Initially openly reachable, with synthetic data only, separate document roots, credentials, data storage (including limiter/session state), environment-specific URL/Host configuration and clear staging labeling. Exclude indexing; this is not access protection. Prepare later server-side access protection before wider discovery; do not make test-environment access an application account feature.
+
+Prefer an EasyTimer-like staging flow; `np.rbsnet.at` and `develop` were proposals, not confirmed hostname/branch choices. Confirm availability, DNS/TLS, host policy, cookie isolation, deploy targets, secrets, environment isolation and verification before implementation. Stage any storage migration first. Production release requires explicit authorization. The current workflow below still automatically deploys eligible main runtime changes if its gate is enabled; its current variable value is unverified. Any workflow change requires separate approval. No staging, DNS, credentials or workflows changed by this checkpoint.
+
+Monitoring follows shared OBS-001 and the Playbook product strategy; provider and cadence remain open.
+
 ## Reference and triggers
 
 The workflow follows EasyTimer's strict FTPS, dedicated technical account, release allowlist and non-destructive sync conventions. EasyTimer's *production* workflow is manual; NoxPoll is intentionally configured for **automatic deployment after runtime changes on main**, as requested. Planning Poker's Actions cover CI/E2E and its application runs on Koyeb rather than All-Inkl FTPS.
