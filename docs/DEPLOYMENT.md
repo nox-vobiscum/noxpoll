@@ -1,5 +1,7 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
+**Current checkpoint (2026-11-30):** MVP-001F integration/deployment passed and target-host acceptance is consolidated below, including explicit PO acceptance of deviations and evidence limitations. The PO formally closed MVP-001F on 2026-11-30 with the documented residual risks and evidence limitations; general MVP release gates remain open. See [current project status](PROJECT_STATUS.md#mvp-001f-final-acceptance-consolidation-2026-11-30).
+
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
 ## Reference and triggers
@@ -28,7 +30,7 @@ The dedicated FTP account is restricted to the NoxPoll **project root**, so the 
 1. Merge this workflow only after reviewing it. Since only workflow/docs/test/tool files change, this merge should not trigger the automatic deployment path filter.
 2. While `NOXPOLL_DEPLOY_ENABLED` is unset/false, a **manual** workflow run checks syntax, tests and packaging but skips FTPS transfer. This is the first recommended CI acceptance test.
 3. Before enabling live transfer, verify actual All-Inkl FTP root and TLS behavior, PHP version, persistent data permissions, HTTPS, backups/restore, poll deletion and retention, and MVP-001 privacy/security release gates.
-4. After the separate production GO, set `NOXPOLL_DEPLOY_ENABLED=true`. Then changes to `public/**` or `src/**` on `main` trigger automatic FTPS upload; docs-only merges do not. **While the variable stays `true`, merging a runtime change into `main` is a deployment.** The agent has not inspected its current value; check it before every runtime merge.
+4. After the separate production GO, set `NOXPOLL_DEPLOY_ENABLED=true`. Then changes to `public/**` or `src/**` on `main` trigger automatic FTPS upload; docs-only merges do not. **While the variable stays `true`, merging a runtime change into `main` is a deployment.** `NOXPOLL_DEPLOY_ENABLED=true` was verified for the authorized MVP-001F integration on 2026-11-29; refresh its value before every future runtime merge.
 5. **New FTP account only:** before the first enabled run, create an empty, zero-byte `/.noxpoll-ftps-state.json` in the dedicated FTP account root (see [evidence](#deployment-evidence-2026-11-25)). Never empty or replace an existing populated state file.
 6. The FTP action uses strict explicit FTPS on port 21 with `dangerous-clean-slate: false` and excluded `var/**`. Previously **tracked runtime files** can still be removed by incremental synchronization; `var/**` must never enter the tracked release artifact. Do not use a shared FTP directory.
 7. Roll back code only after explicit Product Owner authorization for the rollback, merge and deployment, via a separately reviewed revert of runtime files. Never reset or delete actual poll data during deployment.
@@ -72,9 +74,19 @@ Initially deployed commit: `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f`; last depl
 
 **Runtime warning:** GitHub Actions reported that `actions/checkout@v4` and `SamKirkland/FTP-Deploy-Action@v4.3.5` target Node.js 20 and were forced to run on Node.js 24; the deployment succeeded regardless (TD-013).
 
+## MVP-001F deployment evidence (2026-11-29)
+
+The PO separately authorized integration and its automatic production deployment. [PR #18](https://github.com/nox-vobiscum/noxpoll/pull/18) merged approved feature revision `e2e84e8e34881c688f2555f7269f2021553016d0` into main as `f32e6a2b4f5788e2039e63bd77da22dacce596e9`; the merge tree matched the feature tree, including runtime and tests. The [migration/regression and review record](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification) remains applicable.
+
+- **Verified GitHub Actions deployment: PASS.** [Run 46307800213](https://github.com/nox-vobiscum/noxpoll/actions/runs/46307800213) ([job 141487064418](https://github.com/nox-vobiscum/noxpoll/actions/runs/46307800213/job/141487064418)) completed successfully for that main SHA. PHP/JS syntax, isolated storage/concurrency/HTTP regression, and deployment-package checks (4/4) passed before transfer.
+- Strict explicit FTPS on port 21 with certificate validation and `dangerous-clean-slate: false` replaced only `public/.htaccess` and `public/index.php` (34.8 kB); the other four allowlisted runtime files were unchanged. Zero deletions; persistent `var/` data was excluded from the package and synchronization tracking. The existing Node.js action-runtime warning remains TD-013.
+- Post-deployment HTTPS reachability passed (HTTP 200, verified TLS); subsequent acceptance checked actual application behavior below. No rollback or repeat deployment was performed. The feature branch and old Windows checkout were preserved.
+
+**Accepted pre-integration backup (PO-provided):** complete manual FTPS download of production `var/`, created 2026-11-29 approximately 20:57 CET at `D:\dev\noxpoll-BACKUP-2026-11-29\var\`, outside Git. The PO confirmed all six files present with matching local/remote byte sizes: `polls.json` 2597; `polls.json.lock` 0; `polls.json.ratelimit.json` 141; `polls.json.ratelimit.json.lock` 0; `polls.json.ratelimit.key` 65; `polls.json.retention-cleanup-date` 11. Recovery is a controlled manual FTPS restore following the storage recovery procedure, preserving restrictive permissions and coordinating concurrent access. This was a sequential, non-atomic backup, without independently verified byte-for-byte server comparison; it does not close [NP-005](BACKLOG.md)'s broader backup/recovery gates. No additional restore drill was performed.
+
 ## Confirmed hosting evidence and outstanding acceptance
 
-The following consolidates historical hosting evidence supplied by the Product Owner for this documentation closure. These checks were not executed by the documentation contributor and do not establish deployment or acceptance of MVP-001F:
+This section owns hosting facts and remaining platform checks. Historical PO-reported evidence is preserved; the separately authorized MVP-001F deployment and agent-observed HTTPS acceptance are recorded in their dated sections.
 
 - HTTP redirects to HTTPS; certificate verification passed.
 - HSTS `max-age=600000`, restrictive CSP, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` were confirmed.
@@ -82,18 +94,49 @@ The following consolidates historical hosting evidence supplied by the Product O
 - `var/` has permissions `0700` with functional PHP read/write access; sensitive files have `0600`, lock files `0644`.
 - Configurable KAS access logs and visitor statistics are disabled. This does not establish the behavior or retention of provider-internal logs.
 - Initial, no-op and incremental FTPS deployments passed as recorded above. The manual storage restore drill passed for its limited scope; [NP-005](BACKLOG.md) owns the drill details and broader backup lifecycle gaps.
+- **Additional PO hosting evidence (2026-11-29):** document root `/noxpoll/public/`; domain targets webspace rather than a configured domain redirect; SSL enforcement and HSTS enabled; PHP `8.5.13-nmm1`, SAPI `fpm-fcgi`, with `HTTPS=on` for a normal HTTPS request. PHP runtime diagnostics also confirmed `display_errors=off`, `display_startup_errors=off`, `log_errors=on` and no configured `open_basedir`. The actual PHP error-log destination, contents and retention remain unverified, as do alternative hosting-isolation mechanisms and their effectiveness. The temporary diagnostic PHP file was removed by the PO. These observations do not establish arbitrary-Host routing or complete hosting isolation.
 
-**Still outstanding:** HTTPS cookie policy after hardening deployment, actual webserver request-limit enforcement, production hostname policy, `open_basedir` / hosting isolation, provider-internal logs, live rate limiting and target-host concurrency. Broader backup lifecycle acceptance remains open. See [TD-001 to TD-007](TECHNICAL_DEBT.md). Public reachability is not MVP release approval.
+**Remaining release questions:** alternative hosting-isolation mechanisms/effectiveness (`open_basedir` is confirmed not configured), provider-internal logs, live rate limiting, target-host concurrency and broader backup lifecycle. [TD-005 / TD-007](TECHNICAL_DEBT.md) retain isolation/logging questions for reassessment before public release. The scoped acceptance below and [PO-accepted residual risks](TECHNICAL_DEBT.md#mvp-001f-accepted-residual-risks-2026-11-30) supersede the former pending cookie/body-limit/hostname acceptance wording; they do not prove unknown infrastructure behavior or approve general MVP release.
 
 The following platform verification also remains outstanding on the target host; the confirmed evidence above does not settle these checks:
 
-- Actual target-host PHP version and `display_errors` configuration, plus PHP error-logging configuration and behavior. PHP error logging is distinct from configurable KAS access logs/statistics and provider-internal logs.
+- Actual PHP error-log destination, contents and retention remain unverified; the diagnostic settings above are confirmed. PHP error logging is distinct from configurable KAS access logs/statistics and provider-internal logs.
 - FTPS jail confinement to the NoxPoll project and file ownership. Confirmed restrictive permission values and functional PHP read/write access do not establish ownership or account confinement.
 - Target-host `flock`, `rename` and `fsync` semantics: cooperative locking, atomic replacement and durability, including behavior under concurrent HTTP requests. Local checks and the limited restore drill do not establish these target-host semantics.
 
 ## Target-host acceptance — MVP-001F security hardening (SEC-01/02/03/05)
 
-**Prepared procedures; NOT RUN in this documentation correction.** MVP-001F is locally verified at the [DEVENV-001 checkpoint](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification), pending final review, integration, authorized deployment and target-host acceptance. Obtain explicit Product Owner authorization before live testing, and separately for merge, deployment or rollback. Use only authorized disposable test data; keep management URLs, cookie jars and captures out of Git and shared logs. Confirm tools, host access and safe state observation before testing; unavailable evidence remains pending.
+### Acceptance results (2026-11-29; PO consolidation 2026-11-30)
+
+The PO authorized SEC-01/02/03/05 and full-cycle acceptance on the deployed main revision above, using dedicated disposable polls. The procedures were read at that exact revision; existing deployment, local regression and accepted backup evidence were reused. HTTPS tests verified TLS, captured actual response headers and did not follow probe redirects. No hosting/runtime configuration was changed. Raw tokens, CSRF values, cookies and private poll data remain outside documentation, Git and shared logs.
+
+| Criterion | Verified result | Acceptance boundary |
+| --- | --- | --- |
+| SEC-01/02 — issued cookies and usability | **PASS:** actual `PHPSESSID`, `noxpoll_lang` and `noxpoll_v_<poll-id>` Set-Cookie headers had Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain. PHP session cookie had session lifetime; persistent language/voter cookies had approximately one-year expiry. Language persisted without a language parameter; sessions supported create/vote/management; vote edits retained one recognized participant with updated name/answers. | HTTP behavior/issued attributes verified; no claim of a complete browser/accessibility pass or exhaustive session-fixation audit. |
+| Session strict mode — focused HTTPS check | **PASS:** fresh baseline issued a session; a separate request supplying a syntactically valid, previously unused random session ID received a different PHPSESSID. Verified TLS and Secure/HttpOnly/SameSite=Lax retained. | Behavioral strict-mode evidence; session IDs/cookie values were not disclosed. |
+| SEC-03 — exact body boundaries | **PASS:** non-creating Content-Length bodies of 65535/65536 bytes reached normal validation (200); 65537 returned 413 without Set-Cookie. Valid 65535/65536-byte creates returned 303 and stored the submitted title/date. Valid 65537-byte forms, with and without an existing session, returned 413 without Set-Cookie. HTTP/1.1 chunked decoded sizes 65535/65536/65537 returned 200/200/413 respectively. | Oversize responses lacked the PHP-specific rejection marker; exact rejecting/buffering layer was not independently established. Private poll/session/rate-limit/retention state invariants and an isolated due-cleanup case were not verified on production. The PO accepts these limitations for this package based on regression and functional evidence. |
+| SEC-05 — canonical origin and forwarded headers | **PASS:** canonical HTTPS accepted; actual participant and management share values used exactly `https://noxpoll.at/p/<id>` and its `?manage=<token>` variant. Manipulated X-Forwarded-Host/X-Forwarded-Proto/Forwarded headers changed neither those values nor newly issued session/language/voter cookie attributes. Voter isolation used a successful authorized edit and preserved identity. | Each cookie was actually issued under the manipulated headers; existing cookie storage alone was not used as evidence. |
+| Full cycle and dedicated test-data cleanup | **PASS at HTTP level:** two polls created at the valid size boundaries; one reused for vote, identity-preserving edit and close/reopen. Authorized DELETE confirmation succeeded for both; their participant and management pages then showed Poll not found. | PO additionally inspected current production `polls.json` and confirmed absence of test-title fragments `size` and `accept`; exact ID-level storage verification was not performed. No existing polls were modified. Backup deletion and production due-cleanup invariants were not tested. |
+
+### Focused Host-header observations
+
+Five bounded GET comparisons used canonical DNS; HTTPS SNI/certificate verification stayed tied to `noxpoll.at`, while only the HTTP Host changed. No redirects were followed and no alternate virtual-host access was attempted.
+
+| Request | Status | Sanitized Location | Application evidence / cookies |
+| --- | --- | --- | --- |
+| Normal canonical HTTPS | 200 | None | Application form; PHPSESSID issued. |
+| Normal canonical HTTP | 301 | `https://noxpoll.at/` | No application rejection marker or cookie. |
+| HTTPS, Host `attacker.invalid` | 301 | `http://attacker.invalid/` | No NoxPoll form, application-specific rejection marker or cookie; reproduced without forwarded headers. |
+| HTTPS, Host `www.noxpoll.at` | 400 | None | `Bad Request: Invalid Host header.`; no cookie. |
+| HTTPS, Host `noxpoll.at:443` | 200 | None | Application form; PHPSESSID issued. |
+
+All responses advertised `Server: nginx`, which does not identify the component generating each response. Canonical HTTPS, the www rejection and explicit-port acceptance included HSTS `max-age=600000`; both redirects lacked an observed HSTS header. Both 200 responses carried restrictive CSP, no-referrer, nosniff and no-store/no-cache headers. No application rejection is inferred from the invalid-Host redirect. The mechanism behind explicit-port acceptance was not independently established; the PO accepts the observed behavior as default HTTPS port normalization. Remaining invalid/missing-Host variants were **NOT RUN** after the initial unexpected redirect.
+
+**PO acceptance (2026-11-30):** the observed redirect, default-port behavior, functional body-limit evidence without layer attribution and remaining private-state limitations are accepted for the current scheduling MVP. They are explicit exceptions, not new verification claims. [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#mvp-001f-accepted-residual-risks-2026-11-30) owns residual risk and pre-release reassessment. No further infrastructure investigation/provider support request is required now. The PO formally closed MVP-001F on 2026-11-30 with these documented residual risks and evidence limitations; broader MVP release gates remain open.
+
+### Reusable acceptance procedures
+
+The following preserves the prepared procedures used for this acceptance, including stronger evidence requirements that were not fully achieved. The dated results and explicit PO exceptions above govern this package. Future live checks, merge, deployment or rollback require their own PO authorization; this consolidation authorizes none. Use only authorized disposable data, keep secrets private, and record unavailable evidence rather than infer it.
 
 ### SEC-01/02 — Complete cookie policy
 
@@ -223,7 +266,7 @@ The sizes refer to decoded entity bytes, excluding chunk framing. Record whether
 
 ### SEC-05 — Host validation, actual share origins and forwarded isolation
 
-Application policy is exact `noxpoll.at` under non-CLI-server SAPIs; aliases, `www.noxpoll.at`, explicit production ports and missing/invalid Hosts are rejected. CLI-server development accepts only `localhost` or `127.0.0.1`, optionally with a port from 1 through 65535. This implemented policy is not final Product Owner acceptance of the production hostname policy and makes no staging-hostname decision.
+Application policy is exact `noxpoll.at` under non-CLI-server SAPIs: aliases, explicit ports and missing/invalid Hosts are rejected if PHP receives them unchanged. Target observations differ for unknown Host routing and default-port acceptance, as recorded above and explicitly accepted by the PO. CLI-server development accepts only `localhost` or `127.0.0.1`, optionally with a port from 1 through 65535. No staging-hostname decision is introduced.
 
 After authorized deployment, GET the valid production origin, create a disposable poll, and inspect the actual participant and management share values on its created page. Expect exactly `https://noxpoll.at/p/<id>` and `https://noxpoll.at/p/<id>?manage=<token>`; management secrets must remain private. Repeat GET of that created-page URL with `X-Forwarded-Host: attacker.invalid`, `X-Forwarded-Proto: http` and `Forwarded: host=attacker.invalid;proto=http`. The exact share values must remain unchanged. Inspect real generated values, not just absence of the attacker's text on the start page. Local equivalents use exactly `http://localhost:<port>` or `http://127.0.0.1:<port>` according to the accepted Host; forwarded claims of HTTPS must not change them.
 
@@ -235,7 +278,7 @@ For forwarded-header cookie isolation, capture baseline `Set-Cookie` response he
 | `noxpoll_lang` | A request with an explicit `?lang=de` or `?lang=en` parameter that actually issues the language `Set-Cookie` header; use the same language parameter for the baseline. |
 | `noxpoll_v_<poll-id>` | A successful authorized vote or vote edit on disposable test data, with valid CSRF and participant proof as applicable, that actually issues the participant-identity `Set-Cookie` header. Use the corresponding successful baseline operation and verify identity-preserving edits. |
 
-Compare the attributes of each actual issued cookie with its baseline and the [SEC-01/02 policy](#sec-0102--complete-cookie-policy): Secure, HttpOnly, SameSite, Path, Domain/host-only scope and lifetime/expiry. Allow expected value changes and issuance-time shifts in expiry; forwarded headers must not alter policy. Existing browser cookie attributes alone are insufficient evidence, and a response without the respective `Set-Cookie` header does not verify that cookie's isolation. For the local HTTP equivalent, use forwarded claims of HTTPS and compare newly issued cookies with the local HTTP baseline; Secure must remain absent. These procedures require live-test authorization and were not executed in this correction.
+Compare the attributes of each actual issued cookie with its baseline and the [SEC-01/02 policy](#sec-0102--complete-cookie-policy): Secure, HttpOnly, SameSite, Path, Domain/host-only scope and lifetime/expiry. Allow expected value changes and issuance-time shifts in expiry; forwarded headers must not alter policy. Existing browser cookie attributes alone are insufficient evidence, and a response without the respective `Set-Cookie` header does not verify that cookie's isolation. For the local HTTP equivalent, use forwarded claims of HTTPS and compare newly issued cookies with the local HTTP baseline; Secure must remain absent. These procedures require live-test authorization; the completed cookie-issuing checks are recorded in the acceptance results above.
 
 Use the canonical HTTPS URL so DNS/TLS/SNI stay valid while testing HTTP Host separately:
 

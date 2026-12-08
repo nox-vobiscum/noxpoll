@@ -1,6 +1,6 @@
 # NoxPoll — Developer Briefing
 
-> **Current status (2026-11-29):** Experimental PHP scheduling POC deployed, not MVP-released. DEVENV-001 is complete; MVP-001F is locally verified and pending final review, integration, deployment and target-host acceptance. See [current state and verification evidence](PROJECT_STATUS.md#devenv-001-and-mvp-001f-local-verification).
+> **Current status (2026-11-30):** Experimental PHP scheduling POC deployed, not MVP-released. DEVENV-001 is complete; the reviewed MVP-001F package is integrated, deployed and target-host accepted with explicit PO exceptions, formally PO-closed on 2026-11-30. See [current state and authoritative evidence](PROJECT_STATUS.md#mvp-001f-final-acceptance-consolidation-2026-11-30).
 
 ## 1. Purpose and authority
 
@@ -79,7 +79,7 @@ Source hierarchy:
 
 When these disagree, investigate and make the conflict explicit. A successful commit, push or workflow trigger is not proof of a working deployment.
 
-**Current-state update (2026-11-29):** Use the Linux workflow below; retain the Windows runner and historical evidence. Feature branches/PRs and the gated FTPS workflow exist. MVP-001F remains pending final review and delivery; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns exact local verification and [DEPLOYMENT.md](DEPLOYMENT.md) owns hosting evidence. Public reachability is not release approval.
+**Current-state update (2026-11-30):** Use the Linux workflow below; retain the Windows runner and historical evidence. Feature branches/PRs and the gated FTPS workflow exist. [PROJECT_STATUS.md](PROJECT_STATUS.md#mvp-001f-final-acceptance-consolidation-2026-11-30) owns MVP-001F formal closure and review/local evidence; [DEPLOYMENT.md](DEPLOYMENT.md) owns deployment/hosting/acceptance results; [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#mvp-001f-accepted-residual-risks-2026-11-30) owns PO-accepted residual risks. No further infrastructure investigation/provider request now. General MVP release gates and separate action authorizations remain in force.
 
 ### Current development workflow
 
