@@ -1,6 +1,13 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current documentation checkpoint: 2026-11-30.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
+> **Current documentation checkpoint: 2026-12-08.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
+
+## Recovery and public-pilot concept checkpoint (2026-12-08)
+
+- Owner-provided agent report: PR #19 merged closure documentation into main at `a7093920d236fb9c2e97f181bccf8e3cfdfce4e8`; local main tracked origin/main, 0/0, clean; feature preserved at `eb005779e9c0a1074516ef53c573853c013af3d7`. No new workflow or deployment observed. Runtime unchanged; current production not re-probed.
+- PO confirmed public-pilot target and product/architecture/operations direction in [PRODUCT_VISION.md](PRODUCT_VISION.md), [MVP_001.md](MVP_001.md), [BACKLOG.md](BACKLOG.md) and [DEPLOYMENT.md](DEPLOYMENT.md). No general release approval; MVP-001F remains closed.
+- Next: STORAGE-001/CAPACITY-001 joint evaluation; storage decision, separate staging, any approved migration, remaining gates and final pilot acceptance. UI-DNA evolves alongside functional development. No implementation or new runtime testing in this documentation checkpoint.
+- Shared strategy: [Nox Playbook product strategy](https://github.com/nox-vobiscum/nox-playbook/blob/af952b8d79f6223c4bb62996f916265d03f326db/PRODUCT_STRATEGY.md); decision alignment only, not formal playbook adoption or v1.0 release.
 
 ## DEVENV-001 and MVP-001F local verification
 
@@ -69,7 +76,7 @@ The accepted foundation (FOUND-001) and collaboration/quality contracts (COLLAB-
 
 ## Scope and open decisions
 
-First target: the Product Owner's next **two or three actual scheduling polls**, replacing a third-party Doodle-like workflow. Public no-login creation is a deliberate simplification, not a substitute for abuse controls, lifecycle safety, privacy or legal notices. MVP-001E (deletion, retention, privacy and backup/restore) is the next planned design/implementation slice; pilot deployment safeguards, date/day boundary policy, mobile/keyboard checks and All-Inkl configuration also remain open. No full visual redesign has been authorized.
+First target: the Product Owner's next **two or three actual scheduling polls**, replacing a third-party Doodle-like workflow. Public no-login creation is a deliberate simplification, not a substitute for abuse controls, lifecycle safety, privacy or legal notices. Historical next slice was MVP-001E; deletion and active retention are implemented. Current priorities are the 2026-12-08 recovery and public-pilot concept checkpoint above; privacy, backup/recovery and final acceptance remain open. No full visual redesign has been authorized.
 
 ### Valuable small observations
 

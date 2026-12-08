@@ -330,8 +330,17 @@ The following separates **confirmed intent** from **deliberately open design det
 | D-018 | Eight-character Base64url public ID at `/p/<id>` with independent 48-character management token | **Merged (URL-001)** |
 | D-015 | Poll ending must not silently terminate or control an EasyTimer rundown, nor vice versa | **Confirmed** |
 
-## 16. Current state and next product-design work
+## 16. PO decisions — 2026-12-08 public pilot review
 
-**As of 2026-11-23:** The date-only POC, named results matrix and short URLs have been integrated into `main`; public release and hosting verification remain open. Next planned design: **MVP-001E deletion, retention and privacy**, with remaining pilot protections in [MVP_001.md](MVP_001.md), [BACKLOG.md](BACKLOG.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md). Preserve the wider poll model as a design guardrail while avoiding speculative implementation of live/conditional features during the scheduling MVP.
+- Target: public pilot (de facto production), personally operated, free and noncommercial, real users and data without an SLA or guaranteed support. Currently the PO is the only user. Public reachability is not formal release approval.
+- Follow the [cross-project product strategy](https://github.com/nox-vobiscum/nox-playbook/blob/af952b8d79f6223c4bb62996f916265d03f326db/PRODUCT_STRATEGY.md) for All-Inkl-first, lifecycle simplicity, free/login-free baseline, optional Google authentication and personal AppData where suitable, and shared design/operations. Shared polls and responses remain server-side; optional identity must not be required for baseline creation or participation. No free/premium distinction. Distinguish identity, authentication and visibility.
+- Scheduling normally involves up to roughly 50 participants; anticipated future all-hands live surveys involve 200+ potential respondents, concentrated submissions and several simultaneous polls. These are use cases, not limits or benchmarks. Keep future live polling feasible without implementing it in MVP.
+- DATE-01–07: calendar dates are timezone-independent; past dates are valid. Default selection starts today and permits today/future dates; prefer an optional creation-calendar toggle to enable past dates if lean. The toggle is an input aid rather than persistent poll semantics; existing dates never become invalid merely through passage of time. Validate calendar dates on the server without a UTC past-date prohibition. Operational timestamps remain UTC; decide explicit timezone semantics when time slots are introduced. See NP-009 for implementation/verification.
+- Preserve current pilot named results, disclosure, retention and login-free management/participation model. No new recovery/account features authorized.
+- UI-DNA-001 evolves alongside functional development; see backlog and shared strategy. No requirement to wait for MVP acceptance before starting shared design work.
+
+## 17. Current state and next product-design work
+
+**As of 2026-12-08:** Experimental scheduling deployment is live; DEVENV-001 and MVP-001F are closed, and PR #19 integrated closure documentation. General pilot release remains open. See [project status](PROJECT_STATUS.md), [MVP contract](MVP_001.md) and [backlog](BACKLOG.md).
 
 Update this file when product decisions are explicitly accepted or changed. Do not reinterpret proposals as commitments, and do not duplicate the same specification in the README or developer briefing.

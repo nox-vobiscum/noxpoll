@@ -4,9 +4,17 @@
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
+## Target environment strategy — PO direction 2026-12-08 (not implemented)
+
+Establish an All-Inkl staging subdomain for NoxPoll. Initially openly reachable, with synthetic data only, separate document roots, credentials, data storage (including limiter/session state), environment-specific URL/Host configuration and clear staging labeling. Exclude indexing; this is not access protection. Prepare later server-side access protection before wider discovery; do not make test-environment access an application account feature.
+
+Prefer an EasyTimer-like staging flow; `np.rbsnet.at` and `develop` were proposals, not confirmed hostname/branch choices. Confirm availability, DNS/TLS, host policy, cookie isolation, deploy targets, secrets, environment isolation and verification before implementation. Stage any storage migration first. Production release requires explicit authorization. The current workflow below still automatically deploys eligible main runtime changes if its gate is enabled; its current variable value is unverified. Any workflow change requires separate approval. No staging, DNS, credentials or workflows changed by this checkpoint.
+
+Monitoring follows shared OBS-001 and the Playbook product strategy; provider and cadence remain open.
+
 ## Reference and triggers
 
-The workflow follows EasyTimer's strict FTPS, dedicated technical account, release allowlist and non-destructive sync conventions. EasyTimer's *production* workflow is manual; NoxPoll is intentionally configured for **automatic deployment after runtime changes on main**, as requested. Planning Poker's Actions cover CI/E2E and its application runs on Koyeb rather than All-Inkl FTPS.
+The workflow follows EasyTimer's strict FTPS, dedicated technical account, release allowlist and non-destructive sync conventions. EasyTimer's *production* workflow is manual; NoxPoll is currently configured for **automatic deployment after runtime changes on main**, under the historical policy; the target strategy above requires explicit production release authorization. Planning Poker's Actions cover CI/E2E and its application runs on Koyeb rather than All-Inkl FTPS.
 
 The workflow runs for pushes/merges to `main` touching `public/**` or `src/**`. Both are runtime paths: `src/store.php` is not publicly accessible but is required at runtime. Pure changes to documentation, tests, scripts, or workflow YAML do **not** trigger an automatic deploy. Mixed commits containing runtime changes do. A manual `workflow_dispatch` is also available on `main`.
 
@@ -266,7 +274,7 @@ The sizes refer to decoded entity bytes, excluding chunk framing. Record whether
 
 ### SEC-05 — Host validation, actual share origins and forwarded isolation
 
-Application policy is exact `noxpoll.at` under non-CLI-server SAPIs: aliases, explicit ports and missing/invalid Hosts are rejected if PHP receives them unchanged. Target observations differ for unknown Host routing and default-port acceptance, as recorded above and explicitly accepted by the PO. CLI-server development accepts only `localhost` or `127.0.0.1`, optionally with a port from 1 through 65535. No staging-hostname decision is introduced.
+Application policy is exact `noxpoll.at` under non-CLI-server SAPIs: aliases, explicit ports and missing/invalid Hosts are rejected if PHP receives them unchanged. Target observations differ for unknown Host routing and default-port acceptance, as recorded above and explicitly accepted by the PO. CLI-server development accepts only `localhost` or `127.0.0.1`, optionally with a port from 1 through 65535. This historical acceptance did not select a staging hostname; see the 2026-12-08 target strategy above.
 
 After authorized deployment, GET the valid production origin, create a disposable poll, and inspect the actual participant and management share values on its created page. Expect exactly `https://noxpoll.at/p/<id>` and `https://noxpoll.at/p/<id>?manage=<token>`; management secrets must remain private. Repeat GET of that created-page URL with `X-Forwarded-Host: attacker.invalid`, `X-Forwarded-Proto: http` and `Forwarded: host=attacker.invalid;proto=http`. The exact share values must remain unchanged. Inspect real generated values, not just absence of the attacker's text on the start page. Local equivalents use exactly `http://localhost:<port>` or `http://127.0.0.1:<port>` according to the accepted Host; forwarded claims of HTTPS must not change them.
 
