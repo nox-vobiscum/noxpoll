@@ -1,6 +1,6 @@
 # NoxPoll — Backlog
 
-> **Captured 2026-11-23 from NoxPoll discussions, updated 2026-11-30 after MVP-001F acceptance consolidation; not new implementation or release approval.** For approved product decisions see [PRODUCT_VISION.md](PRODUCT_VISION.md); for the pilot contract and release blockers see [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). An item being listed does not make it an MVP commitment.
+> **Captured 2026-11-23 from NoxPoll discussions, updated 2026-12-08 after public-pilot concept review; not new implementation or release approval.** For approved product decisions see [PRODUCT_VISION.md](PRODUCT_VISION.md); for the pilot contract and release blockers see [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). An item being listed does not make it an MVP commitment.
 
 ## P0 — first real scheduling pilot (open unless noted)
 
