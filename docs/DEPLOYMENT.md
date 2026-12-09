@@ -4,11 +4,30 @@
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
+## STAGING-001 — accepted concept (2026-12-09)
+
+**PO accepted STG-01 through STG-08.** Discovery complete; implementation proceeds in separately reviewed slices. The Owner created `np.rbsnet.at`, empty directory `/noxpoll-staging/public/` and document-root mapping. DNS, TLS and PHP version for staging remain to be verified. No staging files or database provisioned.
+
+| ID | Accepted decision |
+| --- | --- |
+| STG-01 | develop is the staging integration branch; main remains production. |
+| STG-02 | Automatic staging deployments for relevant develop changes after explicit initial activation. |
+| STG-03 | Production deployment is manual, Owner- and SHA-bound, including re-run safeguards. Disable the existing automatic production transfer before integrating runtime changes. |
+| STG-04 | Separate FTPS accounts restricted to project roots, data, sessions, limiter state/keys, retention markers, deployment states and environment credentials. |
+| STG-05 | Explicit trusted server-side environment configuration outside the webroot, canonical origin and host validation; never select environment from request/forwarded headers. Bind private paths to project root; invalid configuration fails closed. |
+| STG-06 | Compact visible staging indicator and [STAGING] browser title, DE/EN, mobile/theme/accessibility, absent in production; see [shared convention](https://github.com/nox-vobiscum/nox-playbook/blob/c7066c4d90f005434b5b196856e430caa371bb3e/PRODUCT_STRATEGY.md#staging-identification-po-decision-2026-12-09). |
+| STG-07 | Evaluate effective PHP filesystem isolation before staging acceptance. FTP jail and document root alone do not prove PHP isolation. Any insufficient isolation requires explicit separate PO disposition. |
+| STG-08 | Establish and accept staging with existing JSON backend before MariaDB transition. |
+
+Staging initially public with synthetic data only; noindex is not access control. Later hosting-side access protection. Preserve production data and secrets; no copying production state to staging. Use existing strict FTPS, allowlist, serialized transfers and non-destructive sync conventions, adapted from EasyTimer without PWA-specific mechanisms. Separate GitHub Environments and branch restrictions where available; verify effective plan capabilities, do not assume protection rules are supported. Separate session directory and host-bound cookies, preserve existing security properties. Initialize staging JSON deliberately once; missing storage remains fail-closed. No shared symlinks.
+
+Slices: 01 discovery accepted; 02 production release protection; 03 environment configuration and isolation; 04 staging pipeline; 05 initial JSON deployment and functional/isolation acceptance. Before Slice 02 integration, confirm actual deploy gate and active/queued runs, disable automatic transfer, and verify safeguards. No production upload or dispatch authorized by this decision. The historical workflow and instructions below describe current behavior until replaced by reviewed changes.
+
 ## Target environment strategy — PO direction 2026-12-08 (not implemented)
 
 Establish an All-Inkl staging subdomain for NoxPoll. Initially openly reachable, with synthetic data only, separate document roots, credentials, data storage (including limiter/session state), environment-specific URL/Host configuration and clear staging labeling. Exclude indexing; this is not access protection. Prepare later server-side access protection before wider discovery; do not make test-environment access an application account feature.
 
-Prefer an EasyTimer-like staging flow; `np.rbsnet.at` and `develop` were proposals, not confirmed hostname/branch choices. Confirm availability, DNS/TLS, host policy, cookie isolation, deploy targets, secrets, environment isolation and verification before implementation. Stage the approved MariaDB/PDO target transition first, with distinct environment databases and credentials; production database access localhost-only. See PRODUCT_VISION.md (ARC-01–10). Prefer provider-managed backups subject to isolated restore verification. Existing JSON installation/recovery instructions below remain applicable until an authorized transition replaces them. Production release requires explicit authorization. The current workflow below still automatically deploys eligible main runtime changes if its gate is enabled; its current variable value is unverified. Any workflow change requires separate approval. No staging, DNS, credentials or workflows changed by this checkpoint.
+The EasyTimer-like staging flow, hostname `np.rbsnet.at` and branch `develop` are now approved in STAGING-001 above. Confirm availability, DNS/TLS, host policy, cookie isolation, deploy targets, secrets, environment isolation and verification before implementation. Stage the approved MariaDB/PDO target transition first, with distinct environment databases and credentials; production database access localhost-only. See PRODUCT_VISION.md (ARC-01–10). Prefer provider-managed backups subject to isolated restore verification. Existing JSON installation/recovery instructions below remain applicable until an authorized transition replaces them. Production release requires explicit authorization. The current workflow below still automatically deploys eligible main runtime changes if its gate is enabled; its current variable value is unverified. Any workflow change requires separate approval. At the historical 2026-12-08 checkpoint no staging, DNS, credentials or workflows had changed; subsequent Owner provisioning is recorded above.
 
 Monitoring follows shared OBS-001 and the Playbook product strategy; provider and cadence remain open.
 

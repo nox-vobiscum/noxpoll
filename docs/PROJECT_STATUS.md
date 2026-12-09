@@ -2,6 +2,12 @@
 
 > **Current documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## STAGING-001 — concept acceptance (2026-12-09)
+
+- Owner-provided agent report: NoxPoll local main synchronized fast-forward to `3d43c5f28247455202dee5c792cd19d1d75ac763`, clean 0/0; Playbook `6f89b542c8bf08c4c6f84d06348e24ca0cb93e67` reviewed. EasyTimer reference main `f430c78a2e1e762d01178b8b31894643ab97f0b7`, develop `d6b0c94f11fb6816460352e95e0bc51de6dba7b8`. Workflow source inspected; some API calls failed; no live probes or runtime tests.
+- PO accepted STG-01–08; [DEPLOYMENT.md](DEPLOYMENT.md#staging-001--accepted-concept-2026-12-09) owns the decisions. Owner created staging hostname and empty public directory. DNS/TLS and PHP filesystem isolation remain unverified. No runtime changes.
+- Next: Slice 02 disable automatic production transfer and prepare reviewed manual Owner/SHA-bound production workflow. No production deployment authorized.
+
 ## STORAGE-001 / CAPACITY-001 — discovery checkpoint (2026-12-09)
 
 - Slice 01 accepted: owner-provided agent static analysis at `804cb5bacebda043c8d0dea63bf8d4c65571df37`. All polls share one JSON snapshot and exclusive write lock; individual reads load the whole snapshot. Rate-limiter state has separate file locking and global per-action/network counters. Existing concurrent tests cover creation/cleanup and limiter contention, not concurrent voting or live polling. Local CLI PDO had no drivers. No runtime tests executed in discovery.
