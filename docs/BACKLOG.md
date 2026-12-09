@@ -1,6 +1,6 @@
 # NoxPoll — Backlog
 
-> **Captured 2026-11-23 from NoxPoll discussions, updated 2026-12-08 after public-pilot concept review; not new implementation or release approval.** For approved product decisions see [PRODUCT_VISION.md](PRODUCT_VISION.md); for the pilot contract and release blockers see [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). An item being listed does not make it an MVP commitment.
+> **Captured 2026-11-23 from NoxPoll discussions, updated 2026-12-09 after architecture decision; not new implementation or release approval.** For approved product decisions see [PRODUCT_VISION.md](PRODUCT_VISION.md); for the pilot contract and release blockers see [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). An item being listed does not make it an MVP commitment.
 
 ## P0 — first real scheduling pilot (open unless noted)
 
@@ -8,11 +8,11 @@
 
 | ID | Work | Scope / exit condition |
 | --- | --- | --- |
-| STORAGE-001 | Outcome-open persistence spike | Compare existing JSON against included All-Inkl relational database options (e.g. PDO/SQL, not selected). Compare migration/test effort, transaction/integrity simplification, operational/security cost, backup/recovery/retention, and future poll types. No ORM, dual backends, speculative general engine or migration unless separately justified and approved. |
-| CAPACITY-001 | Joint capacity and abuse spike | Evaluate actual hosting/PHP/DB constraints, simultaneous submissions and parallel polls, shared-IP/NAT limits and future live status/read load. Use realistic scheduling (~50) and future all-hands (200+) scenarios as inputs, not caps. Controlled local tests first; authorized proportionate target tests only, no uncoordinated load tests on shared hosting. Prefer inexpensive headroom; propose evidenced limits, preserve current protections until approved replacement. |
+| STORAGE-001 | Persistence spike — decision accepted | Discovery and PO architecture decision complete (2026-12-09); [ARC-01–10](PRODUCT_VISION.md#17-po-architecture-decision--storage-001--capacity-001-2026-12-09) select MariaDB/PDO/InnoDB. Transition design and implementation remain separate, not yet authorized. |
+| CAPACITY-001 | Joint capacity and abuse spike | Discovery complete for the architecture choice; practical capacity/abuse verification remains open. Evaluate actual hosting/PHP/DB constraints, simultaneous submissions and parallel polls, shared-IP/NAT limits and future live status/read load. Use realistic scheduling (~50) and future all-hands (200+) scenarios as inputs, not caps. Controlled local tests first; authorized proportionate target tests only, no uncoordinated load tests on shared hosting. Prefer inexpensive headroom; propose evidenced limits, preserve current protections until approved replacement. |
 | STAGING-001 | Separate All-Inkl staging | Establish isolated environment before any storage migration, initially public with synthetic data; later server-side access protection. See DEPLOYMENT.md; hostname/branch/workflow details require confirmation. |
 
-Sequence: persist decisions; joint spikes; PO storage decision; staging; any separately approved storage transition; remaining legal, calendar, technical and UX gates; final pilot acceptance. UI-DNA-001 accompanies work throughout. No implementation authorized by this backlog. NP-005 recovery targets remain open pending spike.
+Sequence: decisions and discovery recorded; PO storage decision accepted; next STAGING-001; then separately approved storage transition concept/implementation, capacity and recovery verification, remaining legal, calendar, technical and UX gates; final pilot acceptance. UI-DNA-001 accompanies work throughout. No implementation authorized by this backlog. NP-005 recovery targets remain open pending isolated restore verification; provider backups preferred under ARC-08.
 
 
 | ID | Work | Decision / guardrail |
