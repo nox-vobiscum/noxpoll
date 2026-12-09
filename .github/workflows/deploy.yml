@@ -1,12 +1,16 @@
-name: Deploy noxpoll.at (FTPS)
+name: Release noxpoll.at (manual FTPS)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'public/**'
-      - 'src/**'
   workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Owner-approved main commit (full lowercase 40-character SHA)
+        required: true
+        type: string
+      confirm_release_sha:
+        description: Repeat the approved SHA to explicitly confirm this release
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,15 +21,25 @@ concurrency:
 
 jobs:
   verify-and-deploy:
-    name: Verify and deploy application
-    if: github.ref == 'refs/heads/main'
+    name: Verify and release application
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RELEASE_SHA: ${{ inputs.release_sha }}
+      CONFIRM_RELEASE_SHA: ${{ inputs.confirm_release_sha }}
     steps:
-      - name: Checkout
+      - name: Checkout dispatch revision
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Validate production release authorization
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/deploy/validate-release.py
 
       - name: Check PHP and JavaScript syntax
         shell: bash
@@ -44,6 +58,7 @@ jobs:
           python3 tests/test_parallel_writes.py
           python3 tests/smoke.py
           python3 tests/test_deploy_package.py
+          python3 tests/test_release_workflow.py
 
       - name: Package reviewed runtime files only
         shell: bash
@@ -52,8 +67,15 @@ jobs:
           bash tools/deploy/package.sh "$RUNNER_TEMP/noxpoll-release"
           (cd "$RUNNER_TEMP/noxpoll-release" && find . -type f | LC_ALL=C sort)
 
+      - name: Revalidate release immediately before transfer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/deploy/validate-release.py
+
       - name: Check production FTPS configuration
-        if: vars.NOXPOLL_DEPLOY_ENABLED == 'true'
+        # Independent production gate; absent/unset means no transfer.
+        if: vars.NOXPOLL_PRODUCTION_DEPLOY_ENABLED == 'true'
         shell: bash
         env:
           FTPS_HOST: ${{ secrets.NOXPOLL_FTPS_HOST }}
@@ -67,7 +89,7 @@ jobs:
           fi
 
       - name: Strict FTPS deployment (enabled after separate production GO)
-        if: vars.NOXPOLL_DEPLOY_ENABLED == 'true'
+        if: vars.NOXPOLL_PRODUCTION_DEPLOY_ENABLED == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.NOXPOLL_FTPS_HOST }}
@@ -88,7 +110,7 @@ jobs:
             **/var/**
 
       - name: Explain skipped transfer
-        if: vars.NOXPOLL_DEPLOY_ENABLED != 'true'
+        if: vars.NOXPOLL_PRODUCTION_DEPLOY_ENABLED != 'true'
         run: |
-          echo 'Runtime checks passed. FTP transfer remains disabled until separate production approval.'
-          echo 'Deploy skipped: NOXPOLL_DEPLOY_ENABLED is not true.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Runtime checks passed. Production transfer disabled: NOXPOLL_PRODUCTION_DEPLOY_ENABLED is not true.'
+          echo 'Deploy skipped: NOXPOLL_PRODUCTION_DEPLOY_ENABLED is not true.' >> "$GITHUB_STEP_SUMMARY"

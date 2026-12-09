@@ -96,6 +96,7 @@ php tests/store.php
 python3 tests/test_parallel_writes.py
 python3 tests/smoke.py
 python3 tests/test_deploy_package.py
+python3 tests/test_release_workflow.py
 git diff --check
 git status --short --branch
 ```

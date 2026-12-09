@@ -31,7 +31,7 @@ Project knowledge is maintained in the repository rather than relying on past ch
 - **[Developer briefing](docs/BRIEFING.md)** — collaboration rules, language conventions, repository authority, testing expectations and approval gates.
 - **[POC-001 test and scope reference](docs/POC_001.md)** — local execution, tested behaviors, limitations, and Windows verification.
 - **[Technical debt register](docs/TECHNICAL_DEBT.md)** — open release blockers and risk boundaries.
-- **[Deployment guide](docs/DEPLOYMENT.md)** — main-path-filtered FTPS workflow, first installation of poll storage and live deployment evidence.
+- **[Deployment guide](docs/DEPLOYMENT.md)** — manual Owner/SHA-bound production release (Slice 02 reviewed and PO-accepted; Actions acceptance pending), poll storage installation and historical deployment evidence.
 
 The product vision owns **what and why**; the developer briefing owns **how we work**. Implementation, architecture, backlog and release documentation will be added only when needed.
 
