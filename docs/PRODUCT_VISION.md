@@ -270,7 +270,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Avoid promising offline-first polling when remote responses require connectivity.
 - Security, privacy, retention, abuse protection and backup/restore must be designed before public operation.
 
-**Implementation snapshot (2026-11-23):** The date-only PHP/JSON POC and a gated GitHub Actions FTPS pipeline have been committed; All-Inkl is the intended host. Their existence does not establish production approval or permanent architecture. A database, OAuth provider and live transport remain undecided; see [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**Implementation snapshot (2026-11-23):** The date-only PHP/JSON POC and a gated GitHub Actions FTPS pipeline have been committed; All-Inkl is the intended host. Their existence does not establish production approval or permanent architecture. At that historical checkpoint database, OAuth and live transport choices were undecided; see the subsequent PO decisions below.
 
 ## 13. Roadmap — candidate sequence, not delivery commitment
 
@@ -339,7 +339,28 @@ The following separates **confirmed intent** from **deliberately open design det
 - Preserve current pilot named results, disclosure, retention and login-free management/participation model. No new recovery/account features authorized.
 - UI-DNA-001 evolves alongside functional development; see backlog and shared strategy. No requirement to wait for MVP acceptance before starting shared design work.
 
-## 17. Current state and next product-design work
+## 17. PO architecture decision — STORAGE-001 / CAPACITY-001 (2026-12-09)
+
+**Accepted by the Product Owner, ARC-01 through ARC-10.** Strategic target before formal MVP release; not implementation approval. Current runtime remains JSON until a separately authorized transition.
+
+| ID | Accepted decision |
+| --- | --- |
+| ARC-01 | MariaDB is the target persistence backend. |
+| ARC-02 | PHP PDO without ORM. |
+| ARC-03 | InnoDB and explicit utf8mb4; preserve exact case-sensitive identifiers. |
+| ARC-04 | Separate databases and credentials per environment. |
+| ARC-05 | Production database access restricted to localhost. |
+| ARC-06 | Preserve existing product behavior and security invariants. |
+| ARC-07 | Remove JSON poll persistence after successful transition; no permanent dual backend. Rate-limiter storage choice remains open. |
+| ARC-08 | Prefer provider-managed regular database backups, conditional on isolated restore verification. |
+| ARC-09 | Determine capacity limits from practical evidence; no unmeasured throughput promise. |
+| ARC-10 | Do not implement future live functionality prematurely. |
+
+Rationale: current global JSON snapshot and locking create avoidable lifecycle complexity and cross-poll contention. SQLite would replace file mechanics but retain a single-writer bottleneck. Included MariaDB/InnoDB and the available web PDO driver provide a stronger basis for independent concurrent polls without a new hosting provider. Migration and regression effort are real, but current owner-only usage offers a favorable transition window. No extra recurring cost anticipated; not a guaranteed capacity or recovery result. See [discovery evidence](PROJECT_STATUS.md#storage-001--capacity-001--discovery-checkpoint-2026-12-09) and the [shared hosting observations](https://github.com/nox-vobiscum/nox-playbook/blob/464fc92431d38b25286b6d47596ab4cebde0f066/infrastructure/ALL_INKL.md).
+
+Design remains open: schema and transaction boundaries, limiter backend and scope, data migration vs explicitly approved discard, local/CI database setup, recovery objectives and exact capacity thresholds. Preserve atomic authorization/status/quota/vote operations, independent limiter accounting even on rejected or rolled-back votes, retention metadata and fail-closed behavior. Use targeted relational persistence, not a single SQL row containing the entire former snapshot. No new framework, speculative poll engine or live transport. Establish isolated staging first; validate connection, concurrency, integrity, recovery and release separation before production transition.
+
+## 18. Current state and next product-design work
 
 **As of 2026-12-08:** Experimental scheduling deployment is live; DEVENV-001 and MVP-001F are closed, and PR #19 integrated closure documentation. General pilot release remains open. See [project status](PROJECT_STATUS.md), [MVP contract](MVP_001.md) and [backlog](BACKLOG.md).
 
