@@ -38,7 +38,10 @@ final class PollStorageUnavailableException extends RuntimeException {}
 /** Language-neutral domain error; the HTTP layer maps it to localized copy. */
 final class PollClosedException extends DomainException {}
 
-function data_path(): string { return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json'; }
+function data_path(): string {
+    if (defined('NOXPOLL_STAGING_DATA_PATH')) return NOXPOLL_STAGING_DATA_PATH;
+    return getenv('NOXPOLL_DATA_PATH') ?: dirname(__DIR__).'/var/polls.json';
+}
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
 function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6)), '+/', '-_'), '='); }
 function token_hash(string $token): string { return hash('sha256', $token); }

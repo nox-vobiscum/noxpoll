@@ -1,8 +1,14 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-09):** Slice 02 and the F-001 correction passed independent focused re-review and PO acceptance; no outstanding findings. Integration and exactly one disabled-gate verification dispatch are explicitly authorized. Both repository gates are explicitly false according to the PO screenshot. GitHub Actions acceptance remains pending actual run evidence; see [the acceptance and capability checkpoint](PROJECT_STATUS.md#staging-001--concept-acceptance-2026-12-09). At pre-integration main still has the historical automatic workflow; the retired gate must remain permanently false/unset. MVP-001F remains formally PO-closed (2026-11-30); general MVP release gates remain open. See [current project status](PROJECT_STATUS.md).
+**Current checkpoint (2026-12-22):** [Production workflow verification run #15](https://github.com/nox-vobiscum/noxpoll/actions/runs/48315944723) succeeded at `62c437d49d144b23d830e04a040c4f02d8fa5968`. Authorization checks, regression tests and packaging passed; the FTPS configuration check and transfer were skipped. This verifies the disabled-transfer path for that run. General MVP release gates remain open. Current staging evidence is recorded below.
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
+
+## STAGING-001 — hosting checkpoint (2026-12-22)
+
+- `np.rbsnet.at` moved from the main All-Inkl account to the separate **NoxPoll Staging** account with webroot `/public/`. DNS and TLS passed. The application has not been uploaded. The latest HTTPS GET returned HTTP 403 with a valid certificate.
+- **STG-07 remains open.** The 2026-12-22 synthetic check failed in the former shared-account layout and its test artifacts were removed. The effective PHP filesystem boundary in the new layout has not been verified. Retain `np-isolation.rbsnet.at` until the disposition is settled, then separately approve and verify removal of that host and its test-only resources.
+- The six-file JSON staging package passed local storage, concurrency, HTTP smoke and packaging checks. The Owner also verified local poll creation, voting and result display. Target-host JSON acceptance under STG-08 remains pending. No production files or deployment gates changed during the staging setup.
 
 ## STAGING-001 — accepted concept (2026-12-09)
 
@@ -23,7 +29,33 @@ Staging initially public with synthetic data only; noindex is not access control
 
 Slices: 01 discovery accepted; 02 production release protection (reviewed and PO-accepted, Actions acceptance pending); 03 environment configuration and isolation; 04 staging pipeline; 05 initial JSON deployment and functional/isolation acceptance. Before Slice 02 integration, reconfirm permanent legacy-gate retirement, the disabled independent production gate and active/queued runs, and review safeguards. The STG concept itself authorizes no production upload or dispatch; the later bounded Slice 02 authorization above permits only one disabled-gate verification dispatch. The release procedure below applies after reviewed integration; historical evidence remains dated.
 
-## Target environment strategy — PO direction 2026-12-08 (not implemented)
+### Staging runtime configuration — STG-04–08
+
+The staging account uses the same runtime package as production. Point the domain at the project's `public/` directory and configure HTTPS in the hosting account. In the **staging project root only**, provision the following private paths outside `public/`:
+
+| Path | Purpose |
+| --- | --- |
+| `var/environment` | Plain-text marker containing the single value `staging`. Created by the operator on the host. |
+| `var/staging/polls.json` | Staging JSON store. Initialize with `[]` only for a new staging installation. The app creates its lock, rate-limit and retention files alongside it. |
+| `var/staging/sessions/` | Writable PHP file-session directory. The staging session cookie is named `NOXPOLLSTAGINGSESSID` and is bound to the staging host. |
+
+Use permissions that let the staging PHP user read the marker and write its private storage and sessions. Keep private paths, credentials and poll data out of Git and the runtime package. Use synthetic data, independent directories and no shared symlinks. The staging profile uses its own JSON path even if a generic `NOXPOLL_DATA_PATH` is set. Restore missing or corrupt data from the appropriate staging backup if the installation already held polls.
+
+Without a marker the conventional production and loopback behavior applies. Staging requires the exact Host `np.rbsnet.at` and HTTPS as reported by PHP. Share links use the fixed `https://np.rbsnet.at/` origin. The application marks staging on every page and sends `X-Robots-Tag: noindex, nofollow`. Invalid configuration or unavailable session storage returns HTTP 503. A missing poll file remains unavailable until deliberately provisioned.
+
+Run `python3 tests/test_staging.py` for the isolated loopback checks before the initial deployment. The checks use a synthetic PHP HTTPS context. Verify the actual host's PHP boundary (STG-07), runtime configuration, and JSON persistence (STG-08) separately. The staging workflow, first upload and target-host acceptance are separate steps.
+
+### Staging verification pipeline — transfer disabled
+
+The [staging workflow](../.github/workflows/staging.yml) checks out the exact pushed revision on `develop` when runtime, test, packaging or staging workflow files change. Run the same preflight from a clean Git checkout:
+
+```bash
+bash tools/deploy/verify-staging.sh /path/to/new/output-directory
+```
+
+The preflight runs syntax, storage, HTTP, staging and release-policy checks. It builds the allowlisted runtime package and lists the SHA-256 digest of each packaged file. The current staging candidate packages 12 files, including the approved logo and icons. The workflow has read-only repository access. This verification-only version reads no FTPS secrets, does not use a deployment environment, and contains no transfer step. `NOXPOLL_STAGING_DEPLOY_ENABLED` is reserved for the separate activation step and cannot enable a transfer in this version. Authorize the first push for GitHub execution and approve any future transfer separately.
+
+## Target environment strategy — PO direction 2026-12-08
 
 Establish an All-Inkl staging subdomain for NoxPoll. Initially openly reachable, with synthetic data only, separate document roots, credentials, data storage (including limiter/session state), environment-specific URL/Host configuration and clear staging labeling. Exclude indexing; this is not access protection. Prepare later server-side access protection before wider discovery; do not make test-environment access an application account feature.
 
@@ -37,7 +69,7 @@ The [production workflow](../.github/workflows/deploy.yml) reuses EasyTimer's ma
 
 Dispatch must select `main`. Both `release_sha` and `confirm_release_sha` must contain the same Owner-approved full lowercase 40-character SHA. The job admits only the repository Owner as both original actor and triggering/re-run actor. [Release validation](../tools/deploy/validate-release.py) also checks these contexts, the exact workflow path on main, and equality of the expected SHA, dispatch SHA, workflow SHA, checked-out HEAD and freshly queried GitHub main ref. Checkout is pinned to the dispatch SHA with credential persistence disabled. No revision-switching command is used. A stale dispatch, older workflow revision, unexpected checkout or advanced main fails closed; submit a fresh approved dispatch instead of re-running an old release.
 
-Authorization runs before PHP/JS syntax, isolated storage/20-process/HTTP tests, package tests and [release safeguard tests](../tests/test_release_workflow.py). The unchanged [packager](../tools/deploy/package.sh) permits exactly six reviewed runtime files and excludes persistent/private state; a new runtime file fails packaging until deliberately allowlisted. Authorization and current main are checked again immediately before the credential/FTPS steps. Any failed check or unavailable GitHub main evidence prevents transfer. This final main query is a freshness check, not an atomic lock on future repository updates; the package always comes from the pinned authorized revision. Production concurrency remains `noxpoll-production`, without cancellation of an active run.
+Authorization runs before PHP/JS syntax, isolated storage/20-process/HTTP tests, package tests and [release safeguard tests](../tests/test_release_workflow.py). The [packager](../tools/deploy/package.sh) permits only explicitly reviewed runtime files and excludes persistent/private state. A new runtime file fails packaging until deliberately allowlisted. Authorization and current main are checked again immediately before the credential/FTPS steps. Any failed check or unavailable GitHub main evidence prevents transfer. This final main query is a freshness check, not an atomic lock on future repository updates; the package always comes from the pinned authorized revision. Production concurrency remains `noxpoll-production`, without cancellation of an active run.
 
 **GitHub Free capability check (2026-12-09):** GitHub API confirms this repository is private and main is unprotected. [GitHub's environment reference](https://docs.github.com/en/actions/reference/deployments-and-environments) limits required reviewers to public repositories on Free/Pro/Team and private environment branch restrictions/secrets to paid plans. Slice 02 therefore relies on workflow checks, existing repository secrets and separate gates, with no Environment configuration or paid dependency. The account's actual subscription was not independently queried. [F-001 below](#production-gate-separation--f-001-2026-12-09) prevents production activation from enabling the historical gate and records the remaining trusted-repository-write boundary.
 
