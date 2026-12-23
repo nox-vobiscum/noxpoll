@@ -1,8 +1,12 @@
 # NoxPoll — Project status and conversation reconciliation
 
-> **Current documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
+> **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
-## STAGING-001 — concept acceptance (2026-12-09)
+## STAGING-001 — live staging verification (2026-12-23)
+
+The verified 12-file JSON candidate is live on staging. The scoped STG-07 PHP isolation test and the live STG-08 synthetic JSON smoke passed. [DEPLOYMENT.md](DEPLOYMENT.md#staging-001--target-host-verification-2026-12-23) owns the evidence and [production promotion review](DEPLOYMENT.md#production-promotion-review--2026-12-23). Production and public-pilot approvals remain separate.
+
+## STAGING-001 — historical concept acceptance (2026-12-09)
 
 - Owner-provided agent report: NoxPoll local main synchronized fast-forward to `3d43c5f28247455202dee5c792cd19d1d75ac763`, clean 0/0; Playbook `6f89b542c8bf08c4c6f84d06348e24ca0cb93e67` reviewed. EasyTimer reference main `f430c78a2e1e762d01178b8b31894643ab97f0b7`, develop `d6b0c94f11fb6816460352e95e0bc51de6dba7b8`. Workflow source inspected; some API calls failed; no live probes or runtime tests.
 - PO accepted STG-01–08; [DEPLOYMENT.md](DEPLOYMENT.md#staging-001--accepted-concept-2026-12-09) owns the decisions. Owner created staging hostname and empty public directory. DNS/TLS and PHP filesystem isolation remain unverified. No runtime changes.
