@@ -9,7 +9,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/deploy/package.sh"
 FILES = (
     "public/.htaccess", "public/index.php", "public/router.php",
-    "public/assets/app.js", "public/assets/styles.css", "src/store.php",
+    "public/assets/app.js", "public/assets/apple-touch-icon.png",
+    "public/assets/favicon-32.png", "public/assets/favicon.svg",
+    "public/assets/icon-192.png", "public/assets/icon-512.png",
+    "public/assets/logo.svg", "public/assets/styles.css", "src/store.php",
 )
 
 class PackageTests(unittest.TestCase):

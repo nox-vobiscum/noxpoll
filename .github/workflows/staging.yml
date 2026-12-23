@@ -1,0 +1,35 @@
+name: Verify NoxPoll staging candidate
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/staging.yml
+      - public/**
+      - src/**
+      - tests/**
+      - tools/deploy/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noxpoll-staging
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify and package staging candidate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout candidate revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify and package without deployment
+        shell: bash
+        run: bash tools/deploy/verify-staging.sh "$RUNNER_TEMP/noxpoll-staging"
