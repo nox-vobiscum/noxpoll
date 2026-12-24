@@ -15,6 +15,7 @@
 .menu-row a:hover,.menu-row button:hover{background:var(--selected)}
 .menu-row svg{width:20px;height:20px}
 .menu-row .active,.menu-row [aria-pressed="true"]{background:var(--selected);color:var(--accent)}
+.menu-status{margin-top:10px;font-size:.84rem;color:var(--muted);line-height:1.35}.menu-status:empty{display:none}.menu-status[data-state="error"]{color:var(--error)}
 .menu-info{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:12px;padding-top:8px;border-top:1px solid var(--border)}
 .menu-info a{display:flex;align-items:center;min-height:44px;padding:0 10px;border-radius:8px;color:var(--muted);font-size:.86rem;text-decoration:none}
 .menu-info a:hover{background:var(--selected);color:var(--text)}
