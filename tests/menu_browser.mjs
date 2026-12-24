@@ -1,0 +1,301 @@
+// Browser check for the NoxPoll application menu (menu pilot): language and appearance groups, information
+// links, the "New poll" entry on both sides of the 720 px breakpoint, keyboard operation and focus return.
+//
+//   NOXPOLL_BROWSER=/usr/bin/google-chrome node tests/menu_browser.mjs
+//
+// A private PHP server with a temporary data file and a disposable browser profile are used; nothing in the
+// working tree or in var/ is read or written.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const root = resolve(import.meta.dirname, '..');
+const browserPath = process.env.NOXPOLL_BROWSER || process.env.EASYTIMER_BROWSER || 'google-chrome';
+const work = await mkdtemp(join(tmpdir(), 'noxpoll-menu-'));
+const children = [];
+const pass = message => console.log(`PASS: ${message}`);
+
+async function freePort() {
+    return new Promise((done, fail) => {
+        const probe = createServer();
+        probe.once('error', fail);
+        probe.listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)); });
+    });
+}
+
+let browser, socket;
+try {
+    // --- Disposable PHP server --------------------------------------------------------------------------------------------
+    const storage = join(work, 'polls.json');
+    await writeFile(storage, '[]', 'utf8');
+    await mkdir(join(work, 'sessions'));
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const server = spawn('php', ['-d', 'display_errors=1', '-d', 'error_reporting=E_ALL', '-d', `session.save_path=${join(work, 'sessions')}`,
+        '-S', `127.0.0.1:${port}`, '-t', 'public', 'public/router.php'], { cwd: root, env: { ...process.env, NOXPOLL_DATA_PATH: storage }, stdio: 'ignore' });
+    children.push(server);
+    for (let attempt = 0; attempt < 100; attempt++) {
+        try { if ((await fetch(`${origin}/`)).ok) break; } catch { /* not listening yet */ }
+        await delay(50);
+        assert.ok(attempt < 99, 'PHP server did not start');
+    }
+
+    // --- Browser ------------------------------------------------------------------------------------------------------------
+    const profile = join(work, 'profile');
+    browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-allow-origins=*',
+        '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+    children.push(browser);
+    let debugPort;
+    for (let attempt = 0; attempt < 100 && !debugPort; attempt++) {
+        try { debugPort = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); } catch { await delay(100); }
+    }
+    assert.ok(debugPort, 'Browser must expose a debugging port');
+    const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+    socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
+    await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+    let nextId = 0;
+    const pending = new Map();
+    const exceptions = [];
+    socket.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        if (message.method === 'Runtime.exceptionThrown') exceptions.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
+        const request = pending.get(message.id);
+        if (request) { pending.delete(message.id); message.error ? request.reject(new Error(JSON.stringify(message.error))) : request.resolve(message.result); }
+    };
+    const cdp = (method, params = {}) => new Promise((resolveCommand, reject) => {
+        const id = ++nextId;
+        pending.set(id, { resolve: resolveCommand, reject });
+        socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+        const { result, exceptionDetails } = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+        return result.value;
+    };
+    const wait = async (expression, label = expression) => {
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const ok = await evaluate(expression).catch(error => { if (/navigated or closed|context was destroyed/.test(String(error.message))) return false; throw error; });
+            if (ok) return;
+            await delay(50);
+        }
+        assert.fail(`Timeout: ${label}`);
+    };
+    await cdp('Page.enable');
+    await cdp('Runtime.enable');
+    const viewport = (width, height = 800) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const scheme = value => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    async function open(path, width = 1280) {
+        await viewport(width);
+        const before = await evaluate('performance.timeOrigin');
+        await cdp('Page.navigate', { url: `${origin}${path}` });
+        await wait(`performance.timeOrigin!==${before}&&document.readyState==='complete'&&document.body&&document.querySelector('#menu-button')!==null`, `load ${path}`);
+    }
+    const key = async (name, code, windowsVirtualKeyCode, text) => {
+        await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code, windowsVirtualKeyCode, ...(text ? { text } : {}) });
+        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode });
+    };
+    const tab = () => key('Tab', 'Tab', 9);
+    const active = () => evaluate("(() => { const e = document.activeElement; return e ? (e.id || e.className || e.tagName) + (e.dataset?.themeOption ? ':' + e.dataset.themeOption : '') : ''; })()");
+    const visible = selector => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; })()`);
+    const menuOpen = () => evaluate("!document.querySelector('#menu').hidden");
+    const openMenu = async () => { if (!await menuOpen()) await evaluate("document.querySelector('#menu-button').click()"); await wait("!document.querySelector('#menu').hidden"); };
+    const COPY = {
+        de: { language: 'Sprache', appearance: 'Darstellung', info: 'Information', names: { de: 'Deutsch', en: 'Englisch' }, themes: { light: 'Hell', dark: 'Dunkel', system: 'System' }, about: 'Über', faq: 'FAQ', toggle: 'Menü', newPoll: 'Neue Umfrage' },
+        en: { language: 'Language', appearance: 'Appearance', info: 'Information', names: { de: 'German', en: 'English' }, themes: { light: 'Light', dark: 'Dark', system: 'System' }, about: 'About', faq: 'FAQ', toggle: 'Menu', newPoll: 'New poll' },
+    };
+
+    // --- 1. The 720 px breakpoint: exactly one entry point, reachable by keyboard ------------------------------------------------
+    for (const language of ['de', 'en']) {
+        for (const width of [1280, 768, 722, 721, 720, 719, 375, 320]) {
+            const narrow = width <= 720;
+            await open(`/?lang=${language}`, width);
+            assert.equal(await evaluate('innerWidth'), width, `viewport ${width}`);
+            // Menu closed: the header link is visible exactly above the breakpoint; the menu row is never visible while closed.
+            assert.equal(await visible('.nav-new'), !narrow, `${language} ${width}px: header "New poll" visible only above 720 px`);
+            assert.equal(await visible('.menu-new'), false, `${language} ${width}px: the menu entry is not visible while the menu is closed`);
+            // Menu open.
+            await openMenu();
+            assert.equal(await visible('.menu-new'), narrow, `${language} ${width}px: menu "New poll" visible only up to 720 px`);
+            assert.equal(await visible('.nav-new'), !narrow, `${language} ${width}px: the header entry is independent of the menu state`);
+            assert.equal(await evaluate("[...document.querySelectorAll('.nav-new, .menu-new')].filter(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && r.width > 0; }).length"), 1, `${language} ${width}px: exactly one visible entry`);
+            // Keyboard reachability: tab from the top of the document through the header and the open menu.
+            await evaluate("document.activeElement?.blur(); window.scrollTo(0, 0)");
+            const stops = [];
+            for (let step = 0; step < 14; step++) { await tab(); stops.push(await active()); }
+            const reached = stops.filter(name => name === 'nav-new' || name === 'menu-new');
+            assert.deepEqual(reached, [narrow ? 'menu-new' : 'nav-new'], `${language} ${width}px: only the intended entry is reachable by Tab (${stops.join(' > ')})`);
+            assert.equal(await evaluate(`document.querySelector(${JSON.stringify(narrow ? '.menu-new' : '.nav-new')}).getAttribute('href')`), '/');
+            assert.equal(await evaluate(`document.querySelector(${JSON.stringify(narrow ? '.menu-new' : '.nav-new')}).textContent.trim()`), COPY[language].newPoll);
+        }
+    }
+    pass('"New poll" is visible exactly once and keyboard-reachable once at 1280, 768, 722, 721, 720, 719, 375 and 320 px in DE and EN (menu entry up to 720 px, header above)');
+    // The entry leads to a fresh creation page.
+    await open('/?lang=en', 720);
+    await openMenu();
+    await evaluate("document.querySelector('.menu-new').click()");
+    await wait("location.pathname==='/'&&document.querySelector('#create-form')!==null");
+    pass('The menu entry opens the poll creation page');
+
+    // --- 2. Labels, groups and states in both languages --------------------------------------------------------------------------
+    for (const language of ['de', 'en']) {
+        const copy = COPY[language];
+        await open(`/?lang=${language}`, 1280);
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-label')"), copy.toggle);
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'false');
+        await openMenu();
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'true');
+        const groups = await evaluate("[...document.querySelectorAll('.menu-group')].map(g => ({ role: g.getAttribute('role'), label: document.getElementById(g.getAttribute('aria-labelledby')).textContent }))");
+        assert.deepEqual(groups, [{ role: 'group', label: copy.language }, { role: 'group', label: copy.appearance }], `${language}: two labelled groups`);
+        assert.equal(await evaluate("document.querySelector('.menu-info').getAttribute('aria-label')"), copy.info);
+        const languages = await evaluate("[...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => ({ text: a.textContent, lang: a.lang, label: a.getAttribute('aria-label'), title: a.title, current: a.getAttribute('aria-current'), href: a.getAttribute('href') }))");
+        assert.deepEqual(languages.map(({ text, lang, label, title }) => ({ text, lang, label, title })), [
+            { text: 'DE', lang: 'de', label: copy.names.de, title: copy.names.de }, { text: 'EN', lang: 'en', label: copy.names.en, title: copy.names.en }]);
+        assert.deepEqual(languages.map(entry => entry.current), language === 'de' ? ['true', null] : [null, 'true'], `${language}: aria-current is rendered on the active language only, by the server`);
+        assert.deepEqual(languages.map(entry => entry.href), ['/?lang=de', '/?lang=en']);
+        const themes = await evaluate("[...document.querySelectorAll('[data-theme-option]')].map(b => ({ option: b.dataset.themeOption, label: b.getAttribute('aria-label'), title: b.title, text: b.textContent.trim(), icon: b.querySelector('svg') !== null }))");
+        assert.deepEqual(themes, ['light', 'dark', 'system'].map(option => ({ option, label: copy.themes[option], title: copy.themes[option], text: '', icon: true })), `${language}: icon buttons carry localized names`);
+        assert.equal(await evaluate("document.querySelectorAll('[data-theme-option][aria-pressed=true]').length"), 1);
+        const info = await evaluate("[...document.querySelectorAll('.menu-info a')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), current: a.getAttribute('aria-current') }))");
+        assert.deepEqual(info, [{ text: copy.about, href: `/?page=about&lang=${language}`, current: null }, { text: copy.faq, href: `/?page=faq&lang=${language}`, current: null }], `${language}: information links keep the language`);
+    }
+    pass('Groups, localized names, aria-current (server-rendered) and information links are correct in DE and EN');
+
+    // Information pages: aria-current="page", language switch stays on the page, links keep the language.
+    for (const page of ['faq', 'about']) {
+        for (const language of ['de', 'en']) {
+            await open(`/?page=${page}&lang=${language}`, 1280);
+            await openMenu();
+            const state = await evaluate(`({ current: [...document.querySelectorAll('.menu-info a[aria-current=page]')].map(a => a.getAttribute('href')),
+                switches: [...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => a.getAttribute('href')) })`);
+            assert.deepEqual(state.current, [`/?page=${page}&lang=${language}`], `${page} ${language}: the current page is marked`);
+            assert.deepEqual(state.switches, [`/?page=${page}&lang=de`, `/?page=${page}&lang=en`], `${page} ${language}: the language links stay on the page`);
+        }
+    }
+    // A language link keeps the page and switches the interface.
+    await open('/?page=faq&lang=de', 1280);
+    await openMenu();
+    await evaluate("document.querySelector('.menu-group:first-child .menu-row a[lang=en]').click()");
+    await wait("document.documentElement?.lang==='en'&&location.search.includes('page=faq')&&document.querySelector('h1')?.textContent==='Frequently asked questions'");
+    await openMenu();
+    assert.equal(await evaluate("document.querySelector('.menu-row a[aria-current=true]').lang"), 'en');
+    pass('Information pages mark the current link; the language links stay on the page and switch the interface');
+
+    // A poll page (host view) keeps its own route in the language links and uses the language in the information links.
+    await open('/?lang=de', 1280);
+    await evaluate(`(() => { document.querySelector('#title').value = 'Menü-Pilot'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
+    await evaluate("document.querySelector('#create-button').click()");
+    await wait("location.pathname.startsWith('/p/')");
+    await wait("document.querySelector('#menu-button')!==null");
+    await openMenu();
+    const pollPath = await evaluate('location.pathname');
+    const pollState = await evaluate(`({ switches: [...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => new URL(a.href).pathname + new URL(a.href).searchParams.get('lang')),
+        info: [...document.querySelectorAll('.menu-info a')].map(a => a.getAttribute('href')) })`);
+    assert.deepEqual(pollState.switches, [`${pollPath}de`, `${pollPath}en`], 'poll page: language links keep the poll route');
+    assert.deepEqual(pollState.info, ['/?page=about&lang=de', '/?page=faq&lang=de']);
+    pass('A poll page keeps its route in the language links and the language in the information links');
+
+    // --- 3. Appearance: all three modes, persistence, system mode follows the emulated colour scheme ---------------------------------
+    const background = () => evaluate("getComputedStyle(document.body).backgroundColor");
+    const LIGHT = 'rgb(246, 248, 252)', DARK = 'rgb(16, 23, 34)';
+    await open('/?lang=de', 1280);
+    await evaluate("localStorage.removeItem('noxpoll-theme')");
+    for (const emulated of ['light', 'dark']) {
+        await scheme(emulated);
+        await open('/?lang=de', 1280);
+        assert.equal(await evaluate("document.documentElement.dataset.theme"), 'system', `default theme is system (${emulated})`);
+        assert.equal(await evaluate("document.querySelector('[data-theme-option=system]').getAttribute('aria-pressed')"), 'true');
+        assert.equal(await background(), emulated === 'dark' ? DARK : LIGHT, `system follows ${emulated}`);
+        for (const mode of ['light', 'dark', 'system']) {
+            await openMenu();
+            await evaluate(`document.querySelector('[data-theme-option=${mode}]').click()`);
+            const state = await evaluate(`({ attribute: document.documentElement.dataset.theme, stored: localStorage.getItem('noxpoll-theme'),
+                pressed: [...document.querySelectorAll('[data-theme-option]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.themeOption) })`);
+            assert.deepEqual(state, { attribute: mode, stored: mode, pressed: [mode] }, `${mode} (emulated ${emulated})`);
+            assert.equal(await background(), mode === 'system' ? (emulated === 'dark' ? DARK : LIGHT) : mode === 'dark' ? DARK : LIGHT, `${mode} background (emulated ${emulated})`);
+            // Persistence across a real reload.
+            await open('/?lang=en', 1280);
+            const after = await evaluate("({ attribute: document.documentElement.dataset.theme, pressed: [...document.querySelectorAll('[data-theme-option][aria-pressed=true]')].map(b => b.dataset.themeOption) })");
+            assert.deepEqual(after, { attribute: mode, pressed: [mode] }, `${mode} survives a reload and a language change (emulated ${emulated})`);
+        }
+    }
+    await scheme('light');
+    pass('Hell, Dunkel and System set, mark (aria-pressed), persist and follow the emulated colour scheme in System mode');
+
+    // --- 4. Keyboard operation, Escape and focus return ----------------------------------------------------------------------------
+    for (const width of [1280, 375]) {
+        await open('/?lang=en', width);
+        await evaluate("document.querySelector('#menu-button').focus()");
+        await key('Enter', 'Enter', 13, '\r');
+        await wait("!document.querySelector('#menu').hidden");
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'true', `${width}px: Enter opens the menu`);
+        await tab();
+        assert.equal(await evaluate("document.activeElement.getAttribute('href')"), width <= 720 ? '/' : '/?lang=de', `${width}px: Tab moves to the first menu entry`);
+        assert.equal(await evaluate("document.querySelector('#menu').contains(document.activeElement)"), true, `${width}px: focus is inside the menu`);
+        await key('Escape', 'Escape', 27);
+        assert.equal(await menuOpen(), false, `${width}px: Escape closes the menu`);
+        assert.equal(await active(), 'menu-button', `${width}px: Escape returns focus to the menu button`);
+        // Escape from a deep position (theme button) also returns to the button.
+        await key('Enter', 'Enter', 13, '\r');
+        await evaluate("document.querySelector('[data-theme-option=dark]').focus()");
+        await key(' ', 'Space', 32, ' ');
+        assert.equal(await evaluate("document.documentElement.dataset.theme"), 'dark', `${width}px: Space activates a theme button`);
+        assert.equal(await evaluate("document.querySelector('[data-theme-option=dark]').getAttribute('aria-pressed')"), 'true');
+        await key('Escape', 'Escape', 27);
+        assert.equal(await active(), 'menu-button', `${width}px: Escape from a theme button returns focus to the menu button`);
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'false');
+        // A closed menu has no focusable content.
+        await evaluate("document.activeElement.blur(); window.scrollTo(0, 0)");
+        let focusedInMenu = false;
+        for (let step = 0; step < 8; step++) { await tab(); focusedInMenu ||= await evaluate("document.querySelector('#menu').contains(document.activeElement)"); }
+        assert.equal(focusedInMenu, false, `${width}px: no menu item is focusable while the menu is closed`);
+        // Outside click closes.
+        await openMenu();
+        await evaluate("document.querySelector('main').click()");
+        assert.equal(await menuOpen(), false, `${width}px: a click outside closes the menu`);
+        // Enter on the language link switches the language.
+        await openMenu();
+        await evaluate("document.querySelector('.menu-row a[lang=de]').focus()");
+        await key('Enter', 'Enter', 13, '\r');
+        await wait("document.documentElement?.lang==='de'");
+        assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-label')"), 'Menü', `${width}px: Enter on a language link switches the interface`);
+        await evaluate("localStorage.setItem('noxpoll-theme', 'system')");
+    }
+    pass('Enter and Space operate the menu, Escape closes it and returns focus to the button, outside click closes, language links work with Enter');
+
+    // --- 5. Layout: nothing overflows, targets keep their minimum size, groups stack when they do not fit -------------------------------
+    for (const language of ['de', 'en']) {
+        for (const width of [1280, 721, 720, 375, 320, 280]) {
+            await open(`/?lang=${language}`, width);
+            await openMenu();
+            const layout = await evaluate(`(() => {
+                const menu = document.querySelector('#menu').getBoundingClientRect();
+                const targets = [...document.querySelectorAll('#menu a, #menu button')].filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height, name: e.textContent.trim() || e.getAttribute('aria-label') }; });
+                const groups = [...document.querySelectorAll('.menu-group')].map(g => g.getBoundingClientRect());
+                const m = document.querySelector('#menu');
+                return { left: menu.left, right: menu.right, innerWidth, page: document.documentElement.scrollWidth - innerWidth, menuOverflow: m.scrollWidth - m.clientWidth,
+                    small: targets.filter(t => t.height < 44 || t.width < 44), stacked: groups[1].top > groups[0].bottom - 1, groupsInside: groups.every(g => g.left >= menu.left && g.right <= menu.right) };
+            })()`);
+            assert.ok(layout.left >= 0 && layout.right <= layout.innerWidth, `${language} ${width}px: menu inside the viewport (${layout.left}..${layout.right})`);
+            assert.ok(layout.page <= 0, `${language} ${width}px: no horizontal page overflow`);
+            assert.equal(layout.menuOverflow, 0, `${language} ${width}px: no horizontal overflow inside the menu`);
+            assert.deepEqual(layout.small, [], `${language} ${width}px: all menu targets are at least 44 x 44`);
+            assert.equal(layout.groupsInside, true, `${language} ${width}px: both groups stay inside the menu`);
+            if (width >= 375) assert.equal(layout.stacked, false, `${language} ${width}px: the groups fit side by side`);
+            console.log(`INFO: ${language} ${width}px: groups ${layout.stacked ? 'stacked' : 'side by side'}`);
+        }
+    }
+    pass('Menu stays inside the viewport without overflow at 1280 to 280 px; targets are at least 44 x 44; the two groups sit side by side from 375 px and stack when they do not fit');
+
+    assert.deepEqual(exceptions, [], 'no uncaught page exceptions');
+    pass('No uncaught page exceptions');
+} finally {
+    try { socket?.close(); } catch { /* ignore */ }
+    for (const child of children.reverse()) { try { child.kill(); } catch { /* ignore */ } }
+    await delay(200);
+    await rm(work, { recursive: true, force: true }).catch(() => {});
+}
+process.exit(0);

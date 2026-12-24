@@ -176,7 +176,8 @@ def assert_contains(text, term):
 
 def assert_matrix_row(page, name, choices):
     row = f'<tr><th scope="row">{html.escape(name, quote=True)}</th>'
-    row += ''.join(f'<td>{choice}</td>' for choice in choices)
+    keys = {'Ja': 'yes', 'Yes': 'yes', 'Wenn nötig': 'maybe', 'If needed': 'maybe', 'Nein': 'no', 'No': 'no'}
+    row += ''.join(f'<td data-i18n="{keys[choice]}">{choice}</td>' if choice in keys else f'<td>{choice}</td>' for choice in choices)
     row += '</tr>'
     assert_contains(page, row)
 
@@ -226,6 +227,21 @@ if __name__ == '__main__':
         for phrase in ('180 days after creation','30 days after closing','does not extend the deadline','does not reset that original deadline','confidential management link','inaccessible immediately','after midnight UTC','not guaranteed to run exactly at midnight','existing backups'):
             assert_contains(faq_en,phrase)
         assert 'href="/?page=faq&amp;lang=de"' in faq_de and 'href="/?page=faq&amp;lang=en"' in faq_de
+        # Menu pilot: server-rendered language state and information links that keep the language.
+        assert 'lang="de" aria-label="Deutsch" title="Deutsch" class="active" aria-current="true"' in faq_de
+        assert 'lang="en" aria-label="English" title="English" class="active" aria-current="true"' in faq_en
+        assert '<a href="/?page=faq&amp;lang=de" data-lang-href data-i18n="menuFaq" aria-current="page">FAQ</a>' in faq_de
+        assert '<a href="/?page=about&amp;lang=de" data-lang-href data-i18n="menuAbout">Über</a>' in faq_de and '<a href="/?page=about&amp;lang=en" data-lang-href data-i18n="menuAbout">About</a>' in faq_en
+        assert 'aria-label="Menü"' in faq_de and 'aria-label="Menu"' in faq_en
+        # Language switch: parity of both dictionaries, targets that exist in both languages, and the endpoint.
+        targets=set(re.findall(r'data-i18n="(\w+)"',faq_de))|{k for pair in re.findall(r'data-i18n-attr="([^"]+)"',faq_de) for k in (x.split(':')[1] for x in pair.split(';'))}
+        assert targets
+        for code in ('de','en'):
+            served,_=get(client(),f'/?i18n=1&lang={code}')
+            dictionary=json.loads(served)['dict']
+            assert all(isinstance(dictionary.get(k),str) and dictionary[k] for k in targets), code
+        i18n_page,_=get(client(),'/?i18n=1&lang=en')
+        assert '"lang":"en"' in i18n_page and '"people":["person","people"]' in i18n_page
         faq_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',faq_de).group(1))
         faq_switch_page,_=get(client(),faq_switch_en)
         assert_contains(faq_switch_page,'Frequently asked questions')
@@ -251,21 +267,21 @@ if __name__ == '__main__':
         missing_de,_=get(client(),'/p/missing-poll?lang=de')
         assert_contains(missing_de,'Die Umfrage wurde nicht gefunden.')
         assert_contains(missing_de,'Neue Umfrage erstellen')
-        assert 'Warning:' not in missing_de and 'Notice:' not in missing_de
+        assert 'Warning:' not in missing_de and '\nNotice: ' not in missing_de and '<b>Notice</b>' not in missing_de
         assert 'Undefined array key "back"' not in missing_de
         missing_en,_=get(client(),'/p/missing-poll?lang=en')
         assert_contains(missing_en,'Poll not found.')
         assert_contains(missing_en,'Create a new poll')
-        assert 'Warning:' not in missing_en and 'Notice:' not in missing_en
+        assert 'Warning:' not in missing_en and '\nNotice: ' not in missing_en and '<b>Notice</b>' not in missing_en
         assert 'Undefined array key "back"' not in missing_en
         bare_poll_page,_=get(client(),'/p?lang=en')
         assert_contains(bare_poll_page,'Poll not found.')
         assert_contains(bare_poll_page,'Create a new poll')
-        assert 'Warning:' not in bare_poll_page and 'Notice:' not in bare_poll_page
+        assert 'Warning:' not in bare_poll_page and '\nNotice: ' not in bare_poll_page and '<b>Notice</b>' not in bare_poll_page
         for invalid_path in ['/p/','/p/short','/p/invalid%20id']:
             invalid_page,_=get(client(),invalid_path)
             assert_contains(invalid_page,'Die Umfrage wurde nicht gefunden.')
-            assert 'Warning:' not in invalid_page and 'Notice:' not in invalid_page
+            assert 'Warning:' not in invalid_page and '\nNotice: ' not in invalid_page and '<b>Notice</b>' not in invalid_page
         # Invalid calendar dates must fail without redirecting to a new poll.
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Invalid leap day','dates':'["2030-02-29"]'})
         assert_contains(page, 'Invalid calendar date.')
@@ -307,7 +323,7 @@ if __name__ == '__main__':
         assert_contains(invalid_info,'Die Umfrage wurde nicht gefunden.')
         assert 'Test meeting' not in invalid_info and token not in invalid_info
         assert f'page=internal' not in invalid_info
-        assert 'Warning:' not in invalid_info and 'Notice:' not in invalid_info
+        assert 'Warning:' not in invalid_info and '\nNotice: ' not in invalid_info and '<b>Notice</b>' not in invalid_info
         guest1=client(); page,_=get(guest1,poll_path(pid)); guest1_csrf=csrf(page)
         assert_contains(page,'Test meeting')
         assert 'class="retention-info-link"' in page
@@ -326,15 +342,15 @@ if __name__ == '__main__':
         assert urllib.parse.parse_qs(urllib.parse.urlsplit(saved_url).query)['saved']==['1']
         assert_contains(page,'Deine Antworten wurden gespeichert.')
         assert f'href="{poll_path(pid)}?saved=1&amp;lang=en"' in page
-        assert_contains(page, '<p class="visibility-notice">')
+        assert_contains(page, '<p class="visibility-notice" data-i18n="visibilityNotice">')
         assert_contains(page, 'Dein Name und deine Antworten sind für alle sichtbar')
         assert page.index('visibility-notice') < page.index('<form method="post">', page.index('visibility-notice'))
-        assert_contains(page, '<th scope="col">Teilnehmende</th>')
-        first_date_header = '<th scope="col">Mi, 5. Jun 2030</th>'
-        second_date_header = '<th scope="col">Fr, 7. Jun 2030</th>'
+        assert_contains(page, '<th scope="col" data-i18n="participants">Teilnehmende</th>')
+        first_date_header = '<th scope="col" data-date="2030-06-05">Mi, 5. Jun 2030</th>'
+        second_date_header = '<th scope="col" data-date="2030-06-07">Fr, 7. Jun 2030</th>'
         assert page.index(first_date_header) < page.index(second_date_header)
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
-        assert_contains(page, '<span>Ja: 1</span> <span>Wenn nötig: 0</span> <span>Nein: 0</span>')
+        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
         guest2=client(); page,_=get(guest2,poll_path(pid))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert token not in page
@@ -345,8 +361,8 @@ if __name__ == '__main__':
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         assert_contains(page, 'Max &lt;script&gt;alert(1)&lt;/script&gt;')
         assert '<script>alert(1)</script>' not in page
-        assert_contains(page, '<span>Ja: 1</span> <span>Wenn nötig: 1</span> <span>Nein: 0</span>')
-        assert_contains(page, '<span>Ja: 1</span> <span>Wenn nötig: 0</span> <span>Nein: 1</span>')
+        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 0</span>')
+        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 1</span>')
         page,_=get(host,poll_url(pid,manage=token))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
@@ -369,20 +385,20 @@ if __name__ == '__main__':
         assert_contains(page,'2 Personen')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
-        assert_contains(page, '<span>Ja: 0</span> <span>Wenn nötig: 1</span> <span>Nein: 1</span>')
-        assert_contains(page, '<span>Ja: 2</span> <span>Wenn nötig: 0</span> <span>Nein: 0</span>')
+        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 0</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 1</span>')
+        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 2</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
         # Invalid choices must not change saved votes.
         page,_=get(guest2,poll_path(pid))
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'invalid','vote[2030-06-07]':'yes'})
         assert_contains(page,'Please answer each date.')
         page,_=get(guest2,poll_path(pid))
         assert_contains(page,'2 people')
-        assert_contains(page,'▦ 2 dates</span>')
+        assert_contains(page,'▦ <span data-count="2" data-forms="daysCount">2 dates</span></span>')
         guest2_csrf = csrf(page)
         # NP-012/NP-013: a German participant keeps a stale form (on a stale saved=1 URL) open while the host closes.
         stale_page,_=get(guest1,poll_url(pid,saved='1'))
         assert_contains(stale_page,'Deine Antworten wurden gespeichert.')
-        assert_contains(stale_page,'▦ 2 Termine</span>')
+        assert_contains(stale_page,'▦ <span data-count="2" data-forms="daysCount">2 Termine</span></span>')
         stale_csrf=csrf(stale_page)
         page,_=get(host,poll_url(pid,manage=token,saved='1'))
         page,close_url=post(host,poll_url(pid,manage=token,saved='1'),{'csrf':csrf(page),'action':'close','closed':'1'})
@@ -390,7 +406,7 @@ if __name__ == '__main__':
         assert 'Deine Antworten wurden gespeichert.' not in page
         before_stale=storage.read_bytes()
         page,_=post(guest1,poll_url(pid,saved='1'),{'csrf':stale_csrf,'action':'vote','name':'Julia','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
-        assert_contains(page,'<div role="alert" class="alert">Diese Umfrage ist geschlossen.</div>')
+        assert_contains(page,'<div role="alert" class="alert" data-i18n="closed">Diese Umfrage ist geschlossen.</div>')
         assert 'This poll is closed.' not in page
         assert 'Deine Antworten wurden gespeichert.' not in page
         assert storage.read_bytes()==before_stale, 'Rejected stale vote must not change storage'
@@ -410,7 +426,7 @@ if __name__ == '__main__':
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         # The closed poll must also reject forged POST requests.
         page,_=post(guest2,poll_path(pid),{'csrf':guest2_csrf,'action':'vote','name':'Max','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
-        assert_contains(page,'<div role="alert" class="alert">This poll is closed.</div>')
+        assert_contains(page,'<div role="alert" class="alert" data-i18n="closed">This poll is closed.</div>')
         assert 'Your responses were saved.' not in page
         page,_=get(guest2,poll_url(pid,manage='0'*48))
         assert 'Host controls' not in page
@@ -422,7 +438,7 @@ if __name__ == '__main__':
         page,reopened_url=post(guest1,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Julia','vote[2030-06-05]':'no','vote[2030-06-07]':'yes'})
         assert urllib.parse.parse_qs(urllib.parse.urlsplit(reopened_url).query)['saved']==['1']
         assert_contains(page,'Deine Antworten wurden gespeichert.')
-        assert_contains(page,'◎ 2 Personen</span>')
+        assert_contains(page,'◎ <span data-count="2" data-forms="people">2 Personen</span></span>')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert len(json.loads(storage.read_text(encoding='utf-8'))[pid]['voters'])==2
         conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
@@ -438,22 +454,22 @@ if __name__ == '__main__':
         assert 'results-matrix' not in empty_page
         assert_contains(empty_page, 'Wenn nötig')
         # NP-011: singular/plural counts for 0 participants and 1 date in both languages.
-        assert_contains(empty_page, '▦ 1 Termin</span>')
-        assert_contains(empty_page, '◎ 0 Personen</span>')
+        assert_contains(empty_page, '▦ <span data-count="1" data-forms="daysCount">1 Termin</span></span>')
+        assert_contains(empty_page, '◎ <span data-count="0" data-forms="people">0 Personen</span></span>')
         empty_page_en,_=get(client(),poll_url(empty_id,lang='en'))
-        assert_contains(empty_page_en, '▦ 1 date</span>')
-        assert_contains(empty_page_en, '◎ 0 people</span>')
+        assert_contains(empty_page_en, '▦ <span data-count="1" data-forms="daysCount">1 date</span></span>')
+        assert_contains(empty_page_en, '◎ <span data-count="0" data-forms="people">0 people</span></span>')
         # NP-011: 0 dates cannot be created via HTTP (1–24 required); inject a synthetic record into isolated storage only.
         before_zero=storage.read_text(encoding='utf-8')
         zero_polls=json.loads(before_zero)
         zero_polls['ZeroDate']={**zero_polls[empty_id],'id':'ZeroDate','dates':[],'voters':[]}
         storage.write_text(json.dumps(zero_polls),encoding='utf-8')
         zero_page,_=get(client(),poll_url('ZeroDate',lang='de'))
-        assert_contains(zero_page, '▦ 0 Termine</span>')
-        assert_contains(zero_page, '◎ 0 Personen</span>')
+        assert_contains(zero_page, '▦ <span data-count="0" data-forms="daysCount">0 Termine</span></span>')
+        assert_contains(zero_page, '◎ <span data-count="0" data-forms="people">0 Personen</span></span>')
         zero_page_en,_=get(client(),poll_url('ZeroDate',lang='en'))
-        assert_contains(zero_page_en, '▦ 0 dates</span>')
-        assert_contains(zero_page_en, '◎ 0 people</span>')
+        assert_contains(zero_page_en, '▦ <span data-count="0" data-forms="daysCount">0 dates</span></span>')
+        assert_contains(zero_page_en, '◎ <span data-count="0" data-forms="people">0 people</span></span>')
         storage.write_text(before_zero,encoding='utf-8')
 
         page,_=get(host,'/')
@@ -462,11 +478,11 @@ if __name__ == '__main__':
         survivor_guest=client(); survivor_page,_=get(survivor_guest,poll_path(survivor_id))
         survivor_page,_=post(survivor_guest,poll_path(survivor_id),{'csrf':csrf(survivor_page),'action':'vote','name':'Casey','vote[2030-06-05]':'yes'})
         # NP-011: exactly one participant uses the singular form in both languages.
-        assert_contains(survivor_page, '◎ 1 Person</span>')
-        assert_contains(survivor_page, '<p>1 Person</p>')
+        assert_contains(survivor_page, '◎ <span data-count="1" data-forms="people">1 Person</span></span>')
+        assert_contains(survivor_page, '<p data-count="1" data-forms="people">1 Person</p>')
         survivor_page_en,_=get(client(),poll_url(survivor_id,lang='en'))
-        assert_contains(survivor_page_en, '◎ 1 person</span>')
-        assert_contains(survivor_page_en, '<p>1 person</p>')
+        assert_contains(survivor_page_en, '◎ <span data-count="1" data-forms="people">1 person</span></span>')
+        assert_contains(survivor_page_en, '<p data-count="1" data-forms="people">1 person</p>')
         assert '1 people' not in survivor_page_en and '1 Personen' not in survivor_page
 
         host_poll_url=poll_url(pid,manage=token,lang='de')
@@ -884,7 +900,7 @@ if __name__ == '__main__':
         status,_,body_vote=post_response(new_guest,poll_url(rate_poll_id,lang='en'),{'csrf':csrf(new_guest_page),'action':'vote','name':'Key missing','vote[2030-06-05]':'yes'})
         assert status==503 and 'Something went wrong.' in body_vote, 'Missing key with existing state fails closed for voting'
         for failure_page in (body,body_vote):
-            assert_contains(failure_page,'<div role="alert" class="alert">Something went wrong.</div>')
+            assert_contains(failure_page,'<div role="alert" class="alert" data-i18n="error">Something went wrong.</div>')
             failure_without_public_poll_link=failure_page.replace(URL+poll_path(rate_poll_id),'')
             for sensitive in ('127.0.0.1',str(storage),'ratelimit',rate_key,rate_token,'RateLimit','Missing rate-limit key'):
                 assert sensitive not in failure_without_public_poll_link, f'Missing-key response must not expose internal details: {sensitive!r}'
