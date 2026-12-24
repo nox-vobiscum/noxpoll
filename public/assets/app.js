@@ -10,10 +10,9 @@ menuButton.addEventListener('click', () => setMenu(menu.hidden));
 document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.menu-wrap')) setMenu(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuButton.focus(); } });
 const allowedThemes = ['system', 'light', 'dark'];
-function setTheme(theme) { if (!allowedThemes.includes(theme)) return; root.dataset.theme = theme; localStorage.setItem('noxpoll-theme', theme); document.querySelectorAll('[data-theme-option]').forEach(el => el.classList.toggle('active', el.dataset.themeOption === theme)); }
+function setTheme(theme) { if (!allowedThemes.includes(theme)) return; root.dataset.theme = theme; localStorage.setItem('noxpoll-theme', theme); document.querySelectorAll('[data-theme-option]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.themeOption === theme))); }
 setTheme(allowedThemes.includes(localStorage.getItem('noxpoll-theme')) ? localStorage.getItem('noxpoll-theme') : 'system');
 document.querySelectorAll('[data-theme-option]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeOption)));
-document.querySelectorAll('.menu-row a').forEach(a => a.classList.toggle('active', a.lang === lang));
 document.querySelectorAll('.copy-btn').forEach(button => button.addEventListener('click', async () => { const input = button.parentElement.querySelector('input'); try { await navigator.clipboard.writeText(input.value); button.textContent = '✓ ' + copy.copied; setTimeout(() => { button.textContent = '⧉ ' + (lang === 'de' ? 'Kopieren' : 'Copy'); }, 2000); } catch { input.select(); } }));
 
 const picker = document.getElementById('calendar-grid');

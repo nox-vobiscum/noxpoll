@@ -185,6 +185,14 @@ $copy['en'] += [
  'faqRetentionTitle'=>'How long is my poll available?','faqExpiryOpen'=>'New anonymous polls expire 180 days after creation while they remain open.','faqExpiryClosed'=>'When a poll is closed, it expires 30 days after closing.','faqRepeatedClose'=>'Closing it repeatedly does not extend the deadline.','faqReopen'=>'You can reopen a poll that is still accessible before its original 180-day deadline. Reopening does not reset that original deadline.','faqManualDelete'=>'As the host, you can delete your poll and all submitted answers earlier using your confidential management link.','faqInaccessible'=>'When a poll expires, it becomes inaccessible immediately.','faqPhysicalDelete'=>'Its data is removed from active storage during the next due daily cleanup. A normal website request after midnight UTC triggers that cleanup.','faqNoMidnight'=>'It is not guaranteed to run exactly at midnight, and without visitors there is no request to trigger it.','faqBackups'=>'Removal from active storage does not mean existing backups are deleted immediately. How long backups are kept has not yet been decided.',
  'aboutIntro'=>'NoxPoll is a free, lightweight tool for scheduling polls.','aboutWorkflow'=>'Create a poll, share its link, vote, and review the named results.','aboutVisibility'=>'Participant names and answers are visible to anyone who has the shareable participant link.','aboutRetention'=>'New anonymous polls expire after 180 days; closed polls after 30 days.','aboutFaqLink'=>'Read more about expiry and deletion in the FAQ.'
 ];
+$copy['de'] += [
+ 'menuToggle'=>'Menü','menuNew'=>'Neue Umfrage','menuLanguage'=>'Sprache','menuAppearance'=>'Darstellung','menuInformation'=>'Information',
+ 'languageDe'=>'Deutsch','languageEn'=>'Englisch','themeLight'=>'Hell','themeDark'=>'Dunkel','themeSystem'=>'System','menuAbout'=>'Über','menuFaq'=>'FAQ',
+];
+$copy['en'] += [
+ 'menuToggle'=>'Menu','menuNew'=>'New poll','menuLanguage'=>'Language','menuAppearance'=>'Appearance','menuInformation'=>'Information',
+ 'languageDe'=>'German','languageEn'=>'English','themeLight'=>'Light','themeDark'=>'Dark','themeSystem'=>'System','menuAbout'=>'About','menuFaq'=>'FAQ',
+];
 $t=$copy[$language];
 $requestPath=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
 $pollId='';
@@ -330,7 +338,37 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 </head>
 <body data-lang="<?=h($language)?>">
 <a class="skip" href="#main">Skip to content</a>
-<header class="header"><a href="/" class="brand" aria-label="NoxPoll home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="7" y="12" width="58" height="53" rx="9"/><path d="M8 26H64M21 6V17M51 6V17"/><path stroke="var(--yes)" d="M15 54V49M21 54V42M27 54V35"/><path stroke-width="6" stroke-linejoin="round" d="M34 45L42 53L55 37"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><div class="nav"><a class="nav-new" href="/"><?=h($t['new'])?></a><div class="menu-wrap"><button id="menu-button" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" class="menu" hidden><div class="menu-label">Language / Sprache</div><div class="menu-row"><a href="<?=h($deLanguageUrl)?>" lang="de">DE</a><a href="<?=h($enLanguageUrl)?>" lang="en">EN</a></div><div class="menu-label">Theme</div><div class="menu-row"><button type="button" data-theme-option="light">Light</button><button type="button" data-theme-option="dark">Dark</button><button type="button" data-theme-option="system">System</button></div></div></div></div></header>
+<header class="header"><a href="/" class="brand" aria-label="NoxPoll home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="7" y="12" width="58" height="53" rx="9"/><path d="M8 26H64M21 6V17M51 6V17"/><path stroke="var(--yes)" d="M15 54V49M21 54V42M27 54V35"/><path stroke-width="6" stroke-linejoin="round" d="M34 45L42 53L55 37"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><div class="nav">
+<a class="nav-new" href="/"><?=h($t['new'])?></a>
+<div class="menu-wrap">
+<button id="menu-button" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="<?=h($t['menuToggle'])?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div id="menu" class="menu" hidden>
+<a class="menu-new" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><?=h($t['menuNew'])?></a>
+<div class="menu-groups">
+<div class="menu-group" role="group" aria-labelledby="menu-language-label">
+<div class="menu-label" id="menu-language-label"><?=h($t['menuLanguage'])?></div>
+<div class="menu-row">
+<a href="<?=h($deLanguageUrl)?>" lang="de" aria-label="<?=h($t['languageDe'])?>" title="<?=h($t['languageDe'])?>"<?=$language==='de'?' class="active" aria-current="true"':''?>>DE</a>
+<a href="<?=h($enLanguageUrl)?>" lang="en" aria-label="<?=h($t['languageEn'])?>" title="<?=h($t['languageEn'])?>"<?=$language==='en'?' class="active" aria-current="true"':''?>>EN</a>
+</div>
+</div>
+<div class="menu-group" role="group" aria-labelledby="menu-theme-label">
+<div class="menu-label" id="menu-theme-label"><?=h($t['menuAppearance'])?></div>
+<div class="menu-row">
+<button type="button" data-theme-option="light" aria-pressed="false" aria-label="<?=h($t['themeLight'])?>" title="<?=h($t['themeLight'])?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+<button type="button" data-theme-option="dark" aria-pressed="false" aria-label="<?=h($t['themeDark'])?>" title="<?=h($t['themeDark'])?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.1A8.5 8.5 0 0 1 8.9 3.5 8.5 8.5 0 1 0 20.5 15.1Z"/></svg></button>
+<button type="button" data-theme-option="system" aria-pressed="false" aria-label="<?=h($t['themeSystem'])?>" title="<?=h($t['themeSystem'])?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></button>
+</div>
+</div>
+</div>
+<nav class="menu-info" aria-label="<?=h($t['menuInformation'])?>">
+<a href="<?=h($aboutUrl)?>"<?=$infoPage==='about'?' aria-current="page"':''?>><?=h($t['menuAbout'])?></a>
+<a href="<?=h($faqUrl)?>"<?=$infoPage==='faq'?' aria-current="page"':''?>><?=h($t['menuFaq'])?></a>
+</nav>
+</div>
+</div>
+</div>
+</header>
 <?php if($staging): ?><div class="staging-notice"><strong>STAGING</strong> · <?=$language==='de'?'Testumgebung':'Test environment'?></div><?php endif; ?>
 <main id="main" class="main">
 <?php if($error): ?><div role="alert" class="alert"><?=h($error)?></div><?php endif; ?>

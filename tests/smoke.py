@@ -226,6 +226,12 @@ if __name__ == '__main__':
         for phrase in ('180 days after creation','30 days after closing','does not extend the deadline','does not reset that original deadline','confidential management link','inaccessible immediately','after midnight UTC','not guaranteed to run exactly at midnight','existing backups'):
             assert_contains(faq_en,phrase)
         assert 'href="/?page=faq&amp;lang=de"' in faq_de and 'href="/?page=faq&amp;lang=en"' in faq_de
+        # Menu pilot: server-rendered language state and information links that keep the language.
+        assert 'lang="de" aria-label="Deutsch" title="Deutsch" class="active" aria-current="true"' in faq_de
+        assert 'lang="en" aria-label="English" title="English" class="active" aria-current="true"' in faq_en
+        assert '<a href="/?page=faq&amp;lang=de" aria-current="page">FAQ</a>' in faq_de
+        assert '<a href="/?page=about&amp;lang=de">Über</a>' in faq_de and '<a href="/?page=about&amp;lang=en">About</a>' in faq_en
+        assert 'aria-label="Menü"' in faq_de and 'aria-label="Menu"' in faq_en
         faq_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',faq_de).group(1))
         faq_switch_page,_=get(client(),faq_switch_en)
         assert_contains(faq_switch_page,'Frequently asked questions')
