@@ -2,9 +2,11 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
-## UI redesign on `feature/ui-redesign` (2026-12-28)
+## UI redesign (2026-12-28)
 
-**State:** implemented and pushed; not merged into `main` or `develop`, not deployed. Staging and production still serve `e73cd68`. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
+**State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The column header fix described below is not yet deployed. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
+
+**After the release:** "Notfalls" and "If needed" above the answer buttons were cut off; fixed on `feature/ui-redesign`, awaiting release.
 
 - Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording and the "Facilitator Toolbox" name removed from the pages.
 - Poll settings (location, "If needed" on/off, "online only", "prefer on site", online-only days), per-answer online flags and comments, ranking rule.
