@@ -30,7 +30,7 @@ function rankDates(dates, voters, settings, required) {
   if (settings.preferOnsite) {
     const onsite = days.filter(day => !day.net);
     days.filter(day => day.net).forEach(day => onsite.forEach(other => {
-      if (other.missing === day.missing && other.no <= day.no) day.weight = Math.max(day.weight, other.weight);
+      if (other.missing === day.missing && other.can >= day.can) day.weight = Math.max(day.weight, other.weight);
     }));
   }
   const key = day => [day.missing, day.weight, settings.preferOnsite && day.net ? 1 : 0, day.no, -day.yes, -day.yesOnline];

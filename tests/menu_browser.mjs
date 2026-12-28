@@ -290,6 +290,122 @@ try {
     }
     pass('Menu stays inside the viewport without overflow at 1280 to 280 px; targets are at least 44 x 44; the two groups sit side by side from 375 px and stack when they do not fit');
 
+    // --- 6. Legal pages without JavaScript -----------------------------------------------------------------------------------------
+    for (const language of ['de', 'en']) {
+        for (const [start, page] of [[`/?lang=${language}`, 'imprint'], [`${pollPath}?lang=${language}`, 'privacy']]) {
+            await cdp('Emulation.setScriptExecutionDisabled', { value: true });
+            await viewport(1280);
+            await cdp('Page.navigate', { url: `${origin}${start}` });
+            await delay(600);
+            const target = `/?page=${page}&lang=${language}`;
+            let reached = false;
+            for (let step = 0; step < 80 && !reached; step++) { await tab(); reached = await evaluate(`document.activeElement.getAttribute('href') === ${JSON.stringify(target)}`); }
+            assert.ok(reached, `${language}: ${page} is reachable by Tab from ${start} without scripts`);
+            assert.equal(await visible('.legal-fallback'), true);
+            await key('Enter', 'Enter', 13, '\r');
+            await delay(600);
+            assert.equal(await evaluate('location.pathname + location.search'), target, `${language}: Enter opens ${page}`);
+            await cdp('Emulation.setScriptExecutionDisabled', { value: false });
+        }
+    }
+    await open('/?lang=de');
+    assert.equal(await evaluate("document.querySelector('.legal-fallback')"), null, 'with scripts only the menu carries the legal links');
+    pass('Imprint and privacy are reachable by keyboard without JavaScript, in both languages, without a token; with JavaScript nothing changes');
+
+    // --- 7. Poll page: open answers, attendance filter focus, comment notice -------------------------------------------------------
+    await open('/?lang=de');
+    await evaluate(`(() => { sessionStorage.removeItem('noxpoll-draft'); document.querySelector('#title').value = 'Offen'; })()`);
+    await open('/?lang=de');
+    await evaluate(`(() => { const title = document.querySelector('#title'); title.value = 'Offen'; const days = [...document.querySelectorAll('#calendar-grid button.day:not(:disabled)')]; days[0].click(); })()`);
+    await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
+    await evaluate("document.querySelector('#create-button').click()");
+    await wait("location.pathname.startsWith('/p/')&&document.querySelector('#vote-form')!==null");
+    const openPoll = await evaluate('location.pathname');
+    await cdp('Network.enable');
+    for (const name of ['Ada', 'Bob']) {
+        await cdp('Network.clearBrowserCookies');
+        await open(`${openPoll}?lang=de`);
+        await evaluate(`(() => { document.querySelector('#name').value = '${name}'; document.querySelectorAll('.vote-row .answer.yes input').forEach(input => input.click()); })()`);
+        await evaluate("document.querySelector('#save-button').click()");
+        await wait("location.search.includes('saved=1')&&document.readyState==='complete'");
+    }
+    await cdp('Network.clearBrowserCookies');
+    await open(`${openPoll}?lang=de`);
+    const headline = () => evaluate("document.querySelector('.verdict-headline').textContent");
+    // The visitor answers only the second date, so the first one has two acceptances and one open answer.
+    await evaluate("document.querySelectorAll('.vote-row')[1].querySelector('.answer.no input').click()");
+    assert.match(await headline(), /2 von 3 zugesagt\. 1 offen\./);
+    assert.doesNotMatch(await headline(), /Alle|Nein/);
+    assert.match(await evaluate("document.querySelector('.verdict-sub').textContent"), /2\/3(?!,)/);
+    assert.match(await evaluate("document.querySelector('.visibility-notice').textContent"), /Kommentar sehen alle mit dem \(weiterleitbaren\) Teilnahme-Link/);
+    await openMenu();
+    await evaluate("document.querySelector('[data-language-option=en]').click()");
+    await wait("document.documentElement.lang==='en'&&document.querySelector('#menu').getAttribute('aria-busy')===null");
+    assert.match(await headline(), /2 of 3 confirmed\. 1 open\./);
+    assert.match(await evaluate("document.querySelector('.visibility-notice').textContent"), /comment are visible to anyone with the \(forwardable\) participant link/);
+    await evaluate("document.querySelectorAll('.vote-row')[0].querySelector('.answer.yes input').click()");
+    await evaluate("document.querySelectorAll('.vote-row')[1].querySelector('.answer.no input').click()");
+    assert.match(await headline(), /All 3 can\./, '"All" returns once nobody included is open or declining');
+    pass('The live preview separates open answers from "No" and the comment notice names the comment, in DE and EN');
+
+    // A "No" is an answer: with one yes, one "No" and one open answer on the favourite, only one is open.
+    await open('/?lang=de');
+    await evaluate("sessionStorage.removeItem('noxpoll-draft')");
+    await open('/?lang=de');
+    await evaluate(`(() => { document.querySelector('#title').value = 'Absage'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
+    await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
+    await evaluate("document.querySelector('#create-button').click()");
+    await wait("location.pathname.startsWith('/p/')&&document.querySelector('#vote-form')!==null");
+    const mixedPoll = await evaluate('location.pathname');
+    for (const [name, first] of [['Cleo', 'yes'], ['Dan', 'no']]) {
+        await cdp('Network.clearBrowserCookies');
+        await open(`${mixedPoll}?lang=de`);
+        await evaluate(`(() => { document.querySelector('#name').value = '${name}'; const rows = document.querySelectorAll('.vote-row'); rows[0].querySelector('.answer.${first} input').click(); rows[1].querySelector('.answer.no input').click(); })()`);
+        await evaluate("document.querySelector('#save-button').click()");
+        await wait("location.search.includes('saved=1')&&document.readyState==='complete'");
+    }
+    await cdp('Network.clearBrowserCookies');
+    await open(`${mixedPoll}?lang=de`);
+    assert.match(await headline(), /1 von 2 können\./);
+    assert.doesNotMatch(await headline(), /offen/, 'a fully answered poll with a "No" has no open answers');
+    await evaluate("document.querySelectorAll('.vote-row')[1].querySelector('.answer.no input').click()");
+    assert.match(await headline(), /1 von 3 zugesagt\. 1 offen\./);
+    pass('A "No" is never counted as an open answer, saved or in the preview');
+
+    // Back to the first poll for the attendance filter.
+    await open(`${openPoll}?lang=en`);
+    await evaluate("document.querySelector('#menu').hidden || document.querySelector('#menu-button').click()");
+    await evaluate("document.querySelector('#required-toggle').click()");
+    for (const [list, activation] of [['#required-chips', ['Enter', 'Enter', 13, '\r']], ['#matrix', [' ', 'Space', 32, ' ']]]) {
+        const selector = `${list} button[data-voter="1"]`;
+        await evaluate(`document.querySelector('${selector}').focus()`);
+        for (const pressed of ['true', 'false']) {
+            await key(...activation);
+            await wait(`document.activeElement===document.querySelector('${selector}')&&document.activeElement.getAttribute('aria-pressed')==='${pressed}'`, `${list}: focus stays on the same person (${pressed})`);
+        }
+        await evaluate(`document.querySelector('${list} button[data-voter="0"]').focus()`);
+        await key(...activation);
+        await wait(`document.activeElement===document.querySelector('${list} button[data-voter="0"]')&&document.activeElement.getAttribute('aria-pressed')==='true'`, `${list}: focus on the first person after the rebuild`);
+        await tab();
+        assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`), true, `${list}: Tab continues with the next person`);
+        await evaluate(`document.querySelector('${list} button[data-voter="0"]').click()`);
+        await delay(400);
+    }
+    pass('Toggling required attendance keeps the focus on that person, from the chips and from the table, and Tab continues from there');
+
+    // --- 8. Calendar paging keeps the focus on a usable control -------------------------------------------------------------------
+    await open('/?lang=de');
+    await evaluate("sessionStorage.removeItem('noxpoll-draft')");
+    await open('/?lang=de');
+    await evaluate("document.querySelector('#cal-next').click()");
+    await evaluate("document.querySelector('#cal-prev').focus()");
+    await key('Enter', 'Enter', 13, '\r');
+    assert.equal(await evaluate("document.querySelector('#cal-prev').disabled"), true);
+    assert.equal(await active(), 'cal-next', 'focus moves to Next when Previous becomes disabled');
+    await key('Enter', 'Enter', 13, '\r');
+    assert.equal(await evaluate("document.querySelector('#cal-prev').disabled"), false, 'the focused control works by keyboard');
+    pass('Calendar paging by keyboard never leaves the focus on a disabled button');
+
     assert.deepEqual(exceptions, [], 'no uncaught page exceptions');
     pass('No uncaught page exceptions');
 } finally {

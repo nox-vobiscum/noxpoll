@@ -80,6 +80,15 @@ class RankingTests(unittest.TestCase):
         self.check([case(two, everyone, **settings), case(two, missing, **settings),
                     case(two, everyone, onlineDays=[D[1]])], [[D[0]], [D[1]], [D[0]]])
 
+    def test_open_answers_do_not_count_as_attending(self):
+        two = D[:2]
+        settings = {"allowOnline": True, "preferOnsite": True, "onlineDays": [D[1]]}
+        fewer_on_site = [voter("a", "yes", "yes", dates=two, online=[0]), voter("b", "yes", "yes", dates=two, online=[0]),
+                         voter("c", "", "yes", dates=two)]
+        equal = [voter("a", "yes", "yes", dates=two, online=[0]), voter("b", "yes", "yes", dates=two, online=[0]),
+                 voter("c", "", "", dates=two)]
+        self.check([case(two, fewer_on_site, **settings), case(two, equal, **settings)], [[D[1]], [D[0]]])
+
     def test_random_parity(self):
         generator = random.Random(1)
         cases = []

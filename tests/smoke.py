@@ -274,6 +274,10 @@ if __name__ == '__main__':
             assert '<meta name="robots" content="noindex">' in legal
             assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
             assert 'id="back-link"' in legal
+            fallback=re.search(r'<nav class="legal-fallback".*?</nav>',legal,re.S).group(0)
+            assert f'href="/?page=imprint&amp;lang={lang}"' in fallback and f'href="/?page=privacy&amp;lang={lang}"' in fallback
+            if page_name=='privacy':
+                assert_contains(legal,'auch ein gewöhnlicher Aufruf' if lang=='de' else 'including ordinary navigation')
             assert 'easyTimer' not in legal
             assert 'page=imprint' not in re.search(r'<footer>.*?</footer>',legal,re.S).group(0), 'Legal pages are linked in the menu only for now'
         about_de,_=get(client(),'/?page=about&lang=de')
@@ -329,6 +333,19 @@ if __name__ == '__main__':
             assert urllib.parse.urlsplit(url).path == '/'
         page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'West of UTC','today':yesterday,'dates':json.dumps([yesterday])})
         assert urllib.parse.urlsplit(url).path.startswith('/p/'), 'device date one day behind UTC is accepted'
+        # A "No" is an answer: a fully answered poll reports no open answers in the server-rendered result.
+        reset_rate_limits()
+        author=client(); form,_=get(author,'/')
+        _,answered_url=post(author,'/',{'csrf':csrf(form),'action':'create','title':'Vollständig','dates':'["2030-06-05","2030-06-07"]'})
+        answered_path=urllib.parse.urlsplit(answered_url).path
+        for voter_name,first in [('Ada','yes'),('Bob','no')]:
+            guest=client(); form,_=get(guest,answered_path)
+            post(guest,answered_path,{'csrf':csrf(form),'action':'vote','name':voter_name,'vote[2030-06-05]':first,'vote[2030-06-07]':'no'})
+        for code,expected,open_word in [('de','1 von 2 können.','offen'),('en','1 of 2 can.','open')]:
+            result_page,_=get(client(),f'{answered_path}?lang={code}')
+            verdict=re.search(r'<section class="surface verdict".*?</section>',result_page,re.S).group(0)
+            assert_contains(verdict,expected)
+            assert open_word not in re.sub(r'<[^>]*>','',verdict), verdict
         page, _ = get(host)
         reset_rate_limits()
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Empty dates','dates':'[]'})
@@ -385,7 +402,7 @@ if __name__ == '__main__':
         assert_contains(page,'Deine Antworten wurden gespeichert.')
         assert f'href="{poll_path(pid)}?saved=1&amp;lang=en"' in page
         assert_contains(page, '<p class="visibility-notice" data-i18n="visibilityNotice">')
-        assert_contains(page, 'Dein Name und deine Antworten sind für alle sichtbar')
+        assert_contains(page, 'Name, Antworten und Kommentar sehen alle mit dem (weiterleitbaren) Teilnahme-Link.</p>')
         assert page.index('visibility-notice') < page.index('<form method="post" id="vote-form">', page.index('visibility-notice'))
         assert_contains(page, '<th scope="col" data-i18n="participants">Teilnehmende</th>')
         first_date_header = re.search(r'<th scope="col" data-short-date="2030-06-05"(?: class="win")?>Mi, 5\. Jun</th>', page)
@@ -418,7 +435,9 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?lang=en"' in page
         assert_contains(page, 'If needed')
         assert 'Maybe' not in re.sub(r'<script.*?</script>','',page,flags=re.DOTALL)  # visible wording; data keys may say maybe
-        assert_contains(page, 'Your name and answers will be visible to anyone with the participant link')
+        assert_contains(page, 'Your name, answers and comment are visible to anyone with the (forwardable) participant link.</p>')
+        fallback=re.search(r'<nav class="legal-fallback".*?</nav>',page,re.S).group(0)
+        assert 'manage' not in fallback and token not in fallback
         assert_matrix_row(page, 'Julia', ['Yes', 'No'])
         page,_=get(guest1,poll_path(pid))
         assert_contains(page,'value="Julia"')

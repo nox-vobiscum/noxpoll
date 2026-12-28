@@ -12,7 +12,7 @@ Applies to `feature/ui-redesign`; the rows below keep their history.
 - **TD-009:** two browser checks (`tests/menu_browser.mjs`, `tests/language_browser.mjs`) exist but are not part of CI and are no accessibility suite. Real devices, touch, screen readers, Firefox and Safari are unverified for the new pages.
 - **TD-011:** implemented on `feature/ui-redesign` (2026-12-28): no past dates, measured by the creator's device date within one day of the server's UTC date, UTC otherwise; the error is localized. Boundaries are covered by `tests/store.php` and `tests/smoke.py`. Accepted by design: a crafted request can offer yesterday's UTC date. Not verified on the target host.
 - **TD-014 (new, maintenance):** the ranking rule exists twice, in `src/store.php` and `public/assets/rank.js`; `tests/test_ranking.py` guards agreement. Change both together.
-- **Review:** no independent review of the redesign, host editing or legal pages is recorded; decide before release.
+- **Review:** an independent review of the redesign (HEAD `e6c8754`) led to seven corrections (comment notice, ranking with open answers, legal links without JavaScript, two focus issues, open answers in the result summary, language cookie disclosure). An independent re-review of the corrections found one defect in the result summary, now fixed; that fix passed a further independent check. CI and the target host are unverified.
 
 ## 2026-12-08 pilot review disposition
 

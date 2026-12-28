@@ -59,8 +59,15 @@
       return;
     }
     const top = result.ranked[0], tie = result.winners.length > 1, gap = top.no > 0, preview = dirty();
-    let text = gap ? (result.ranked.some(day => !day.no) ? '' : copy.noneFits + ' ') + sprintf(copy.canSome, top.can, top.total) : sprintf(copy.canAll, top.total);
+    // Open answers are neither a yes nor a "No". Equal favourites can differ in yes and in open answers.
+    const favourites = result.ranked.slice(0, result.winners.length);
+    const confirmed = favourites.map(day => day.can), unanswered = favourites.map(day => voters.length - day.total);
+    const least = Math.min(...confirmed), open = Math.max(...unanswered);
+    let text = gap && !result.ranked.some(day => !day.no) ? copy.noneFits + ' ' : '';
+    if (open) text += sprintf(least !== Math.max(...confirmed) ? copy.confirmedMin : copy.confirmed, least, voters.length);
+    else text += gap ? sprintf(copy.canSome, top.can, voters.length) : sprintf(copy.canAll, voters.length);
     text += !tie && top.net ? copy.netResult : !tie && top.online ? sprintf(copy.ofOnline, top.online) : '.';
+    if (open) text += ' ' + sprintf(Math.min(...unanswered) !== open ? copy.openMax : copy.openShort, open) + '.';
     const lead = closed ? copy.closedShort : tie ? copy.tie : copy.leading;
     const dots = tie ? null : el('span', { class: 'dots', 'aria-hidden': 'true' }, ...voters.map(voter => {
       const kind = answerKind(voter, top.date, settings);
@@ -69,7 +76,7 @@
     const extra = [];
     if (!tie && gap) extra.push(sprintf(copy.cannot, joined(top.names.no)));
     const rest = result.ranked.filter(day => !result.winners.includes(day.date)).slice(0, 2);
-    if (rest.length) extra.push(sprintf(copy.otherwise, rest.map(day => `${shortDate(day.date)} ${day.can}/${day.total}`).join(' · ')));
+    if (rest.length) extra.push(sprintf(copy.otherwise, rest.map(day => `${shortDate(day.date)} ${day.can}/${voters.length}` + (voters.length > day.total ? ', ' + sprintf(copy.openShort, voters.length - day.total) : '')).join(' · ')));
     const comments = voters.filter(voter => voter.comment).length;
     box.dataset.tone = gap ? 'gap' : 'fits';
     box.classList.toggle('draft', preview);
@@ -115,7 +122,7 @@
       const me = form && voter.own;
       let name = me ? copy.you : voter.name;
       if (!me && form) {
-        name = el('button', { type: 'button', 'aria-pressed': String(required.has(voter)), title: copy.mustAttend }, (required.has(voter) ? '★ ' : '') + voter.name);
+        name = el('button', { type: 'button', 'data-voter': others.indexOf(voter), 'aria-pressed': String(required.has(voter)), title: copy.mustAttend }, (required.has(voter) ? '★ ' : '') + voter.name);
         name.addEventListener('click', () => toggleRequired(voter));
       }
       return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row' }, name), ...dates.map(date => {
@@ -140,7 +147,7 @@
   function renderRequired() {
     if (!form) return;
     $('required-chips').replaceChildren(...others.map(voter => {
-      const chip = el('button', { type: 'button', 'aria-pressed': String(required.has(voter)) }, voter.name);
+      const chip = el('button', { type: 'button', 'data-voter': others.indexOf(voter), 'aria-pressed': String(required.has(voter)) }, voter.name);
       chip.addEventListener('click', () => toggleRequired(voter));
       return chip;
     }));
@@ -192,13 +199,19 @@
   }
   const remember = () => form?.querySelectorAll('input[type=radio]').forEach(input => { input.dataset.was = input.checked ? '1' : ''; });
   function changed() { remember(); render(); }
-  function reorder() {
-    const apply = () => { orderRows(); render(); };
+  function reorder(after) {
+    const apply = () => { orderRows(); render(); after?.(); };
     if (!document.startViewTransition || !form) return apply();
     rows.forEach((row, date) => { row.style.viewTransitionName = 'day-' + date; });
-    document.startViewTransition(apply).finished.finally(() => rows.forEach(row => { row.style.viewTransitionName = ''; }));
+    const transition = document.startViewTransition(apply);
+    transition.ready.catch(() => {}); // a newer change skips the running animation; the update still happens
+    transition.finished.finally(() => rows.forEach(row => { row.style.viewTransitionName = ''; }));
   }
-  function toggleRequired(voter) { required.has(voter) ? required.delete(voter) : required.add(voter); reorder(); }
+  function toggleRequired(voter) {
+    const list = document.activeElement?.closest('#required-chips, #matrix')?.id;
+    required.has(voter) ? required.delete(voter) : required.add(voter);
+    reorder(list && (() => $(list).querySelector(`[data-voter="${others.indexOf(voter)}"]`)?.focus({ preventScroll: true })));
+  }
 
   if (form) {
     // "Online only" says how, "If needed" says whether: they combine, "No" excludes it.

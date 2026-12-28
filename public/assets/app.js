@@ -3,6 +3,8 @@ const root = document.documentElement;
 const dictionaryElement = document.getElementById('ui-dictionary');
 let copy = dictionaryElement ? JSON.parse(dictionaryElement.textContent) : {};
 let lang = document.body.dataset.lang === 'en' ? 'en' : 'de';
+// The legal links under the page are for visitors without JavaScript; with it the menu carries them.
+document.querySelector('.legal-fallback')?.remove();
 const menuButton = document.getElementById('menu-button');
 const menu = document.getElementById('menu');
 function setMenu(open) { menu.hidden = !open; menuButton.setAttribute('aria-expanded', String(open)); if (!open && menu.contains(document.activeElement)) menuButton.focus(); }
@@ -195,7 +197,7 @@ if (picker) {
   online.addEventListener('change', showPrefer);
   info.addEventListener('click', () => { help.hidden = !help.hidden; info.setAttribute('aria-expanded', String(!help.hidden)); });
   title.addEventListener('input', status);
-  previous.addEventListener('click', () => { page--; render(); saveDraft(); });
+  previous.addEventListener('click', () => { page--; render(); if (previous.disabled) byId('cal-next').focus(); saveDraft(); });
   byId('cal-next').addEventListener('click', () => { page++; render(); saveDraft(); });
   document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); update(); });
   restoreDraft(); showPrefer(); render(); update();
@@ -207,7 +209,7 @@ const languageLinks = [...document.querySelectorAll('[data-language-option]')];
 const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2 };
 const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError',
   'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tie', 'closedShort', 'previewNote',
-  'noneFits', 'canAll', 'canSome', 'ofOnline', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
+  'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'confirmedMin', 'openShort', 'openMax', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
   'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update'];
 const isText = value => typeof value === 'string' && value !== '';
 function targetKeys() {

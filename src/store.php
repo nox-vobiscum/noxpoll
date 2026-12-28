@@ -423,7 +423,7 @@ function rank_dates(array $poll, array $required = []): array {
         foreach ($days as &$day) {
             if (!$day['net']) continue;
             foreach ($onsite as $other) {
-                if ($other['missing'] === $day['missing'] && $other['no'] <= $day['no']) $day['weight'] = max($day['weight'], $other['weight']);
+                if ($other['missing'] === $day['missing'] && $other['can'] >= $day['can']) $day['weight'] = max($day['weight'], $other['weight']);
             }
         }
         unset($day);

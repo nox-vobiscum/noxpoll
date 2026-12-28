@@ -45,6 +45,8 @@ With up to 10 dates, a location, a one-line description, 12 responses and 2 comm
 
 Tinted field, no coloured side bar. Green if a favourite has no "No", very soft amber otherwise. Shows the favourite date(s), "All N can" or "N of M can", how many of them online only, one dot per person, the next best dates, and "N comments to consider". Equal favourites are all named, never silently picked.
 
+Open answers are shown apart from "No": while anyone included has not answered, the field says "N of M confirmed" and "K open" instead of "All N can". The next best dates count all included people and name their open answers. Equal favourites with different numbers say "At least N of M confirmed, up to K open".
+
 The field follows the visitor's selection **immediately**. While unsaved it has a dashed border and says so.
 
 ### "Vote now" card (left)
@@ -65,7 +67,7 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 - One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
 - The favourite column(s) get a closed frame with a filled head, the same favourite(s) as in the result field.
 - Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
-- Clicking a name means "has to attend". Comments are listed below the table with the name.
+- Clicking a name means "has to attend"; keyboard focus stays on that person. Comments are listed below the table with the name.
 
 ### Sharing and administration
 
@@ -93,7 +95,7 @@ Both are secondary, also for the host, and must not push result or board down.
 
 ### Imprint and privacy
 
-- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only. A shared footer that also carries them is planned, not built ([BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)).
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only; without JavaScript, where the menu does not open, a fallback line above the footer carries them. A shared footer that also carries them is planned, not built ([BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)).
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 
@@ -110,7 +112,7 @@ Compare dates in this order; dates equal in all of them share first place.
 
 1. Fewest **required** people answering "No".
 2. Lowest weight. Weight = number of "No". With "prefer on site", add half the number of "online only" answers, except on online-only days.
-3. With "prefer on site": on-site days before online-only days. To keep the order consistent, an online-only day gets the largest weight of any on-site day that at least as many can attend.
+3. With "prefer on site": on-site days before online-only days. To keep the order consistent, an online-only day gets the largest weight of any on-site day that at least as many can attend (open answers do not count as attending).
 4. Fewest "No".
 5. Most on-site "Yes".
 6. Most online "Yes".
@@ -125,7 +127,7 @@ An open answer is not a "No". "Online only" is an acceptance. There are no other
 
 ## Kept from the current application
 
-Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
+Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice above the voting form (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
 
 ## Not part of this step
 

@@ -211,8 +211,6 @@ $copy['en'] += [
  'shortDays'=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],'shortMonths'=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
  'languageStatus'=>'Language: %s','languageError'=>'The language could not be changed. Please try again.',
 ];
-$copy['de']['visibilityNotice'] = 'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben, ebenso dein Kommentar. Der Link kann weitergeleitet werden.';
-$copy['en']['visibilityNotice'] = 'Notice: Your name and answers will be visible to anyone with the participant link, and so is your comment. The link can be forwarded.';
 $copy['de']['pickHint'] = 'Ziehen wählt mehrere Tage, ein Wochentag die ganze Spalte.';
 $copy['en']['pickHint'] = 'Drag to pick several days, or a weekday for the whole column.';
 $copy['de'] += [
@@ -225,7 +223,7 @@ $copy['de'] += [
  'costDates'=>'%s · jede Person gibt %s','netCount'=>'davon %s nur online','answersCount'=>['Antwort','Antworten'],
  'leading'=>'Bisher vorne','tie'=>'Gleichstand','closedShort'=>'Umfrage geschlossen','previewNote'=>'Vorschau mit deiner Auswahl, noch nicht gespeichert',
  'responses'=>['Antwort','Antworten'],'noneFits'=>'Kein Termin passt allen.','canAll'=>'Alle %s können','canSome'=>'%s von %s können',
- 'ofOnline'=>', %s davon nur online.','netResult'=>', der Termin ist nur online.','cannot'=>'Kann nicht: %s.','otherwise'=>'Sonst: %s',
+ 'ofOnline'=>', %s davon nur online.','confirmed'=>'%s von %s zugesagt','confirmedMin'=>'Mindestens %s von %s zugesagt','openShort'=>'%s offen','openMax'=>'Bis zu %s offen','netResult'=>', der Termin ist nur online.','cannot'=>'Kann nicht: %s.','otherwise'=>'Sonst: %s',
  'commentNotes'=>['Kommentar beachten','Kommentare beachten'],'and'=>'und',
  'voteNow'=>'Jetzt abstimmen','whoAttends'=>'Wer muss dabei sein?','view'=>'Ansicht','viewBest'=>'Beste zuerst','viewDate'=>'Chronologisch','viewCal'=>'Kalender',
  'yourAnswer'=>'Deine Antwort','online'=>'Online','onlyOnline'=>'Nur online','comment'=>'Kommentar','commentPlaceholder'=>'Kommentar (für alle sichtbar)','comments'=>'Kommentare',
@@ -245,7 +243,7 @@ $copy['en'] += [
  'costDates'=>'%s · everyone gives %s','netCount'=>'%s online only','answersCount'=>['answer','answers'],
  'leading'=>'In the lead','tie'=>'Tie','closedShort'=>'Poll closed','previewNote'=>'Preview with your selection, not saved yet',
  'responses'=>['response','responses'],'noneFits'=>'No date suits everyone.','canAll'=>'All %s can','canSome'=>'%s of %s can',
- 'ofOnline'=>', %s of them online only.','netResult'=>', this date is online only.','cannot'=>'Cannot: %s.','otherwise'=>'Next: %s',
+ 'ofOnline'=>', %s of them online only.','confirmed'=>'%s of %s confirmed','confirmedMin'=>'At least %s of %s confirmed','openShort'=>'%s open','openMax'=>'Up to %s open','netResult'=>', this date is online only.','cannot'=>'Cannot: %s.','otherwise'=>'Next: %s',
  'commentNotes'=>['comment to consider','comments to consider'],'and'=>'and',
  'voteNow'=>'Vote now','whoAttends'=>'Who has to attend?','view'=>'View','viewBest'=>'Best first','viewDate'=>'By date','viewCal'=>'Calendar',
  'yourAnswer'=>'Your answer','online'=>'Online','onlyOnline'=>'Online only','comment'=>'Comment','commentPlaceholder'=>'Comment (visible to everyone)','comments'=>'Comments',
@@ -258,12 +256,12 @@ $copy['en'] += [
 $copy['de'] = array_replace($copy['de'], [
  'laneIfNeeded'=>'Notfalls','copyLink'=>'Teilnahme-Link kopieren','saveHostHint'=>'Jetzt Host-Link sichern','closeDrawer'=>'Schließen','manageShort'=>'Verwalten','createdState'=>'Umfrage erstellt','backToPoll'=>'← Zurück zur Umfrage','backToCreate'=>'← Zurück zur neuen Umfrage',
  'saved'=>'Deine Antworten wurden gespeichert. In diesem Browser kannst du sie ändern.',
- 'visibilityNotice'=>'Dein Name und deine Antworten sind für alle sichtbar, die den (weiterleitbaren) Teilnahme-Link haben.',
+ 'visibilityNotice'=>'Name, Antworten und Kommentar sehen alle mit dem (weiterleitbaren) Teilnahme-Link.',
 ]);
 $copy['en'] = array_replace($copy['en'], [
  'laneIfNeeded'=>'If needed','copyLink'=>'Copy participant link','saveHostHint'=>'Save your host link now','closeDrawer'=>'Close','manageShort'=>'Manage','createdState'=>'Poll created','backToPoll'=>'← Back to the poll','backToCreate'=>'← Back to your new poll',
  'saved'=>'Your responses were saved. You can change them in this browser.',
- 'visibilityNotice'=>'Your name and answers will be visible to anyone with the participant link (which can be forwarded).',
+ 'visibilityNotice'=>'Your name, answers and comment are visible to anyone with the (forwardable) participant link.',
 ]);
 $copy['de'] += [
  'menuImprint'=>'Impressum',
@@ -290,7 +288,7 @@ $copy['de'] += [
  'privacyCookiesHead'=>'Cookies',
  'privacyCookiesIntro'=>'NoxPoll setzt nur Cookies, die für die Funktion oder deine Sprachwahl gebraucht werden:',
  'privacyCookieSession'=>'PHPSESSID: Sitzungscookie. Schützt Formulare und merkt sich serverseitig den Rückweg zur zuletzt angesehenen Umfrage.',
- 'privacyCookieLang'=>'noxpoll_lang: deine Sprachwahl, ein Jahr, gesetzt beim Wählen einer Sprache.',
+ 'privacyCookieLang'=>'noxpoll_lang: deine Sprachwahl, ein Jahr. Jede Anfrage mit Sprachangabe in der Adresse setzt oder verlängert es, auch ein gewöhnlicher Aufruf, etwa einer Informationsseite.',
  'privacyCookieVote'=>'noxpoll_v_<Umfrage-Kennung>: nach dem Abstimmen, ein Jahr. Damit kannst du deine Antwort ändern.',
  'privacyStorageHead'=>'Browserspeicherung',
  'privacyStorageLocal'=>'localStorage enthält die gewählte Darstellung (hell, dunkel oder System).',
@@ -336,7 +334,7 @@ $copy['en'] += [
  'privacyCookiesHead'=>'Cookies',
  'privacyCookiesIntro'=>'NoxPoll only sets cookies needed to work or to remember your language:',
  'privacyCookieSession'=>'PHPSESSID: session cookie. Protects forms and lets the server remember the way back to the last viewed poll.',
- 'privacyCookieLang'=>'noxpoll_lang: your language choice, one year, set when you choose a language.',
+ 'privacyCookieLang'=>'noxpoll_lang: your language choice, one year. Any request with a language in its address sets or renews it, including ordinary navigation such as opening an information page.',
  'privacyCookieVote'=>'noxpoll_v_<poll ID>: set after voting, one year. It lets you change your answer.',
  'privacyStorageHead'=>'Browser storage',
  'privacyStorageLocal'=>'localStorage holds the chosen appearance (light, dark or system).',
@@ -550,12 +548,17 @@ function render_verdict(array $poll, array $settings, array $ranking, array $t):
     $note=($poll['closed']?$t['closedShort']:($tie?$t['tie']:$t['leading'])).' · '.counted($count,$t['responses']);
     $headline=$tie?joined(array_map(static fn(string $d): string=>date_short($d,$t),$winners),$t['and']):date_long($top['date'],$t);
     $gap=$top['no']>0;
-    $text=$gap?'':sprintf($t['canAll'],$top['total']);
-    if ($gap) {
-        $anyFull=(bool)array_filter($ranking['ranked'],static fn(array $d): bool=>$d['no']===0);
-        $text=($anyFull?'':$t['noneFits'].' ').sprintf($t['canSome'],$top['can'],$top['total']);
-    }
+    // Open answers are neither a yes nor a "No". Equal favourites can differ in yes and in open answers.
+    $favourites=array_slice($ranking['ranked'],0,count($winners));
+    $confirmed=array_column($favourites,'can');
+    $unanswered=array_map(static fn(array $d): int=>$count-$d['total'],$favourites);
+    $open=max($unanswered);
+    $anyFull=(bool)array_filter($ranking['ranked'],static fn(array $d): bool=>$d['no']===0);
+    $text=$gap&&!$anyFull?$t['noneFits'].' ':'';
+    if ($open>0) $text.=sprintf($t[min($confirmed)!==max($confirmed)?'confirmedMin':'confirmed'],min($confirmed),$count);
+    else $text.=$gap?sprintf($t['canSome'],$top['can'],$count):sprintf($t['canAll'],$count);
     $text.=!$tie&&$top['net']?$t['netResult']:(!$tie&&$top['online']>0?sprintf($t['ofOnline'],$top['online']):'.');
+    if ($open>0) $text.=' '.sprintf($t[min($unanswered)!==$open?'openMax':'openShort'],$open).'.';
     echo '<section class="surface verdict" id="verdict" aria-live="polite" data-tone="'.($gap?'gap':'fits').'">';
     echo '<p class="verdict-note">'.h($note).'</p><p class="verdict-headline"><strong>'.h($headline).'</strong> <span>'.h($text).'</span>';
     if (!$tie) {
@@ -569,7 +572,7 @@ function render_verdict(array $poll, array $settings, array $ranking, array $t):
         $parts[]=sprintf($t['cannot'],joined($names,$t['and']));
     }
     $rest=array_slice(array_values(array_filter($ranking['ranked'],static fn(array $d): bool=>!in_array($d['date'],$winners,true))),0,2);
-    if ($rest) $parts[]=sprintf($t['otherwise'],implode(' · ',array_map(static fn(array $d): string=>date_short($d['date'],$t).' '.$d['can'].'/'.$d['total'],$rest)));
+    if ($rest) $parts[]=sprintf($t['otherwise'],implode(' · ',array_map(static fn(array $d): string=>date_short($d['date'],$t).' '.$d['can'].'/'.$count.($count>$d['total']?', '.sprintf($t['openShort'],$count-$d['total']):''),$rest)));
     echo '</p><p class="verdict-sub">'.h(implode(' ',$parts));
     $comments=count(array_filter($voters,static fn(array $v): bool=>($v['comment']??'')!==''));
     if ($comments) echo ' <strong>· '.h(counted($comments,$t['commentNotes'])).'</strong>';
@@ -756,6 +759,6 @@ $field=static fn(string $name, string $stored): string => $editFailed&&is_string
 </section></div>
 <?php endif; ?>
 <script type="application/json" id="poll-data"><?=poll_data($poll,$settings,$existing,(bool)$showSaved)?></script>
-<?php endif; ?></main><footer>NoxPoll <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
-<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+<?php endif; ?></main><nav class="legal-fallback" aria-label="<?=h($t['footerInfo'])?>"><a href="<?=h($imprintUrl)?>"><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>"><?=h($t['menuPrivacy'])?></a></nav><footer>NoxPoll <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
+<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','confirmedMin','openShort','openMax','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

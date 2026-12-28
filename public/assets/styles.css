@@ -45,7 +45,7 @@
 .info-page h2{font-size:1.2rem}
 .info-page li{margin-bottom:12px;line-height:1.55}
 footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;color:var(--muted);font-size:.82rem}
-.footer-links{display:flex;gap:14px}
+.footer-links{display:flex;gap:14px}.legal-fallback{display:flex;justify-content:center;gap:16px;padding:8px 20px;font-size:.82rem}
 
 /* Create and poll pages (docs/UI_DESIGN.md) */
 :root{--yes-bg:#d9f5e8;--yes-ink:#136744;--maybe-bg:#fff0c6;--maybe-ink:#79540b;--no-bg:#fce9e6;--no-ink:#962c26;--online:#2f6fd0;--online-bg:#e0ecfc;--online-ink:#1b4f9c}
