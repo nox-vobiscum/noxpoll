@@ -189,8 +189,11 @@ def assert_matrix_row(page, name, choices):
     assert re.search(pattern, page), f'Expected matrix row {name!r} {choices!r}'
 
 def assert_counts(page, *expected):
-    """Result counts per date ("can attend/answered"), independent of the ranked row order."""
-    found = dict(re.findall(r'<span class="count" data-count-for="([^"]+)">([^<]+)</span>', page))
+    """Result counts per date ("can attend/answered"); the rows are rendered chronologically."""
+    pairs = re.findall(r'<span class="count" data-count-for="([^"]+)">([^<]+)</span>', page)
+    assert [date for date, _ in pairs] == sorted(date for date, _ in pairs), pairs
+    assert re.findall(r'data-view="(\w+)" aria-pressed="(\w+)"', page) in ([], [('date', 'true'), ('best', 'false'), ('cal', 'false')])
+    found = dict(pairs)
     assert [found[date] for date in sorted(found)] == list(expected), found
 
 if __name__ == '__main__':

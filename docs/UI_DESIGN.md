@@ -21,7 +21,7 @@ The mockups do not show everything. The demo controls in the intro line of the p
 
 - Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
 - Footer "NoxPoll · Facilitator Toolbox" with the FAQ and About links.
-- Inviting hero on the create page: eyebrow "THE FACILITATOR TOOLBOX", headline and lead as they are.
+- Inviting hero on the create page: headline and lead as they are, no eyebrow line above them.
 - No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
 
@@ -50,12 +50,12 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 ### "Vote now" card (left)
 
 - The name field sits at the top, prefilled when this browser already voted (editable). Next to it: "Who has to attend?" (chips, with chevron).
-- Views: **Best first** (default), **Chronological**, **Calendar**.
+- Views in this order: **Chronological** (default, also without JavaScript), **Best first**, **Calendar**.
 - One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
 - The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
 - A second click on the chosen answer takes it back.
 - "Online" says *how*, "If needed" says *whether*: they combine. Choosing online on an open or declined date also sets Yes. "No" switches online off. On a host's online-only day the ring is fixed.
-- Rows keep their place while answering. They re-sort on save or when the attendance filter changes, with a visible movement.
+- Rows keep their place while answering. Only Best first re-sorts, when the attendance filter changes, with a visible movement. Saving reloads the page in the default view.
 - Keyboard: J = yes, W = if needed, N = no, O = online.
 - Below the list: comment (optional, max 200, visible to everyone), "× N open to 'No'" (only while some are answered and some open), save button.
 
@@ -79,6 +79,11 @@ Both are secondary, also for the host, and must not push result or board down.
 - No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
 - The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
 - At 1366x650 the board fits for host and participant alike (10 dates, 12 responses).
+
+### Desktop spacing
+
+- On the desktop the page gets room below the header and the result field (verdict) is the most generous element: large headline and dots, clear distance to the board.
+- Spacing follows the window height: up to 700px compact enough that a 10-date board still fits a 650px window, above 700px more air, above 960px generous. Widths below the desktop breakpoints are unaffected.
 
 ## Ranking
 

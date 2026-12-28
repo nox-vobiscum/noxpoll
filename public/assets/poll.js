@@ -13,7 +13,7 @@
   const own = data.voters.find(voter => voter.own) || null;
   const others = data.voters.filter(voter => !voter.own);
   const required = new Set();
-  let view = 'best';
+  let view = 'date';
   const el = (tag, attrs = {}, ...kids) => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) if (value !== null && value !== false) node.setAttribute(key, value === true ? '' : value);
@@ -99,7 +99,7 @@
   // Rows keep their place while answering; they are re-ordered on view or filter changes.
   function orderRows() {
     if (!form) return;
-    const order = view === 'date' ? dates : rank(data.voters).ranked.map(day => day.date);
+    const order = view === 'best' ? rank(data.voters).ranked.map(day => day.date) : dates;
     order.forEach(date => $('vote-rows').append(rows.get(date)));
   }
 
@@ -236,7 +236,7 @@
     };
     document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
     // Required radios cannot be focused while the calendar hides them.
-    $('save-button').addEventListener('click', () => { if (view === 'cal' && answered() < dates.length) setView('best'); });
+    $('save-button').addEventListener('click', () => { if (view === 'cal' && answered() < dates.length) setView('date'); });
     $('views').hidden = false;
     if (others.length) {
       $('required-toggle').hidden = false;
