@@ -2,6 +2,23 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## UI redesign on `feature/ui-redesign` (2026-12-28)
+
+**State:** implemented and pushed; not merged into `main` or `develop`, not deployed. Staging and production still serve `e73cd68`. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
+
+- Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording removed.
+- Poll settings (location, "If needed" on/off, "online only", "prefer on site", online-only days), per-answer online flags and comments, ranking rule.
+- Host editing of title, description and location; DE/EN imprint and privacy pages; "back to poll" button on information pages; text limits counted in characters.
+- **Stored fields added, all optional:** poll `location`, `allowMaybe`, `allowOnline`, `preferOnsite`, `onlineDays`; answer `online`, `comment`. Older polls work without conversion.
+
+**Verification (local, 2026-12-28, at `78e99e9`):** PASS for PHP and JavaScript syntax, storage, parallel writes, HTTP smoke, ranking, staging, deploy package and release-policy tests. The two browser checks passed in a headless browser during implementation. NOT RUN: CI, `verify-staging.sh` as a whole, real devices and touch, screen readers, Firefox, Safari, target host.
+
+**Acceptance:** the Product Owner tested functionally on a local machine and was very satisfied, then requested visual corrections and approved the host drawer. No release acceptance and no independent review.
+
+**Desktop fit (headless, 10-date test poll):** fits 1366×650; 25px over at 1343×620; the failed-delete state is much taller. The create page scrolls slightly with 10 dates.
+
+Open follow-ups: [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
+
 ## Menu pilot production update (2026-12-25)
 
 The shared menu, in-place language switching and the visually hidden success status are live on staging and production at `e73cd68`. [The release record](DEPLOYMENT.md#menu-status-release--2026-12-25) owns CI, FTPS and live verification. The iPhone and VoiceOver acceptance applies to the earlier staging build `3b3c1c3`. Approval of the public scheduling pilot remains separate.
@@ -128,6 +145,6 @@ First target: the Product Owner's next **two or three actual scheduling polls**,
 
 ## Document ownership and limits
 
-`README.md` introduces the project; `PRODUCT_VISION.md` owns confirmed product direction; `MVP_001.md` owns first-pilot requirements; `TECHNICAL_DEBT.md` owns risks; `BACKLOG.md` owns future work; `DEPLOYMENT.md` owns workflow/runbook; `POC_001.md` owns historical review evidence. This file records only an as-of snapshot.
+`README.md` introduces the project; `PRODUCT_VISION.md` owns confirmed product direction; `MVP_001.md` owns first-pilot requirements; `TECHNICAL_DEBT.md` owns risks; `BACKLOG.md` owns future work; `DEPLOYMENT.md` owns workflow/runbook; `UI_DESIGN.md` owns page look and behaviour; `POC_001.md` owns historical review evidence. This file records only an as-of snapshot.
 
 This audit covers the **current NoxPoll conversation and accessible repository documents**. It cannot guarantee completeness against every earlier separate chat, uncommitted local change, unretrieved file, or uninspected GitHub Actions/environment setting. Report such gaps rather than inventing them.

@@ -15,13 +15,13 @@ Internal product direction: **“Best of all worlds, sharply consolidated.”** 
 
 ### Product identity
 
-NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/noxpoll`. The local development directory remains `D:\dev\noxpoll`.
+NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/noxpoll`. Development runs in a Linux (WSL) checkout; see the [contributor workflow](BRIEFING.md#current-development-workflow).
 
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
 - **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). Logo and public tagline remain open.
-- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the current POC's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
+- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the application's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
 
@@ -134,7 +134,7 @@ The three proposal modes are a **confirmed product decision**. The default mode 
 
 The items above establish **product intent**, not a complete acceptance test or a signed-off implementation backlog. Exact poll lifecycle states, default settings, scheduling UX, duplicate participation behavior, edit-link handling, retention, deadlines and the treatment of changes after votes exist require further decisions.
 
-A local date-only scheduling POC now exists as an experimental implementation proposed for integration (2026-11-20). It is not the full MVP, a production backend or a public application; see [`POC_001.md`](POC_001.md) and [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
+**Historical snapshot (2026-11-20):** a local date-only scheduling POC existed as an experimental implementation proposed for integration. It was not the full MVP, a production backend or a public application. For today's state see [PROJECT_STATUS.md](PROJECT_STATUS.md); for the original record see [`POC_001.md`](POC_001.md) and [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
 
 ## 6. Multi-question and answer-type expansion — confirmed direction
 
@@ -365,3 +365,11 @@ Design remains open: schema and transaction boundaries, limiter backend and scop
 **As of 2026-12-08:** Experimental scheduling deployment is live; DEVENV-001 and MVP-001F are closed, and PR #19 integrated closure documentation. General pilot release remains open. See [project status](PROJECT_STATUS.md), [MVP contract](MVP_001.md) and [backlog](BACKLOG.md).
 
 Update this file when product decisions are explicitly accepted or changed. Do not reinterpret proposals as commitments, and do not duplicate the same specification in the README or developer briefing.
+
+## 18. PO decisions — 2026-12-28 UI redesign
+
+- The create and poll page design is accepted as the first implementation step. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour, answer settings, "online only", comments and the ranking rule; implementation state is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- The application no longer calls itself a POC. A later live-poll feature may be labelled as a proof of concept again.
+- The host may edit title, description and location. Editing dates is not decided and awaits a design discussion.
+- Login-free basic use remains unrestricted. Optional Google sign-in with Drive is a much later possibility that only makes handling easier.
+- Deferred follow-ups (shared footer, contact address, legal review) are tracked in [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).

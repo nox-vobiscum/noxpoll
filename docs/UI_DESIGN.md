@@ -1,6 +1,6 @@
 # NoxPoll — UI design: create, vote and results
 
-**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
+**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. Implemented on `feature/ui-redesign`, not deployed ([status](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28)). This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
 
 ## Reference mockups
 
@@ -14,6 +14,8 @@ Static, self-contained previews with sample data. Open them from a checkout in a
 | [mockups/preview.html](mockups/preview.html) | Viewport switcher (390 / 820 / 1280 / 1720 px) |
 
 `mockups/base.css` is a frozen copy of the application stylesheet, so later application changes do not alter the previews. The mockups use inline styles and scripts; the application must not (CSP).
+
+The mockups are versioned here on the Product Owner's instruction of 2026-12-28. This deviates from the preview rule (P-017) of the unreleased shared standard, which keeps previews outside project repositories.
 
 The mockups do not show everything. The demo controls in the intro line of the poll page stand in for host settings.
 
@@ -35,7 +37,7 @@ With up to 10 dates the poll page fits a 1366×650 viewport without page scrolli
    - "Allow 'If needed' as an answer" (default on)
    - "Participants may answer 'online only'" (default off)
      - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
-2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past.
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past (current behaviour; the 2026-12-08 [date decision](PRODUCT_VISION.md#16-po-decisions--2026-12-08-public-pilot-review) allows past dates and is still open, NP-009).
    - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
 - Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
 
@@ -93,7 +95,7 @@ Both are secondary, also for the host, and must not push result or board down.
 
 ### Imprint and privacy
 
-- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only, not in the footer.
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only. A shared footer that also carries them is planned, not built ([BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)).
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 

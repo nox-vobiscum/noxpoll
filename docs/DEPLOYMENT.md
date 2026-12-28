@@ -2,6 +2,8 @@
 
 **Current checkpoint (2026-12-25).** Staging and production serve `e73cd68698d24fce05538825e792b66742114f69`. This updates the deployed scheduling prototype. Public-pilot release gates remain open.
 
+The redesign on `feature/ui-redesign` is not part of this revision. It needs no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
 ## Menu status release — 2026-12-25
 
 - [PR #27](https://github.com/nox-vobiscum/noxpoll/pull/27) changes one runtime file, `public/assets/styles.css`. A successful in-place language change leaves a visually hidden polite live-region message. Errors remain visible in the menu.
@@ -67,7 +69,7 @@ The [staging workflow](../.github/workflows/staging.yml) checks out the exact pu
 bash tools/deploy/verify-staging.sh /path/to/new/output-directory
 ```
 
-The preflight runs syntax, storage, HTTP, staging and release-policy checks. It builds the allowlisted runtime package and lists the SHA-256 digest of each packaged file. The current staging candidate packages 12 files, including the approved logo and icons. The workflow has read-only repository access. This verification-only version reads no FTPS secrets, does not use a deployment environment, and contains no transfer step. `NOXPOLL_STAGING_DEPLOY_ENABLED` is reserved for the separate activation step and cannot enable a transfer in this version. Authorize the first push for GitHub execution and approve any future transfer separately.
+The preflight runs syntax, storage, HTTP, staging and release-policy checks. It builds the allowlisted runtime package and lists the SHA-256 digest of each packaged file. The candidate of 2026-12-23 packaged 12 files, including the approved logo and icons; [package.sh](../tools/deploy/package.sh) owns the current list. The workflow has read-only repository access. This verification-only version reads no FTPS secrets, does not use a deployment environment, and contains no transfer step. `NOXPOLL_STAGING_DEPLOY_ENABLED` is reserved for the separate activation step and cannot enable a transfer in this version. Authorize the first push for GitHub execution and approve any future transfer separately.
 
 ## Target environment strategy — PO direction 2026-12-08
 

@@ -4,6 +4,16 @@
 
 This register captures technical and operational risk without turning deferred product features into defects. A new increment must review affected entries and update status in the same reviewed change.
 
+## 2026-12-28 UI redesign (not deployed)
+
+Applies to `feature/ui-redesign`; the rows below keep their history.
+
+- **TD-002:** DE/EN imprint and privacy pages now exist in the code. Not covered or unverified: legal basis beyond hosting and email, PHP error-log location and retention, host-internal logs, backup retention, data-processing agreement, the staging site (its session cookie is named differently from the one in the privacy text) and self-service deletion of one's own answer. The Product Owner accepts smaller gaps for now (BACKLOG NP-003a).
+- **TD-009:** two browser checks (`tests/menu_browser.mjs`, `tests/language_browser.mjs`) exist but are not part of CI and are no accessibility suite. Real devices, touch, screen readers, Firefox and Safari are unverified for the new pages.
+- **TD-011:** unchanged. The server and calendar still reject past dates, contrary to the 2026-12-08 date decision.
+- **TD-014 (new, maintenance):** the ranking rule exists twice, in `src/store.php` and `public/assets/rank.js`; `tests/test_ranking.py` guards agreement. Change both together.
+- **Review:** no independent review of the redesign, host editing or legal pages is recorded; decide before release.
+
 ## 2026-12-08 pilot review disposition
 
 General gates remain open, not silently waived. STORAGE-001/CAPACITY-001 (BACKLOG.md) will assess TD-001/003/008 and relevant backup/security obligations against actual pilot use and selected storage. Existing JSON-specific tests remain applicable to the current implementation; if architecture changes, verify equivalent integrity, concurrency, recovery, authorization and privacy behavior on the selected backend rather than preserving obsolete mechanisms. TD-002/005/007 retain applicable legal, retention, logging and isolation questions; no reopening of accepted MVP-001F package absent changed controls or evidence. TD-011 has a confirmed product decision, not a verified fix. TD-009 remains a release gate on the intended pilot UI. No new infrastructure investigation, load test or production probe authorized by this record.
