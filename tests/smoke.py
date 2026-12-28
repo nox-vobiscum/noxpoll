@@ -91,12 +91,18 @@ def assert_http_cookie(headers, name):
     assert not cookie['secure'], f'{name}: Secure must be absent on local HTTP'
     assert cookie['path']=='/', f'{name}: expected cookie path /'
 
+def share_fields_of(page):
+    """Participant link from the title row, private host link from the host drawer."""
+    participant=re.findall(r'<details class="copy-link main-action">.*?<input readonly value="([^"]+)"',page,re.DOTALL)
+    section=re.search(r'<section class="host-links">(.*?)</section>',page,re.DOTALL)
+    assert section and len(participant)==1, 'Expected participant link and host share section'
+    host_link=re.findall(r'<input readonly value="([^"]+)"',section.group(1))
+    assert len(host_link)==1, 'Expected one private host link field'
+    return [html.unescape(participant[0]),html.unescape(host_link[0])]
+
 def assert_share_origin(page, origin, poll_id, token):
     """Check the actual two absolute share fields, not relative navigation links."""
-    section=re.search(r'<section class="surface host-links">(.*?)</section>',page,re.DOTALL)
-    assert section, 'Expected host share section'
-    fields=[html.unescape(value) for value in re.findall(r'<input readonly value="([^"]+)"',section.group(1))]
-    assert len(fields)==2, 'Expected participant and management share fields'
+    fields=share_fields_of(page)
     expected=origin+poll_path(poll_id)
     assert fields[0]==expected, 'Participant share URL must have the exact expected origin and path'
     assert fields[1]==expected+'?'+urllib.parse.urlencode({'manage':token}), 'Management share URL must have the exact expected origin, path and token'
@@ -306,10 +312,7 @@ if __name__ == '__main__':
         assert re.fullmatch(r'[A-Za-z0-9_-]{8}',pid)
         assert urllib.parse.urlsplit(url).path==poll_path(pid)
         assert query['created']==['1'] and len(token)==48 and re.fullmatch(r'[a-f0-9]{48}',token)
-        share_section=re.search(r'<section class="surface host-links">(.*?)</section>',page,re.DOTALL)
-        assert share_section
-        share_fields=re.findall(r'<input readonly value="([^"]+)"',share_section.group(1))
-        share_urls=[html.unescape(field) for field in share_fields]
+        share_urls=share_fields_of(page)
         assert len(share_urls)==2
         participant_share=urllib.parse.urlsplit(share_urls[0])
         management_share=urllib.parse.urlsplit(share_urls[1])
@@ -506,10 +509,8 @@ if __name__ == '__main__':
         survivor_page,_=post(survivor_guest,poll_path(survivor_id),{'csrf':csrf(survivor_page),'action':'vote','name':'Casey','vote[2030-06-05]':'yes'})
         # NP-011: exactly one participant uses the singular form in both languages.
         assert_contains(survivor_page, '◎ <span data-count="1" data-forms="people">1 Person</span></span>')
-        assert_contains(survivor_page, '<p data-count="1" data-forms="people">1 Person</p>')
         survivor_page_en,_=get(client(),poll_url(survivor_id,lang='en'))
         assert_contains(survivor_page_en, '◎ <span data-count="1" data-forms="people">1 person</span></span>')
-        assert_contains(survivor_page_en, '<p data-count="1" data-forms="people">1 person</p>')
         assert '1 people' not in survivor_page_en and '1 Personen' not in survivor_page
 
         host_poll_url=poll_url(pid,manage=token,lang='de')

@@ -67,6 +67,19 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 - Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
 - Clicking a name means "has to attend". Comments are listed below the table with the name.
 
+### Sharing and administration
+
+Both are secondary, also for the host, and must not push result or board down.
+
+- Only sharing stays on the page: **Copy participant link** as a small action in the poll title row, for everyone. There is no share block below the board.
+- All host administration lives in a side drawer, the Facilitator Toolbox pattern (Planning Poker round history, EasyTimer Facilitator Panel): private host link with its keep-it-safe warning and copy, close/reopen, delete with `DELETE` confirmation.
+- From 1000 px wide the drawer opens from an edge tab on the right ("Manage"), which does not cover content; below that from a header button. Scrim, rounded left corners, heading, close button; Escape and scrim close it; focus moves in and back; modal dialog.
+- Right after creation a small filled hint in the title row says "Poll created — save your host link now" and opens the drawer. A failed host action reopens the drawer with its message.
+- Without JavaScript the same controls are rendered below the board. The delete page of an expired poll is unchanged.
+- No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
+- The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
+- At 1366x650 the board fits for host and participant alike (10 dates, 12 responses).
+
 ## Ranking
 
 Compare dates in this order; dates equal in all of them share first place.

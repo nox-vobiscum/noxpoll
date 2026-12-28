@@ -15,8 +15,43 @@ setTheme(allowedThemes.includes(localStorage.getItem('noxpoll-theme')) ? localSt
 document.querySelectorAll('[data-theme-option]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeOption)));
 document.querySelectorAll('.copy-btn').forEach(button => button.addEventListener('click', async () => {
   const input = button.parentElement.querySelector('input'); const icon = button.querySelector('.copy-icon'); const label = button.querySelector('[data-i18n]');
-  try { await navigator.clipboard.writeText(input.value); icon.textContent = '✓'; label.textContent = copy.copied; setTimeout(() => { icon.textContent = '⧉'; label.textContent = copy.copy; }, 2000); } catch { input.select(); }
+  try { await navigator.clipboard.writeText(input.value); icon.textContent = '✓'; label.textContent = copy.copied; setTimeout(() => { icon.textContent = '⧉'; label.textContent = copy[label.dataset.i18n]; }, 2000); } catch { input.select(); }
 }));
+
+// Small "copy link" actions: with JavaScript one click copies; without it, or if the clipboard
+// refuses, the disclosure opens and shows the link.
+document.querySelectorAll('details.copy-link').forEach(box => box.querySelector('summary').addEventListener('click', async event => {
+  if (box.open) return;
+  event.preventDefault();
+  const input = box.querySelector('input'); const label = box.querySelector('[data-i18n]');
+  try { await navigator.clipboard.writeText(input.value); label.textContent = '✓ ' + copy.copied; setTimeout(() => { label.textContent = copy[label.dataset.i18n]; }, 2000); }
+  catch { box.open = true; input.select(); }
+}));
+// Host drawer. Without JavaScript the same controls sit in the page below the board.
+const drawer = document.getElementById('manage-drawer');
+if (drawer) {
+  const panel = drawer.querySelector('.manage-panel'), closer = drawer.querySelector('.manage-close');
+  const openers = [...document.querySelectorAll('[data-open-manage]')];
+  const rest = () => [...document.body.children].filter(node => node !== drawer && node.tagName !== 'SCRIPT');
+  let origin = null;
+  const setOpen = (open, from) => {
+    drawer.hidden = !open;
+    rest().forEach(node => { node.inert = open; });
+    openers.forEach(opener => opener.hasAttribute('aria-expanded') && opener.setAttribute('aria-expanded', String(open)));
+    if (open) { origin = from || null; closer.focus(); return; }
+    const back = origin && origin.getClientRects().length ? origin : openers.find(opener => opener.getClientRects().length);
+    back?.focus();
+  };
+  document.body.append(drawer);
+  drawer.classList.add('is-drawer'); drawer.hidden = true;
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
+  closer.hidden = false;
+  openers.forEach(opener => { opener.hidden = false; opener.addEventListener('click', event => { event.preventDefault(); setOpen(true, opener); }); });
+  closer.addEventListener('click', () => setOpen(false));
+  drawer.querySelector('.manage-scrim').addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) setOpen(false); });
+  if (drawer.dataset.open) setOpen(true);
+}
 
 const picker = document.getElementById('calendar-grid');
 if (picker) {
