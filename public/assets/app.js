@@ -53,6 +53,29 @@ if (drawer) {
   if (drawer.dataset.open) setOpen(true);
 }
 
+// Back from the info pages. sessionStorage keeps the full address (a host keeps host rights) in this
+// tab only, so a manage link never appears in server-rendered info pages.
+const session = {
+  get(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch {} },
+  remove(key) { try { sessionStorage.removeItem(key); } catch {} }
+};
+const viewing = document.querySelector('.poll-heading') ? 'poll' : document.getElementById('create-form') ? 'create' : null;
+if (viewing) {
+  const url = new URL(location.href);
+  if (url.searchParams.has('created')) session.remove('noxpoll-draft'); // the poll exists now
+  url.searchParams.delete('created'); url.searchParams.delete('saved');
+  session.set('noxpoll-back', { kind: viewing, url: url.pathname + url.search });
+}
+const backLink = document.getElementById('back-link');
+const back = backLink && session.get('noxpoll-back');
+if (back && typeof back.url === 'string' && /^\/(?!\/)/.test(back.url)) {
+  backLink.dataset.i18n = back.kind === 'create' ? 'backToCreate' : 'backToPoll';
+  backLink.textContent = copy[backLink.dataset.i18n];
+  backLink.setAttribute('href', withLanguage(back.url, lang));
+  backLink.hidden = false;
+}
+
 const picker = document.getElementById('calendar-grid');
 if (picker) {
   const byId = id => document.getElementById(id);
@@ -143,17 +166,37 @@ if (picker) {
     const months = sorted.reduce((map, key) => map.set(key.slice(0, 7), [...(map.get(key.slice(0, 7)) || []), key]), new Map());
     byId('selected-dates').replaceChildren(...[...months.values()].map(keys => make('div', { className: 'month-row' },
       make('b', {}, copy.shortMonths[fromKey(keys[0]).getMonth()]), make('div', {}, ...keys.map(chip)))));
-    mark(); status();
+    mark(); status(); saveDraft();
   }
+  const form = byId('create-form');
+  const TEXTS = ['title', 'description', 'location'], SWITCHES = ['allow_maybe', 'allow_online', 'prefer_onsite'];
+  function saveDraft() {
+    session.set('noxpoll-draft', {
+      texts: Object.fromEntries(TEXTS.map(name => [name, form.elements[name].value])),
+      switches: Object.fromEntries(SWITCHES.map(name => [name, form.elements[name].checked])),
+      dates: [...selected], online: [...onlineDays], page
+    });
+  }
+  function restoreDraft() {
+    const draft = session.get('noxpoll-draft');
+    if (!draft) return;
+    TEXTS.forEach(name => { if (typeof draft.texts?.[name] === 'string') form.elements[name].value = draft.texts[name]; });
+    SWITCHES.forEach(name => { if (typeof draft.switches?.[name] === 'boolean') form.elements[name].checked = draft.switches[name]; });
+    (Array.isArray(draft.dates) ? draft.dates : []).filter(key => key >= today).slice(0, 24).forEach(key => selected.add(key));
+    (Array.isArray(draft.online) ? draft.online : []).filter(key => selected.has(key)).forEach(key => onlineDays.add(key));
+    if (Number.isInteger(draft.page) && draft.page > 0) page = draft.page;
+  }
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
   const online = byId('allow-online'), preferRow = byId('prefer-row'), info = byId('prefer-info'), help = byId('prefer-help');
   const showPrefer = () => { preferRow.hidden = !online.checked; if (!online.checked) { help.hidden = true; info.setAttribute('aria-expanded', 'false'); } };
   online.addEventListener('change', showPrefer);
   info.addEventListener('click', () => { help.hidden = !help.hidden; info.setAttribute('aria-expanded', String(!help.hidden)); });
   title.addEventListener('input', status);
-  previous.addEventListener('click', () => { page--; render(); });
-  byId('cal-next').addEventListener('click', () => { page++; render(); });
+  previous.addEventListener('click', () => { page--; render(); saveDraft(); });
+  byId('cal-next').addEventListener('click', () => { page++; render(); saveDraft(); });
   document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); update(); });
-  showPrefer(); render(); update();
+  restoreDraft(); showPrefer(); render(); update();
 }
 
 // Language switch without reload. All texts come from the PHP dictionary through explicit targets.

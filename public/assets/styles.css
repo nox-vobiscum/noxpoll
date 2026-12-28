@@ -337,3 +337,4 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 @media(min-width:1000px) and (min-height:961px) and (not (pointer:coarse)){
 .vote-row{min-height:39px}.answer>span{height:31px}.results-matrix td{padding-block:5px}.vote-footer input,.vote-footer .primary,.fill-no{min-height:40px}
 }
+.back-row{margin:0 0 16px}.back-row a[hidden]{display:none}

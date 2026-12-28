@@ -235,6 +235,7 @@ if __name__ == '__main__':
         assert 'href="/?page=faq&amp;lang=en#retention"' in home_en
         faq_de,_=get(client(),'/?page=faq&lang=de')
         assert_contains(faq_de,'Häufige Fragen')
+        assert re.search(r'<a [^>]*id="back-link"[^>]* hidden>',faq_de), 'Nothing viewed yet, so there is nothing to go back to'
         for phrase in ('180 Tage nach ihrer Erstellung','30 Tage nach dem Schließen','Mehrfaches Schließen verlängert die Frist nicht','Wiederöffnen setzt die ursprüngliche Frist nicht zurück','vertraulichen Verwaltungslink','sofort unzugänglich','UTC (Weltzeit)','nicht garantiert genau um Mitternacht','Sicherungskopien'):
             assert_contains(faq_de,phrase)
         faq_en,_=get(client(),'/?page=faq&lang=en')
@@ -326,6 +327,9 @@ if __name__ == '__main__':
         assert f'href="{poll_url(pid)}"' in page
         assert f'href="{poll_path(pid)}?manage={token}&amp;created=1&amp;lang=en"' in page
         assert 'class="retention-info-link"' in page
+        # Info pages lead back to the last viewed poll; the server-side fallback never carries the manage token.
+        back_page,_=get(host,'/?page=faq&lang=de')
+        assert f'id="back-link" href="{poll_path(pid)}?lang=de"' in back_page and token not in back_page
         assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
         info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
         assert info_destinations

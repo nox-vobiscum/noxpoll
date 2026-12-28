@@ -258,12 +258,12 @@ $copy['en'] += [
  'longDays'=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
 ];
 $copy['de'] = array_replace($copy['de'], [
- 'laneIfNeeded'=>'Notfalls','copyLink'=>'Teilnahme-Link kopieren','saveHostHint'=>'Jetzt Host-Link sichern','closeDrawer'=>'Schließen','manageShort'=>'Verwalten','createdState'=>'Umfrage erstellt',
+ 'laneIfNeeded'=>'Notfalls','copyLink'=>'Teilnahme-Link kopieren','saveHostHint'=>'Jetzt Host-Link sichern','closeDrawer'=>'Schließen','manageShort'=>'Verwalten','createdState'=>'Umfrage erstellt','backToPoll'=>'← Zurück zur Umfrage','backToCreate'=>'← Zurück zur neuen Umfrage',
  'saved'=>'Deine Antworten wurden gespeichert. In diesem Browser kannst du sie ändern.',
  'visibilityNotice'=>'Dein Name und deine Antworten sind für alle sichtbar, die den (weiterleitbaren) Teilnahme-Link haben.',
 ]);
 $copy['en'] = array_replace($copy['en'], [
- 'laneIfNeeded'=>'If needed','copyLink'=>'Copy participant link','saveHostHint'=>'Save your host link now','closeDrawer'=>'Close','manageShort'=>'Manage','createdState'=>'Poll created',
+ 'laneIfNeeded'=>'If needed','copyLink'=>'Copy participant link','saveHostHint'=>'Save your host link now','closeDrawer'=>'Close','manageShort'=>'Manage','createdState'=>'Poll created','backToPoll'=>'← Back to the poll','backToCreate'=>'← Back to your new poll',
  'saved'=>'Your responses were saved. You can change them in this browser.',
  'visibilityNotice'=>'Your name and answers will be visible to anyone with the participant link (which can be forwarded).',
 ]);
@@ -361,6 +361,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                 throw new DomainException($t['deleteInvalid']);
             }
             delete_poll($pollId,$manage);
+            unset($_SESSION['back']);
             $_SESSION['deleted_flash']=$language;
             move($language==='en'?'/?lang=en':'/');
         }
@@ -480,6 +481,11 @@ function poll_data(array $poll, array $settings, ?array $existing, bool $saved):
 $settings=$poll?poll_settings($poll):null;
 $ranking=$poll&&$poll['dates']?rank_dates($poll):null;
 $wide=(!$pollId&&$infoPage===''&&!$invalidInfoPage)||$poll!==null;
+// Info pages lead back to the last viewed poll or to the create page. This fallback without JavaScript never holds a manage token.
+if ($_SERVER['REQUEST_METHOD']==='GET' && $infoPage==='' && !$invalidInfoPage) {
+    if ($poll) $_SESSION['back']=['kind'=>'poll','url'=>poll_path($pollId)];
+    elseif ($pollId==='') $_SESSION['back']=['kind'=>'create','url'=>'/'];
+}
 $deletedMessage=null;
 if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['deleted_flash'])) {
     $flashLanguage=$_SESSION['deleted_flash'];
@@ -542,6 +548,9 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <?php if($staging): ?><div class="staging-notice"><strong>STAGING</strong> · <span<?=ti('stagingNotice')?>><?=h($t['stagingNotice'])?></span></div><?php endif; ?>
 <main id="main" class="main<?=$wide?' wide':''?>">
 <?php if($error): ?><div role="alert" class="alert"<?=$errorKey!==''?ti($errorKey):''?>><?=h($error)?></div><?php endif; ?>
+<?php if($infoPage!==''): $back=is_array($_SESSION['back']??null)?$_SESSION['back']:null; $backKey=($back['kind']??'poll')==='create'?'backToCreate':'backToPoll'; ?>
+<p class="back-row"><a class="primary link-btn" id="back-link" href="<?=h(($back['url']??'/').'?lang='.$language)?>" data-lang-href<?=ti($backKey)?><?=$back?'':' hidden'?>><?=h($t[$backKey])?></a></p>
+<?php endif; ?>
 <?php if($infoPage==='faq'): ?>
 <article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
 <?php elseif($infoPage==='about'): ?>
@@ -615,5 +624,5 @@ foreach($poll['dates'] as $date): $day=$days[$date]; $net=$day['net']; $own=$exi
 <?php endif; ?>
 <script type="application/json" id="poll-data"><?=poll_data($poll,$settings,$existing,(bool)$showSaved)?></script>
 <?php endif; ?></main><footer>NoxPoll · Facilitator Toolbox <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
-<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

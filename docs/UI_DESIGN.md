@@ -85,6 +85,12 @@ Both are secondary, also for the host, and must not push result or board down.
 - On the desktop the page gets room below the header and the result field (verdict) is the most generous element: large headline and dots, clear distance to the board.
 - Spacing follows the window height: up to 700px compact enough that a 10-date board still fits a 650px window, above 700px more air, above 960px generous. Widths below the desktop breakpoints are unaffected.
 
+### Back from the info pages
+
+- FAQ, About and later info pages (imprint and so on) show a clearly visible button at the top: back to the last viewed poll, or back to the new poll when the visitor came from the create page. It stays while moving between info pages and follows the language switch.
+- The create page keeps everything entered (title, description, location, switches, dates, online days) in sessionStorage and restores it. The draft is dropped once the poll is created.
+- The button target lives in sessionStorage of the tab, so a host returns with host rights. The manage token never appears in server-rendered info pages. Without JavaScript the server session offers the way back without the token.
+
 ## Ranking
 
 Compare dates in this order; dates equal in all of them share first place.
