@@ -310,6 +310,8 @@ try {
     }
     await open('/?lang=de');
     assert.equal(await visible('.tbx-legal'), true, 'the footer carries the legal links with and without scripts');
+    const footerTabs = await evaluate("[...document.querySelectorAll('footer.tbx a[target=_blank]')].map(link => [link.href, link.relList.contains('noopener'), link.relList.contains('noreferrer')])");
+    assert.deepEqual(footerTabs, [['https://easytimer.at/', true, true], ['https://planning-poker.at/', true, true], ['https://rolandseper.at/', true, true], ['https://rbsnet.at/', true, true]]);
     pass('Imprint and privacy are reachable by keyboard without JavaScript, in both languages, without a token; they stay visible with JavaScript');
 
     // --- 7. Poll page: open answers, attendance filter focus, comment notice -------------------------------------------------------

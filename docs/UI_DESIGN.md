@@ -20,7 +20,7 @@ The two current mockups are static, self-contained snapshots generated from the 
 ## Frame (keep as live on noxpoll.at)
 
 - Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
-- Shared Toolbox footer (PO decision 2026-12-28): "Toolbox:" with easyTimer, NoxPoll and Planning Poker (favicons, grey until hover, current app in accent colour), then credit, Imprint and Privacy. One line on wide screens; on phones the label is dropped and the footer uses two to three short lines. The heart is a Unicode character in the text colour. FAQ and About are in the menu only. The name "Facilitator Toolbox" is not shown.
+- Shared Toolbox footer (PO decision 2026-12-28): "Toolbox:" with easyTimer, NoxPoll and Planning Poker (favicons, grey until hover, current app in accent colour), then credit, Imprint and Privacy. One line on wide screens; on phones the label is dropped and the footer uses two to three short lines. The heart is a Unicode character in the text colour. FAQ and About are in the menu only. The name "Facilitator Toolbox" is not shown. Links to the other two apps and the two external credit sites open in a new tab. Internal links stay in the current tab.
 - Inviting hero on the create page: headline and lead as they are, no eyebrow line above them.
 - No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
