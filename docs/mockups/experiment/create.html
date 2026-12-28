@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="de" data-theme="system">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiment · Neue Umfrage · NoxPoll</title>
+<!-- Design experiment only, not application code. The fallback mockups live one folder up. -->
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+.create{display:grid;grid-template-columns:minmax(0,1fr);padding:0;margin:0;overflow:hidden}
+.col{padding:14px 18px;min-width:0}
+.col+.col{border-top:1px solid var(--border)}
+.num.done{background:var(--accent);color:var(--on-accent)}
+/* Quiet fields: the title reads like the headline it will become. */
+.field{width:100%;border:0;border-bottom:2px solid var(--border);background:transparent;color:var(--text);padding:6px 0;margin-bottom:12px;outline:0}
+.field:focus{border-color:var(--accent)}
+.field.title-field{font-size:1.3rem;font-weight:750;letter-spacing:-.03em}
+textarea.field{resize:vertical;font-size:.88rem}
+.switch{display:flex;align-items:center;gap:10px;font-size:.85rem;font-weight:600;cursor:pointer;min-height:32px}
+.switch input{appearance:none;width:36px;height:20px;border-radius:20px;background:var(--border);position:relative;margin:0;flex:none;cursor:pointer;transition:background .15s}
+.switch input::after{content:"";position:absolute;width:16px;height:16px;top:2px;left:2px;border-radius:50%;background:var(--surface);transition:transform .15s}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{transform:translateX(16px)}
+/* Calendar: paint with the mouse; neighbouring days join into one shape. */
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.cal-head strong{font-size:.9rem}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:3px;user-select:none}
+.cal button{border:0;background:transparent;color:var(--text);height:34px;font-size:.84rem;padding:0;position:relative}
+.cal .wd{font-size:.7rem;font-weight:700;color:var(--muted);height:24px;border-radius:6px}
+.cal .wd:hover{background:var(--selected);color:var(--accent)}
+.cal .d{border-radius:9px}
+.cal .d:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.cal .d:disabled{opacity:.25}
+.cal .d.alt{background:color-mix(in srgb,var(--border) 16%,transparent);border-radius:0}
+.cal .d[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:750;border-radius:9px}
+.cal .d.join-left{border-top-left-radius:0;border-bottom-left-radius:0}
+.cal .d.join-right{border-top-right-radius:0;border-bottom-right-radius:0}
+.cal .d small{position:absolute;left:0;right:0;bottom:1px;font-size:.56rem;font-weight:700;text-transform:uppercase;line-height:1;opacity:.75}
+.cal .d:has(small){padding-bottom:8px}
+.tip{font-size:.72rem;color:var(--muted);margin:6px 0 0}
+/* Selection grouped by month. */
+.picked{margin-top:8px;border-top:1px solid var(--border);padding-top:6px;min-height:64px}
+.month-row{display:flex;gap:8px;align-items:baseline;margin-bottom:3px}
+.month-row b{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);width:30px;flex:none}
+.month-row div{display:flex;flex-wrap:wrap;gap:3px}
+.pill{display:inline-flex;border-radius:6px;background:var(--selected);overflow:hidden}
+.pill button{border:0;background:none;color:var(--text);font-size:.75rem;padding:2px 7px;min-height:24px}
+.pill button:first-child:hover,.pill button:first-child:focus-visible{text-decoration:line-through;color:var(--error)}
+.pill .ring{border-left:1px solid var(--surface);color:var(--online-ink);font-weight:750}
+.pill.net{background:var(--online-bg)}.pill .ring[aria-pressed="true"]{background:var(--online-ink);color:var(--surface)}
+.cal .d.net[aria-pressed="true"]{background:var(--online-ink);color:var(--surface)}
+/* Online options. */
+.where-field{font-size:.92rem}
+.sub-option{margin-left:46px;display:flex;align-items:center;gap:6px}.sub-option[hidden],.help[hidden]{display:none}
+.info{width:24px;height:24px;flex:none;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--accent);font:italic 700 .85rem Georgia,serif;padding:0}
+.info[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.help{margin:2px 0 0 46px;padding:6px 10px;border-radius:8px;background:var(--selected);font-size:.76rem;line-height:1.45}
+.submit{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:8px 18px;border-top:1px solid var(--border);background:var(--light)}
+.submit p{margin:0;font-size:.84rem}
+.submit small{display:block;color:var(--muted);font-size:.76rem}
+.submit p[data-state="missing"]{color:var(--error)}
+.submit .primary{min-height:38px}
+@media(pointer:coarse){.cal button{height:44px}.pill button{min-height:32px;min-width:32px}.info{width:32px;height:32px}}
+@media(min-width:860px){
+  .main{width:min(100% - 40px,980px)}
+  .create{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .col+.col{border-top:0;border-left:1px solid var(--border)}
+  .submit{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<header class="header"><a class="brand" href="create.html"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="7" y="12" width="58" height="53" rx="9"/><path d="M8 26H64M21 6V17M51 6V17"/><path stroke="var(--yes)" d="M15 54V49M21 54V42M27 54V35"/><path stroke-width="6" stroke-linejoin="round" d="M34 45L42 53L55 37"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><nav class="nav"><a href="results.html">Beispiel-Umfrage</a><button type="button" class="round" id="theme" aria-label="Hell oder dunkel">◐</button></nav></header>
+<main class="main">
+  <div class="intro"><h1>Finde einen Termin. Ganz einfach.</h1><p>Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.</p></div>
+  <form class="surface create" id="form" novalidate>
+    <section class="col" aria-labelledby="h-what">
+      <h2 id="h-what"><span class="num" id="n1">1</span>Worum geht es?</h2>
+      <input class="field title-field" id="t" placeholder="Unser nächstes Treffen" aria-label="Titel" maxlength="110">
+      <textarea class="field" rows="3" placeholder="Beschreibung (optional)" aria-label="Beschreibung (optional)" maxlength="800"></textarea>
+      <input class="field where-field" id="where" placeholder="Ort (optional), z. B. Büro Wien oder online" aria-label="Ort (optional)" maxlength="160">
+      <label class="switch"><input type="checkbox" role="switch" checked> „Wenn nötig“ als Antwort erlauben</label>
+      <label class="switch"><input type="checkbox" role="switch" id="allow-online"> Teilnehmende dürfen „nur online“ antworten</label>
+      <div class="sub-option" id="prefer-row" hidden><label class="switch"><input type="checkbox" role="switch" id="prefer"> Vor Ort bevorzugen</label><button type="button" class="info" id="info" aria-expanded="false" aria-controls="help" aria-label="Was bewirkt „Vor Ort bevorzugen“?">i</button></div>
+      <p class="help" id="help" hidden>Beim Vergleich der Termine zählen zwei „nur online“ so viel wie eine Absage. Ohne diese Option zählt „nur online“ als Zusage, und vor Ort entscheidet nur bei Gleichstand. Ein reiner Online-Tag liegt erst vorne, wenn vor Ort mehr Leute fehlen würden.</p>
+    </section>
+    <section class="col" aria-labelledby="h-when">
+      <h2 id="h-when"><span class="num" id="n2">2</span>Welche Tage kommen infrage?</h2>
+      <div class="cal-head"><button type="button" class="round" id="prev" aria-label="Frühere Wochen">‹</button><strong id="range" aria-live="polite"></strong><button type="button" class="round" id="next" aria-label="Spätere Wochen">›</button></div>
+      <div class="cal" id="cal"></div>
+      <p class="tip">Ziehen wählt mehrere Tage. Unten macht ○ aus einem Tag einen reinen Online-Tag.</p>
+      <div class="picked" id="picked"></div>
+    </section>
+    <div class="submit"><p id="status" role="status"></p><button class="primary" type="submit">Umfrage erstellen →</button></div>
+  </form>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n ? n[k] = v : n.setAttribute(k, v); n.append(...kids); return n; };
+const today = new Date(); today.setHours(12,0,0,0);
+const id = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const date = key => new Date(key + 'T12:00:00');
+const fmt = (d, o) => new Intl.DateTimeFormat('de-AT', o).format(d);
+const short = key => fmt(date(key), { weekday: 'short', day: 'numeric', month: 'numeric' });
+const state = { selected: new Set(), remoteDays: new Set(), offset: 0, tried: false };
+let paint = null; // while dragging: { kind, on }
+addEventListener('pointerup', () => { paint = null; });
+
+// Drag painting for mouse and pen; touch and keyboard use a plain click.
+function paintable(button, kind, isOn, set) {
+  let handled = false;
+  button.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.button) return; e.preventDefault(); button.focus(); handled = true; paint = { kind, on: !isOn() }; set(paint.on); });
+  button.addEventListener('pointerenter', () => { if (paint?.kind === kind) set(paint.on); });
+  button.addEventListener('click', e => { if (handled && e.detail) { handled = false; return; } handled = false; set(!isOn()); });
+}
+function choose(key, on) {
+  if (on && state.selected.size >= 24) return;
+  on ? state.selected.add(key) : state.selected.delete(key);
+  if (!on) state.remoteDays.delete(key);
+  refresh();
+}
+function buildCalendar() {
+  const start = new Date(today); start.setDate(start.getDate() - (start.getDay() + 6) % 7 + state.offset * 35);
+  const cal = $('cal'); cal.replaceChildren();
+  ['Mo','Di','Mi','Do','Fr','Sa','So'].forEach((w, col) => {
+    const head = make('button', { type: 'button', className: 'wd', title: `Alle sichtbaren ${w} wählen oder abwählen` }, w);
+    head.addEventListener('click', () => {
+      const days = [...cal.querySelectorAll('.d:not(:disabled)')].filter(b => (date(b.dataset.day).getDay() + 6) % 7 === col).map(b => b.dataset.day);
+      const on = !days.every(d => state.selected.has(d));
+      days.forEach(d => choose(d, on));
+    });
+    cal.append(head);
+  });
+  let last = null;
+  for (let i = 0; i < 35; i++) {
+    const d = new Date(start); d.setDate(d.getDate() + i);
+    const key = id(d), b = make('button', { type: 'button', className: 'd' + (d.getMonth() % 2 ? ' alt' : ''), disabled: key < id(today) }, String(d.getDate()));
+    b.dataset.day = key; b.setAttribute('aria-label', fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }));
+    if (d.getDate() === 1 || i === 0) b.append(make('small', {}, fmt(d, { month: 'short' })));
+    paintable(b, 'day', () => state.selected.has(key), on => choose(key, on));
+    cal.append(b); last = d;
+  }
+  $('range').textContent = `${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  $('prev').disabled = state.offset === 0;
+  refresh();
+}
+// A picked day: the name removes it, the ring makes it an online-only day.
+function pill(d) {
+  const net = state.remoteDays.has(d);
+  const name = make('button', { type: 'button', title: 'Entfernen' }, `${fmt(date(d), { weekday: 'short' }).replace('.', '')} ${date(d).getDate()}`);
+  name.setAttribute('aria-label', `${short(d)} entfernen`); name.addEventListener('click', () => choose(d, false));
+  const ring = make('button', { type: 'button', className: 'ring', title: 'Termin findet nur online statt' }, '○');
+  ring.setAttribute('aria-label', `${short(d)}: Termin findet nur online statt`); ring.setAttribute('aria-pressed', String(net)); ring.dataset.net = d;
+  ring.addEventListener('click', () => { net ? state.remoteDays.delete(d) : state.remoteDays.add(d); refresh(); $('picked').querySelector(`[data-net="${d}"]`).focus(); });
+  return make('span', { className: 'pill' + (net ? ' net' : '') }, name, ring);
+}
+function refresh() {
+  const days = [...state.selected].sort();
+  const cells = [...$('cal').querySelectorAll('.d')];
+  cells.forEach((b, i) => {
+    const on = state.selected.has(b.dataset.day);
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('net', state.remoteDays.has(b.dataset.day));
+    b.classList.toggle('join-left', on && i % 7 > 0 && state.selected.has(cells[i-1].dataset.day));
+    b.classList.toggle('join-right', on && i % 7 < 6 && !!cells[i+1] && state.selected.has(cells[i+1].dataset.day));
+  });
+  const months = Map.groupBy ? Map.groupBy(days, d => d.slice(0, 7)) : days.reduce((m, d) => m.set(d.slice(0, 7), [...(m.get(d.slice(0, 7)) || []), d]), new Map());
+  $('picked').replaceChildren(...(days.length ? [...months.values()].map(list => make('div', { className: 'month-row' }, make('b', {}, fmt(date(list[0]), { month: 'short' })),
+    make('div', {}, ...list.map(pill))))
+    : [make('p', { className: 'tip' }, 'Noch keine Tage ausgewählt.')]));
+  status();
+}
+function status() {
+  const n = state.selected.size;
+  const missing = [!$('t').value.trim() && 'ein Titel', !n && 'mindestens ein Tag'].filter(Boolean);
+  const head = missing.length ? `Noch offen: ${missing.join(' und ')}` : 'Alles bereit';
+  // Tells the host what the choice costs each participant.
+  const net = state.remoteDays.size;
+  $('status').replaceChildren(head, make('small', {}, n ? `${n} ${n === 1 ? 'Tag' : 'Tage'}${net ? `, davon ${net} nur online` : ''} · jede Person gibt ${n} ${n === 1 ? 'Antwort' : 'Antworten'}` : 'Wähle Tage im Kalender.'));
+  $('status').dataset.state = state.tried && missing.length ? 'missing' : '';
+  [['n1', !!$('t').value.trim(), 1], ['n2', n > 0, 2]].forEach(([el, done, number]) => { $(el).classList.toggle('done', done); $(el).textContent = done ? '✓' : number; });
+}
+$('allow-online').addEventListener('change', e => { $('prefer-row').hidden = !e.target.checked; if (!e.target.checked) { $('help').hidden = true; $('info').setAttribute('aria-expanded', 'false'); } });
+$('info').addEventListener('click', () => { const open = $('help').hidden; $('help').hidden = !open; $('info').setAttribute('aria-expanded', String(open)); });
+$('prev').addEventListener('click', () => { state.offset--; buildCalendar(); });
+$('next').addEventListener('click', () => { state.offset++; buildCalendar(); });
+$('t').addEventListener('input', status);
+$('theme').addEventListener('click', () => { const r = document.documentElement; const dark = r.dataset.theme === 'dark' || (r.dataset.theme === 'system' && matchMedia('(prefers-color-scheme:dark)').matches); r.dataset.theme = dark ? 'light' : 'dark'; });
+$('form').addEventListener('submit', e => {
+  e.preventDefault(); state.tried = true; status();
+  if (!$('t').value.trim()) $('t').focus();
+  else if (!state.selected.size) $('cal').querySelector('.d:not(:disabled)').focus();
+  else if ($('status').dataset.state !== 'missing') $('status').textContent = 'Mockup: Hier würde die Umfrage erstellt.';
+});
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+buildCalendar();
+if (q.get('fill')) {
+  $('t').value = 'Team-Workshop Q1';
+  [9,10,11,16,17,23,24,30,31,37].forEach(n => { const d = new Date(today); d.setDate(d.getDate() + n - 1); state.selected.add(id(d)); });
+  $('where').value = 'Büro Wien';
+  $('allow-online').click();
+  refresh();
+}
+</script>
+</body>
+</html>

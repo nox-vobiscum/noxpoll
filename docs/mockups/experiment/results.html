@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="de" data-theme="system">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiment · Umfrage · NoxPoll</title>
+<!-- Design experiment only, not application code. The fallback mockups live one folder up. -->
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+.intro{justify-content:space-between}
+.intro>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
+.intro .actions{display:flex;gap:6px;align-items:center;font-size:.78rem}
+.actions select,.actions button{min-height:30px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:0 10px;font-size:.78rem}
+/* Result field: the Planning Poker idea, plus one dot per person. */
+.verdict{text-align:center;padding:3px 16px;margin-bottom:8px;--ink:var(--muted)}
+.verdict[data-tone="fits"]{--ink:var(--yes-ink);background:color-mix(in srgb,var(--yes) 13%,var(--surface));border-color:color-mix(in srgb,var(--yes) 38%,var(--surface))}
+.verdict[data-tone="gap"]{--ink:var(--maybe-ink);background:color-mix(in srgb,var(--maybe) 9%,var(--surface));border-color:color-mix(in srgb,var(--maybe) 36%,var(--surface))}
+.verdict p{margin:0;line-height:1.45}
+.note{font-size:.68rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
+.headline strong{font-size:1.35rem;letter-spacing:-.03em;margin-right:10px}
+.dots{display:inline-flex;flex-wrap:wrap;gap:3px;margin-left:10px;vertical-align:1px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--yes)}
+.dots i.m{background:var(--maybe)}.dots i.n{background:transparent;border:2px solid var(--no-ink)}
+.sub{font-size:.8rem;color:var(--muted)}
+.verdict.draft{border-style:dashed;border-width:2px;padding-block:2px}
+.sub{min-height:1.45em}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+.card{padding:10px 14px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.head h2{margin:0}
+.seg{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.seg button{min-height:30px;padding:0 10px;border:0;background:transparent;color:var(--text);font-size:.76rem;font-weight:650}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--selected);color:var(--accent)}
+.tools{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:4px 0;min-height:26px}
+.link{border:0;background:none;color:var(--accent);font-size:.78rem;font-weight:650;padding:2px 0}
+.hint{font-size:.72rem;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.chips[hidden]{display:none}
+.chips button{border:1px solid var(--border);border-radius:100px;background:var(--surface);color:var(--text);font-size:.75rem;padding:2px 10px;min-height:26px}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+/* One list to read the others and to answer. */
+.row{display:grid;grid-template-columns:96px minmax(30px,1fr) 44px auto;gap:10px;align-items:center;min-height:30px;padding:0 6px;border-top:1px solid var(--border)}
+.row.best{background:var(--selected)}
+.row.hot{box-shadow:inset 3px 0 0 var(--accent)}
+.row.out>:not(.answers){opacity:.45}
+.row .date{font-weight:700;font-size:.82rem;white-space:nowrap}
+.bar{display:flex;gap:1px;height:9px}
+.bar span{border-radius:3px;min-width:4px;transition:flex-grow .25s}
+.bar .y{background:var(--yes)}.bar .m{background:var(--maybe)}.bar .n{background:var(--no)}
+.bar .mine{box-shadow:inset 0 0 0 2px var(--text)}
+.count{font-size:.82rem;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.answers{display:flex;gap:2px}
+.answers button{width:30px;height:26px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--muted);font-weight:750;padding:0;transition:transform .1s}
+.answers button:active{transform:scale(.9)}
+.answers button[aria-pressed="true"].y{background:var(--yes-bg);color:var(--yes-ink);border-color:var(--yes)}
+.answers button[aria-pressed="true"].m{background:var(--maybe-bg);color:var(--maybe-ink);border-color:var(--maybe)}
+.answers button[aria-pressed="true"].n{background:var(--no-bg);color:var(--no-ink);border-color:var(--no-ink)}
+.dock{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--border);padding-top:8px;margin-top:2px}
+.dock input{flex:1;min-width:120px;min-height:34px;border:1px solid var(--border);border-radius:8px;padding:4px 10px;background:var(--surface);color:var(--text);font-size:.85rem}
+.dock .primary{min-height:34px;padding:4px 14px;font-size:.84rem}
+.dock #rest{min-height:34px;padding:4px 12px;border:1px dashed var(--no-ink);border-radius:8px;background:var(--surface);color:var(--text);font-size:.78rem;font-weight:650}
+.dock #rest:hover{background:var(--no-bg)}.dock #rest[hidden]{display:none}
+.dock .msg{flex-basis:100%;margin:0;font-size:.74rem;color:var(--muted);line-height:1.3}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:6px}
+.cal>span{font-size:.68rem;color:var(--muted);text-align:center;align-self:center}
+.cal button{min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:2px;font-size:.7rem;line-height:1.3}
+.cal button b{display:block;font-size:.8rem}
+.cal button.best{border:2px solid var(--accent)}
+.cal button.y{background:var(--yes-bg)}.cal button.m{background:var(--maybe-bg)}.cal button.n{background:var(--no-bg)}
+.grid-wrap{position:relative;overflow:auto;max-height:max(240px,calc(100vh - 280px))}
+table{border-collapse:separate;border-spacing:4px 0;font-size:.76rem;width:100%}
+th,td{padding:0;text-align:center}
+thead th{position:sticky;top:0;background:var(--surface);z-index:2;line-height:1.2;padding-bottom:3px;min-width:32px}
+thead small{display:block;font-weight:400;color:var(--muted)}
+th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;text-align:left;white-space:nowrap;padding-right:8px;width:1%}
+th:first-child button{border:0;background:none;color:var(--text);font-weight:600;font-size:.76rem;padding:0;text-align:left;width:100%}
+tr.req th:first-child button{color:var(--accent);font-weight:800}
+tr.me th{color:var(--accent)}
+td span{display:block;border-radius:4px;line-height:20px;font-weight:750}
+td .y{background:var(--yes-bg);color:var(--yes-ink)}td .m{background:var(--maybe-bg);color:var(--maybe-ink)}td .n{background:var(--no-bg);color:var(--no-ink)}td .e{color:var(--muted)}
+td{padding:1.5px 0}
+.hot-col{background:var(--selected)}
+/* Favourite(s): one closed frame per column, with a filled head. */
+thead th.win{background:var(--accent);color:var(--on-accent);border-radius:9px 9px 0 0}
+thead th.win small{color:inherit}
+td.win{border:solid var(--accent);border-width:0 2px;padding:1.5px 2px;background:var(--selected)}
+tbody tr:last-child td.win{border-bottom-width:2px;border-radius:0 0 9px 9px;padding-bottom:2px}
+tbody tr:hover th{background:var(--selected)}
+/* The answer lane: one tinted column that says "this part is yours". */
+.invite{color:var(--accent)}
+.tools #name{flex:1;max-width:280px;min-height:32px;border:2px solid var(--accent);border-radius:9px;padding:3px 10px;background:var(--surface);color:var(--text);font-size:.85rem}
+.lanehead,.row{--lane:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+.lanehead{display:flex;justify-content:flex-end;align-items:stretch;gap:10px;padding-right:0}
+.lanehead>b{align-self:center;font-size:.8rem;color:var(--accent)}
+.lanehead>div{display:grid;grid-template-columns:repeat(3,40px);gap:2px;padding:3px 8px;background:var(--accent);color:var(--on-accent);border-radius:10px 10px 0 0;font-size:.64rem;font-weight:750;text-align:center}
+.row{padding-right:0}
+.answers{align-self:stretch;align-items:center;padding:0 8px;background:var(--lane)}
+.row:last-child .answers{border-radius:0 0 10px 10px;padding-bottom:2px}
+.answers button{width:40px;border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.answers button.y{color:var(--yes-ink)}.answers button.m{color:var(--maybe-ink)}.answers button.n{color:var(--no-ink)}
+.answers button:hover{border-color:var(--accent);background:var(--selected)}
+.answers button[aria-pressed="true"].y,.answers button[aria-pressed="true"].m,.answers button[aria-pressed="true"].n{color:var(--surface);border-color:transparent}
+.answers button[aria-pressed="true"].y{background:var(--yes-ink)}
+.answers button[aria-pressed="true"].m{background:var(--maybe-ink)}
+.answers button[aria-pressed="true"].n{background:var(--no-ink)}
+.dock .msg{order:9;flex-basis:100%}.dock .msg:empty{display:none}
+#comments{margin-top:6px;border-top:1px solid var(--border);padding-top:5px;max-height:70px;overflow:auto;font-size:.76rem;line-height:1.45}
+#comments:empty{display:none}
+#comments p{margin:0}#comments b{margin-right:6px}
+.intro .actions{flex-wrap:wrap}.row .date.net,thead th .net{color:var(--online-ink)}
+.answers button.o:disabled{cursor:default;opacity:1}
+.actions label{display:flex;gap:4px;align-items:center;color:var(--muted)}
+.bar .o{background:var(--online)}
+.dots i.o{background:transparent;border:3px solid var(--online)}.dots i.mo{background:transparent;border:3px solid var(--maybe)}
+.answers button.o{margin-left:8px;color:var(--online-ink);font-size:1rem;line-height:1}
+.answers button[aria-pressed="true"].o{color:var(--surface);background:var(--online-ink);border-color:transparent}
+body.online .lanehead>div{grid-template-columns:repeat(3,40px) 48px}
+body.online .lanehead>div span:last-child{justify-self:end;width:40px}
+td .o,.cal button.o{background:var(--online-bg);color:var(--online-ink)}
+td .mo,.cal button.mo{background:var(--maybe-bg);color:var(--maybe-ink);box-shadow:inset 0 0 0 2px var(--online)}
+@media(max-width:560px){body.online .row{grid-template-columns:minmax(0,1fr) auto}body.online .row .bar{grid-row:2}body.online .row .answers{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) 44px auto;padding:4px 2px;row-gap:3px}.row .bar{grid-column:1/-1;grid-row:2}.answers button{height:36px}.answers{border-radius:8px;padding:3px 4px}.lanehead>div{padding:3px 4px}.tools{flex-wrap:wrap}}
+@media(pointer:coarse){.answers button{height:38px}}
+@media(min-width:1000px){.board{grid-template-columns:minmax(440px,1fr) minmax(0,1fr)}}
+@media(min-width:1000px) and (pointer:fine){.intro{margin-bottom:4px}.answers button{height:24px}.dock{padding-top:5px;row-gap:4px}.card{padding:8px 14px}.main{padding-bottom:5px}.row{min-height:28px}}
+</style>
+</head>
+<body>
+<header class="header"><a class="brand" href="create.html"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="7" y="12" width="58" height="53" rx="9"/><path d="M8 26H64M21 6V17M51 6V17"/><path stroke="var(--yes)" d="M15 54V49M21 54V42M27 54V35"/><path stroke-width="6" stroke-linejoin="round" d="M34 45L42 53L55 37"/></svg></span>NoxPoll<span class="brand-dot">.</span></a><nav class="nav"><a href="create.html">Neue Umfrage</a><button type="button" class="round" id="theme" aria-label="Hell oder dunkel">◐</button></nav></header>
+<main class="main">
+  <div class="intro"><div><h1>Team-Workshop Q1</h1><p id="meta"></p></div><div class="actions"><label><input type="checkbox" id="opt-online" checked> Nur online erlaubt</label><label><input type="checkbox" id="opt-prefer"> Vor Ort bevorzugt</label><select id="scenario" aria-label="Demo: Testfall"><option value="clear">Demo: klarer Favorit</option><option value="nobody">Demo: keiner passt allen</option></select><button type="button">Link kopieren</button></div></div>
+  <section class="surface verdict" id="verdict" aria-live="polite"></section>
+  <div class="board">
+    <form class="surface card" id="form">
+      <div class="head"><h2 class="invite"><span aria-hidden="true">✎</span> Jetzt abstimmen</h2><div class="seg" role="group" aria-label="Ansicht"><button type="button" data-view="rank" aria-pressed="true">Beste zuerst</button><button type="button" data-view="date" aria-pressed="false">Chronologisch</button><button type="button" data-view="cal" aria-pressed="false">Kalender</button></div></div>
+      <div class="tools"><input id="name" placeholder="Dein Name" aria-label="Dein Name" maxlength="60" required><button type="button" class="link" id="req-toggle" aria-expanded="false">Wer muss dabei sein? ▾</button></div>
+      <div class="chips" id="required" hidden></div>
+      <div id="list"></div>
+      <div class="dock"><input id="comment" placeholder="Kommentar (für alle sichtbar)" aria-label="Kommentar, für alle mit dem Link sichtbar" maxlength="200"><p class="msg" id="msg" role="status"></p><button type="button" id="rest" hidden></button><button class="primary" type="submit" id="save">Antwort speichern</button></div>
+    </form>
+    <section class="surface card"><div class="head"><h2>Wer kann wann</h2><span class="hint">Name anklicken: muss dabei sein</span></div><div class="grid-wrap" tabindex="0" role="region" aria-label="Wer kann wann"><table id="grid"></table></div><div id="comments"></div></section>
+  </div>
+</main>
+<script>
+'use strict';
+const DATES = ['2027-01-12','2027-01-13','2027-01-14','2027-01-15','2027-01-19','2027-01-20','2027-01-26','2027-01-28','2027-02-02','2027-02-04'];
+const NAMES = ['Sarah','Michael','Elena','Thomas','Amira','Lukas','Julia','David','Nina','Paul','Mehmet','Clara'];
+const BASE = ['ymyyyn','ymyyyn','mnymyn','ynyyny','ymyynn','mnymyn','ymyyyn','ynymnn','nnyyyy','yyyyyn','yyynmn','nyymyn'].map((v, i) => { const back = [...v].reverse(); if (i === 3) back[3] = 'n'; return (v + back.join('')).slice(0, 10); });
+const SCENARIOS = { clear: BASE, nobody: BASE.map((v, i) => i === 3 ? v.slice(0,2) + 'n' + v.slice(3) : i === 7 ? v.slice(0,1) + 'n' + v.slice(2) : v) };
+const state = { online: true, prefer: false, remote: Array(10).fill(false), scenario: 'clear', view: 'rank', required: new Set(), draft: Array(10).fill(''), saved: null, order: null };
+// Sample comments: what no grid of answers could express.
+const COMMENTS = { Elena: 'Am 14.1. kann ich erst ab 10 Uhr.', Thomas: 'Am 4.2. muss ich um 16 Uhr weg.', Paul: 'Ich bringe Kuchen mit.' };
+// Sample "online only" answers: date index per person.
+const REMOTE = { David: [2], Thomas: [9], Mehmet: [9], Elena: [0], Amira: [4], Lukas: [4] };
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== false) n.setAttribute(k, v === true ? '' : v); n.append(...kids.filter(k => k !== null && k !== false)); return n; };
+const fmt = (d, o) => new Intl.DateTimeFormat('de-AT', o).format(new Date(d + 'T12:00:00'));
+const short = d => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' });
+const and = list => new Intl.ListFormat('de-AT').format(list);
+const SIGN = { o: ['○','Ja, nur online'], mo: ['○?','Wenn nötig, nur online'], y: ['✓','Ja'], m: ['?','Wenn nötig'], n: ['×','Nein'], '': ['·','noch offen'] };
+
+const others = () => SCENARIOS[state.scenario].map((votes, i) => {
+  const remote = DATES.map((_, d) => !!REMOTE[NAMES[i]]?.includes(d));
+  return { name: NAMES[i], votes: [...votes].map((v, d) => remote[d] && v === 'n' ? 'y' : v).join(''), remote, comment: COMMENTS[NAMES[i]] };
+});
+// Days the host offers online only (sample: Thu 4 Feb).
+const NET = new Set([9]);
+// One answer as shown: y, o (online), m, mo (only if needed and online), n or open.
+const kind = (p, i) => { const v = p.votes[i] || ''; return (NET.has(i) || state.online && p.remote?.[i]) && (v === 'y' || v === 'm') ? (v === 'y' ? 'o' : 'mo') : v; };
+// The result follows my selection at once and is marked as a preview until saved.
+const saved = () => state.saved ? [...others(), state.saved] : others();
+const withDraft = () => state.draft.some(Boolean) ? [...others(), { name: $('name').value || 'Du', votes: state.draft, remote: state.remote, comment: $('comment').value, me: true }] : others();
+function evaluate(voters) {
+  const dates = DATES.map((date, i) => {
+    const of = (...k) => voters.filter(p => k.includes(kind(p, i))).map(p => p.name);
+    const d = { date, i, y: of('y'), o: of('o'), m: of('m', 'mo'), n: of('n'), online: of('o', 'mo') };
+    // An open answer is not a "no": count only those who answered this date.
+    d.can = d.y.length + d.o.length + d.m.length; d.total = d.can + d.n.length;
+    d.missing = d.n.filter(n => state.required.has(n));
+    // With "on site preferred", two online answers weigh as much as one "no".
+    // Not on days the host offers online only: there nobody could come in person.
+    d.weight = d.n.length + (state.prefer && !NET.has(i) ? d.online.length / 2 : 0);
+    return d;
+  });
+  // "On site preferred": an online-only day ranks behind every on-site day that at least as many can attend.
+  // Done through the weight (not pairwise), so the order stays free of contradictions.
+  if (state.prefer) for (const d of dates.filter(d => NET.has(d.i))) d.weight = Math.max(d.n.length, ...dates.filter(o => !NET.has(o.i) && o.missing.length === d.missing.length && o.n.length <= d.n.length).map(o => o.weight));
+  const netLast = (a, b) => state.prefer ? NET.has(a.i) - NET.has(b.i) : 0;
+  const cmp = (a, b) => a.missing.length - b.missing.length || a.weight - b.weight || netLast(a, b) || a.n.length - b.n.length || b.y.length - a.y.length || b.o.length - a.o.length;
+  const ranked = [...dates].sort((a, b) => cmp(a, b) || a.i - b.i);
+  return { voters, dates, ranked, winners: ranked.filter(d => cmp(d, ranked[0]) === 0) };
+}
+const dirty = () => state.saved ? !isSaved() : state.draft.some(Boolean);
+const current = () => dirty() ? withDraft() : saved();
+function renderVerdict() {
+  const { voters, ranked, winners } = evaluate(current());
+  const top = ranked[0], tie = winners.length > 1;
+  $('meta').textContent = `Seminarraum 3, Wien · ${DATES.length} Termine · ${saved().length} Antworten`;
+  $('verdict').dataset.tone = top.n.length ? 'gap' : 'fits';
+  $('verdict').classList.toggle('draft', dirty());
+  const answered = voters.filter(p => p.votes[top.i]);
+  const notes = voters.filter(p => p.comment).length;
+  const rest = ranked.filter(d => !winners.includes(d)).slice(0, 2);
+  $('verdict').replaceChildren(...[
+    el('p', { class: 'note' }, `${tie ? 'Gleichstand' : 'Bisher vorne'} · ${dirty() ? 'Vorschau mit deiner Auswahl, noch nicht gespeichert' : saved().length + ' Antworten'}`),
+    el('p', { class: 'headline' }, el('strong', {}, tie ? and(winners.map(d => short(d.date))) : fmt(top.date, { weekday: 'long', day: 'numeric', month: 'long' })),
+      el('span', {}, (top.n.length ? `${ranked.some(d => !d.n.length) ? '' : 'Kein Termin passt allen. '}${top.can} von ${top.total} können` : `Alle ${top.total} können`) + (!tie && NET.has(top.i) ? ', der Termin ist nur online.' : !tie && top.online.length ? `, ${top.online.length} davon nur online.` : '.')),
+    tie ? null : el('span', { class: 'dots', role: 'img', 'aria-label': `${top.y.length} Ja, ${top.o.length} nur online, ${top.m.length} wenn nötig, ${top.n.length} Nein` },
+      ...answered.map(p => el('i', { class: kind(p, top.i), title: `${p.name}: ${SIGN[kind(p, top.i)][1]}` })))),
+    el('p', { class: 'sub' }, [!tie && top.n.length ? `Kann nicht: ${and(top.n)}.` : '', rest.length ? `Sonst: ${rest.map(d => `${short(d.date)} ${d.can}/${d.total}`).join(' · ')}` : ''].filter(Boolean).join(' '),
+      notes ? el('b', { class: 'preview' }, ` · ${notes === 1 ? '1 Kommentar' : notes + ' Kommentare'} beachten`) : ''),
+  ].filter(Boolean));
+}
+const isSaved = () => !!state.saved && state.saved.votes.join() === state.draft.join() && state.saved.remote.join() === state.remote.join() && state.saved.name === $('name').value && state.saved.comment === $('comment').value;
+function setAnswer(i, value) { state.draft[i] = value; if (value !== 'y' && value !== 'm') state.remote[i] = false; update(); }
+// "Online" says how, not whether: on an open or declined date it means yes.
+function toggleRemote(i) { if (NET.has(i)) return; state.remote[i] = !state.remote[i]; if (state.remote[i] && state.draft[i] !== 'm') state.draft[i] = 'y'; update(); }
+function answers(i) {
+  const group = el('div', { class: 'answers', role: 'group', 'aria-label': `Deine Antwort für ${short(DATES[i])}` });
+  for (const k of ['y','m','n']) {
+    const b = el('button', { type: 'button', class: k, 'aria-pressed': String(state.draft[i] === k), 'aria-label': SIGN[k][1], 'data-i': i, 'data-k': k }, SIGN[k][0]);
+    // A second click on the chosen answer takes it back.
+    b.addEventListener('click', () => setAnswer(i, state.draft[i] === k ? '' : k));
+    group.append(b);
+  }
+  if (state.online) {
+    const o = el('button', { type: 'button', class: 'o', 'aria-pressed': String(state.remote[i]), 'aria-label': 'Nur online', title: 'Nur online', 'data-i': i, 'data-k': 'o' }, '○');
+    if (NET.has(i)) { o.disabled = true; o.setAttribute('aria-pressed', 'true'); o.title = 'Termin findet nur online statt'; }
+    o.addEventListener('click', () => toggleRemote(i));
+    group.append(o);
+  }
+  return group;
+}
+function bar(d) {
+  const b = el('div', { class: 'bar', 'aria-hidden': 'true' });
+  const own = kind({ votes: state.draft, remote: state.remote }, d.i).replace('mo', 'm');
+  for (const k of ['y','o','m','n']) if (d[k].length) {
+    const s = el('span', { class: k + (own === k && !isSaved() ? ' mine' : '') });
+    s.style.flex = d[k].length + ' 0 0'; b.append(s);
+  }
+  return b;
+}
+function renderList() {
+  const live = evaluate(current()), settled = evaluate(saved());
+  const best = new Set(live.winners.map(d => d.i));
+  // Rows keep their place while you answer; they are re-ranked on save or filter change.
+  if (!state.order) state.order = settled.ranked.map(d => d.i);
+  if (state.view === 'cal') return renderCalendar(live, best);
+  const order = state.view === 'rank' ? state.order : DATES.map((_, i) => i);
+  const lane = el('div', { class: 'lanehead', 'aria-hidden': 'true' }, el('b', {}, 'Deine Antwort →'), el('div', {}, el('span', {}, 'Ja'), el('span', {}, 'Notfalls'), el('span', {}, 'Nein'), state.online ? el('span', {}, 'Online') : ''));
+  $('list').replaceChildren(lane, ...order.map(i => {
+    const d = live.dates[i];
+    const row = el('div', { class: 'row' + (best.has(i) ? ' best' : '') + (d.missing.length ? ' out' : ''), 'data-i': i, title: `Ja ${d.y.length}, nur online ${d.online.length}, wenn nötig ${d.m.length}, nein ${d.n.length}${d.n.length ? ' · ohne ' + and(d.n) : ''}` },
+      el('span', { class: 'date' + (NET.has(i) ? ' net' : ''), title: NET.has(i) ? 'Nur online' : null }, short(d.date) + (NET.has(i) ? ' ○' : '')), bar(d), el('span', { class: 'count' }, `${d.can}/${d.total}`), answers(i));
+    row.style.viewTransitionName = 'row' + i;
+    return row;
+  }));
+}
+function renderCalendar({ dates }, best) {
+  const monday = key => { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+  const weeks = [...new Map(DATES.map(d => [monday(d).getTime(), monday(d)])).values()];
+  const byDate = new Map(dates.map(d => [d.date, d]));
+  const cal = el('div', { class: 'cal' }, ...['Mo','Di','Mi','Do','Fr','Sa','So'].map(w => el('span', {}, w)));
+  for (const start of weeks) for (let n = 0; n < 7; n++) {
+    const day = new Date(start); day.setDate(day.getDate() + n);
+    const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`, d = byDate.get(key);
+    if (!d) { cal.append(el('span', {}, String(day.getDate()))); continue; }
+    const mine = kind({ votes: state.draft, remote: state.remote }, d.i);
+    const b = el('button', { type: 'button', class: [mine, best.has(d.i) ? 'best' : ''].join(' '), 'data-i': d.i, 'aria-label': `${short(key)}: ${d.can} von ${d.total} können, deine Antwort: ${SIGN[mine][1]}` }, `${day.getDate()}.${day.getMonth()+1}.${NET.has(d.i) ? ' ○' : ''}`, el('b', {}, `${d.can}/${d.total} ${mine ? SIGN[mine][0] : ''}`));
+    b.addEventListener('click', () => { if (state.online && mine === 'y' && !NET.has(d.i)) toggleRemote(d.i); else setAnswer(d.i, { '': 'y', y: 'm', o: 'm', m: 'n', mo: 'n', n: '' }[mine]); $('list').querySelector(`button[data-i="${d.i}"]`).focus(); });
+    cal.append(b);
+  }
+  $('list').replaceChildren(cal, el('p', { class: 'hint' }, `Tag anklicken wechselt deine Antwort: Ja, ${state.online ? 'nur online, ' : ''}Wenn nötig, Nein, offen.`));
+}
+function renderGrid() {
+  const { voters, dates } = evaluate(state.saved ? saved() : withDraft());
+  // Frame the same favourite(s) the result field names.
+  const best = new Set(evaluate(current()).winners.map(d => d.i));
+  // My own row is there from the start, so the table never shifts while I answer.
+  const rows = [{ name: 'Du', votes: state.draft, remote: state.remote, me: true }, ...others()];
+  $('grid').replaceChildren(
+    el('thead', {}, el('tr', {}, el('th', {}, el('span', { class: 'sr-only' }, 'Name')), ...dates.map(d => el('th', { scope: 'col', 'data-i': d.i, class: best.has(d.i) ? 'win' : null }, fmt(d.date, { weekday: 'short' }).replace('.', ''), el('small', {}, `${Number(d.date.slice(8))}.${Number(d.date.slice(5,7))}.${NET.has(d.i) ? ' ○' : ''}`))))),
+    el('tbody', {}, ...rows.map(p => {
+      let name = p.name;
+      if (!p.me) { name = el('button', { type: 'button', 'aria-pressed': String(state.required.has(p.name)), title: 'Muss dabei sein' }, (state.required.has(p.name) ? '★ ' : '') + p.name); name.addEventListener('click', () => toggleRequired(p.name)); }
+      return el('tr', { class: p.me ? 'me' : state.required.has(p.name) ? 'req' : null }, el('th', { scope: 'row' }, name), ...dates.map(d => { const k = kind(p, d.i);
+        return el('td', { 'data-i': d.i, class: best.has(d.i) ? 'win' : null }, el('span', { class: k || 'e', title: `${p.me ? 'Du' : p.name}, ${short(d.date)}: ${SIGN[k][1]}` }, el('span', { 'aria-hidden': 'true' }, SIGN[k][0]), el('span', { class: 'sr-only' }, SIGN[k][1]))); }));
+    })));
+}
+function renderComments() {
+  const all = [{ name: 'Du', comment: $('comment').value.trim() }, ...others()].filter(p => p.comment);
+  $('comments').replaceChildren(...all.map(p => el('p', {}, el('b', {}, p.name), p.comment)));
+}
+function renderRequired() {
+  $('required').replaceChildren(...NAMES.map(name => { const b = el('button', { type: 'button', 'aria-pressed': String(state.required.has(name)) }, name); b.addEventListener('click', () => toggleRequired(name)); return b; }));
+}
+function update() {
+  document.body.classList.toggle('online', state.online);
+  const focus = document.activeElement?.closest('#list button')?.dataset;
+  const at = focus && { i: focus.i, k: focus.k };
+  renderVerdict(); renderList(); renderGrid(); renderComments(); renderRequired();
+  if (at) $('list').querySelector(at.k ? `button[data-i="${at.i}"][data-k="${at.k}"]` : `button[data-i="${at.i}"]`)?.focus();
+  const done = state.draft.filter(Boolean).length;
+  const left = DATES.length - done;
+  $('rest').textContent = left === 1 ? '× Offenen Termin auf „Nein“' : `× ${left} offene auf „Nein“`;
+  $('rest').hidden = done === 0 || done === DATES.length;
+  $('save').textContent = state.saved ? (isSaved() ? 'Gespeichert ✓' : 'Aktualisieren') : 'Antwort speichern';
+  $('list').title = `Tasten: J = Ja, W = Notfalls, N = Nein${state.online ? ', O = nur online' : ''}`;
+}
+// Re-rank with a visible movement, so it is clear which date went where.
+function rerank() {
+  const apply = () => { state.order = null; update(); };
+  document.startViewTransition ? document.startViewTransition(apply) : apply();
+}
+function toggleRequired(name) { state.required.has(name) ? state.required.delete(name) : state.required.add(name); rerank(); }
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const open = state.draft.findIndex(v => !v);
+  if (open >= 0) { $('msg').textContent = `Noch offen: ${short(DATES[open])}. Antworte oder setze die offenen auf „Nein“.`; $('list').querySelector(`button[data-i="${open}"]`)?.focus(); return; }
+  state.saved = { name: $('name').value, votes: [...state.draft], remote: [...state.remote], comment: $('comment').value.trim() };
+  $('comment').value = state.saved.comment;
+  $('msg').textContent = 'Gespeichert. Du kannst deine Antworten hier jederzeit ändern.';
+  rerank();
+});
+$('rest').addEventListener('click', () => { state.draft = state.draft.map(v => v || 'n'); update(); });
+$('name').addEventListener('input', update);
+$('comment').addEventListener('input', update);
+$('list').addEventListener('keydown', e => {
+  const k = { j: 'y', w: 'm', n: 'n', o: 'o' }[e.key.toLowerCase()], button = e.target.closest('.answers button');
+  if (!k || !button || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  const row = button.closest('.row'), next = row.nextElementSibling?.dataset.i;
+  if (k === 'o') { if (state.online) toggleRemote(Number(button.dataset.i)); return; }
+  setAnswer(Number(button.dataset.i), k);
+  if (next !== undefined) $('list').querySelector(`button[data-i="${next}"][data-k="y"]`).focus();
+});
+// Pointing at a date lights it up in the list and in the table.
+const light = i => document.querySelectorAll('.row,td,thead th[data-i]').forEach(n => n.classList.toggle(n.classList.contains('row') ? 'hot' : 'hot-col', i !== null && n.dataset.i === i));
+document.querySelector('.board').addEventListener('pointerover', e => { const at = e.target.closest('[data-i]'); if (at) light(at.dataset.i); });
+document.querySelector('.board').addEventListener('pointerleave', () => { light(null); renderGrid(); });
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { state.view = b.dataset.view; document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); update(); }));
+$('req-toggle').addEventListener('click', () => { const open = $('required').hidden; $('required').hidden = !open; $('req-toggle').setAttribute('aria-expanded', String(open)); $('req-toggle').textContent = `Wer muss dabei sein? ${open ? '▴' : '▾'}`; });
+$('scenario').addEventListener('change', e => { state.scenario = e.target.value; state.order = null; update(); });
+for (const key of ['online', 'prefer']) $('opt-' + key).addEventListener('change', e => { state[key] = e.target.checked; state.order = null; $('opt-prefer').disabled = !state.online; update(); });
+$('theme').addEventListener('click', () => { const r = document.documentElement; const dark = r.dataset.theme === 'dark' || (r.dataset.theme === 'system' && matchMedia('(prefers-color-scheme:dark)').matches); r.dataset.theme = dark ? 'light' : 'dark'; });
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+if (q.get('prefer')) { state.prefer = true; $('opt-prefer').checked = true; }
+if (q.get('draft')) { state.draft = [...'ymyny'].concat(Array(5).fill('')); $('name').value = 'Julia'; }
+update();
+</script>
+</body>
+</html>

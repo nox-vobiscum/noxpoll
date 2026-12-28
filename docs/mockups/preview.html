@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Bildschirmbreiten · NoxPoll</title>
+<style>
+body{margin:0;background:#33415c;color:#fff;font:14px system-ui,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:10px}
+button{border:1px solid #8796b5;background:transparent;color:#fff;border-radius:7px;padding:6px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:#fff;color:#172337;font-weight:700}
+.sep{width:18px}
+#stage{margin:0 auto;overflow:hidden}
+iframe{border:0;background:#fff;transform-origin:0 0;display:block}
+</style>
+</head>
+<body>
+<nav>
+  <button data-page="experiment/results.html">Umfrage</button><button data-page="experiment/create.html">Neue Umfrage</button>
+  <span class="sep"></span>
+  <button data-page="results.html">Fallback Umfrage</button><button data-page="create.html">Fallback Neu</button>
+  <span class="sep"></span>
+  <button data-width="390">Handy 390</button><button data-width="820">Tablet 820</button><button data-width="1280">Laptop 1280</button><button data-width="1720">Großer Schirm 1720</button>
+</nav>
+<div id="stage"><iframe id="frame" title="Vorschau"></iframe></div>
+<script>
+'use strict';
+let page = 'experiment/results.html', width = 1280;
+const frame = document.getElementById('frame'), stage = document.getElementById('stage');
+function size() {
+  const scale = Math.min(1, (innerWidth - 24) / width), height = innerHeight - 70;
+  frame.style.width = width + 'px'; frame.style.height = height / scale + 'px'; frame.style.transform = `scale(${scale})`;
+  stage.style.width = width * scale + 'px'; stage.style.height = height + 'px';
+}
+function show(reload) {
+  document.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === page || Number(b.dataset.width) === width)));
+  size(); if (reload) frame.src = page;
+}
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.dataset.page) { page = b.dataset.page; show(true); } else { width = Number(b.dataset.width); show(false); } }));
+addEventListener('resize', size);
+show(true);
+</script>
+</body>
+</html>

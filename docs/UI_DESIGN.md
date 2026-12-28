@@ -1,0 +1,94 @@
+# NoxPoll — UI design: create, vote and results
+
+**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
+
+## Reference mockups
+
+Static, self-contained previews with sample data. Open them from a checkout in a browser; they do not talk to the application.
+
+| File | Role |
+| --- | --- |
+| [mockups/experiment/results.html](mockups/experiment/results.html) | **Accepted design** of the poll page. `?draft=1`, `?prefer=1`, `?theme=dark` |
+| [mockups/experiment/create.html](mockups/experiment/create.html) | **Accepted design** of the create page. `?fill=1`, `?theme=dark` |
+| [mockups/results.html](mockups/results.html), [mockups/create.html](mockups/create.html) | Earlier fallback design. Keep unchanged |
+| [mockups/preview.html](mockups/preview.html) | Viewport switcher (390 / 820 / 1280 / 1720 px) |
+
+`mockups/base.css` is a frozen copy of the application stylesheet, so later application changes do not alter the previews. The mockups use inline styles and scripts; the application must not (CSP).
+
+The mockups do not show everything. The demo controls in the intro line of the poll page stand in for host settings.
+
+## Frame (keep as live on noxpoll.at)
+
+- Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
+- Footer as it is.
+- Inviting hero on the create page: eyebrow "THE FACILITATOR TOOLBOX" **without the "· POC" suffix**, headline and lead as they are.
+- DE and EN in full parity. Light, dark and system theme.
+
+## Desktop target
+
+With up to 10 dates the poll page fits a 1366×650 viewport without page scrolling; the hero may push the create page further. More than 10 dates may scroll. No horizontal page scrolling from 320 px upwards.
+
+## Create page
+
+1. **What is it about?** Title, description (optional), location (optional free text, max 160), then switches:
+   - "Allow 'If needed' as an answer" (default on)
+   - "Participants may answer 'online only'" (default off)
+     - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past.
+   - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
+- Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
+
+## Poll page
+
+### Result field (top)
+
+Tinted field, no coloured side bar. Green if a favourite has no "No", very soft amber otherwise. Shows the favourite date(s), "All N can" or "N of M can", how many of them online only, one dot per person, the next best dates, and "N comments to consider". Equal favourites are all named, never silently picked.
+
+The field follows the visitor's selection **immediately**. While unsaved it has a dashed border and says so.
+
+### "Vote now" card (left)
+
+- The name field sits at the top, prefilled when this browser already voted (editable). Next to it: "Who has to attend?" (chips, with chevron).
+- Views: **Best first** (default), **Chronological**, **Calendar**.
+- One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
+- The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
+- A second click on the chosen answer takes it back.
+- "Online" says *how*, "If needed" says *whether*: they combine. Choosing online on an open or declined date also sets Yes. "No" switches online off. On a host's online-only day the ring is fixed.
+- Rows keep their place while answering. They re-sort on save or when the attendance filter changes, with a visible movement.
+- Keyboard: J = yes, W = if needed, N = no, O = online.
+- Below the list: comment (optional, max 200, visible to everyone), "× N open to 'No'" (only while some are answered and some open), save button.
+
+### "Who can when" card (right)
+
+- Own row "Du / You" is there from the start, so nothing shifts while answering.
+- One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
+- The favourite column(s) get a closed frame with a filled head, the same favourite(s) as in the result field.
+- Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
+- Clicking a name means "has to attend". Comments are listed below the table with the name.
+
+## Ranking
+
+Compare dates in this order; dates equal in all of them share first place.
+
+1. Fewest **required** people answering "No".
+2. Lowest weight. Weight = number of "No". With "prefer on site", add half the number of "online only" answers, except on online-only days.
+3. With "prefer on site": on-site days before online-only days. To keep the order consistent, an online-only day gets the largest weight of any on-site day that at least as many can attend.
+4. Fewest "No".
+5. Most on-site "Yes".
+6. Most online "Yes".
+
+An open answer is not a "No". "Online only" is an acceptance. There are no other scores.
+
+## Host settings and existing data
+
+- Settings are chosen when the poll is created.
+- Polls stored before this design have no settings: "If needed" allowed, online off, no online-only days, no location, no comments.
+- Stored answers are never converted.
+
+## Kept from the current application
+
+Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
+
+## Not part of this step
+
+Visual fine-tuning; editing settings after creation; several locations with per-date availability (considered and dropped in favour of the comment field and "online only").
