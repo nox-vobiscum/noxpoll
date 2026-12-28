@@ -35,7 +35,7 @@ With up to 10 dates the poll page fits a 1366×650 viewport without page scrolli
    - "Allow 'If needed' as an answer" (default on)
    - "Participants may answer 'online only'" (default off)
      - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
-2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past (current behaviour, still open: the Product Owner is researching the reason; the 2026-12-08 [date decision](PRODUCT_VISION.md#16-po-decisions--2026-12-08-public-pilot-review) allows past dates, NP-009).
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past: the current day is the first selectable one.
    - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
 - Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
 
