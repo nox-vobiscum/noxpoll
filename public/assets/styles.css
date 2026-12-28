@@ -160,7 +160,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .results-matrix thead th{position:sticky;top:0;z-index:2;background:var(--surface);line-height:1.2;padding-bottom:3px;min-width:32px}
 .results-matrix thead small{display:block;font-weight:400;color:var(--muted);white-space:nowrap}
 .results-matrix th:first-child{position:sticky;left:0;z-index:1;background:var(--surface);text-align:left;white-space:nowrap;padding-right:8px;width:1%;max-width:160px;overflow:hidden;text-overflow:ellipsis}
-.results-matrix tbody th{font-weight:600}.results-matrix tbody th button{border:0;background:none;color:var(--text);font-size:.76rem;font-weight:600;padding:0;width:100%;text-align:left}
+.results-matrix tbody th{font-weight:600}.results-matrix tbody th button{display:block;border:0;background:none;color:var(--text);font-size:.76rem;font-weight:600;padding:0;width:100%;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .results-matrix tr.required th button{color:var(--accent);font-weight:800}.results-matrix tr.me th{color:var(--accent)}
 .tile{display:block;min-width:26px;border-radius:4px;line-height:20px;font-weight:750;color:var(--muted)}
 .tile.yes{background:var(--yes-bg);color:var(--yes-ink)}.tile.maybe{background:var(--maybe-bg);color:var(--maybe-ink)}.tile.no{background:var(--no-bg);color:var(--no-ink)}
@@ -169,8 +169,8 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .results-matrix thead th.win{background:var(--accent);color:var(--on-accent);border-radius:9px 9px 0 0}.results-matrix thead th.win small{color:inherit}
 .results-matrix td.win{border:solid var(--accent);border-width:0 2px;padding:1.5px 2px;background:var(--selected)}
 .results-matrix tbody tr:last-child td.win{border-bottom-width:2px;border-radius:0 0 9px 9px;padding-bottom:2px}
-.comments{margin-top:6px;border-top:1px solid var(--border);padding-top:5px;max-height:74px;overflow:auto;font-size:.77rem;line-height:1.45}
-.comments:empty{display:none}.comments p{margin:0;overflow-wrap:anywhere}
+.comments{margin-top:8px;border-top:1px solid var(--border);padding-top:2px;max-height:240px;overflow:auto;font-size:.8rem;line-height:1.45}
+.comments:empty{display:none}.comments p{margin:6px 0 0;padding:5px 10px;border-radius:8px;background:var(--light);overflow-wrap:anywhere}.comments b{display:block;font-size:.72rem;color:var(--accent)}
 
 @media(min-width:760px){.create{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.create-col+.create-col{border-top:0;border-left:1px solid var(--border)}.create-footer{grid-column:1/-1}}
 @media(min-width:1000px){.board{grid-template-columns:minmax(440px,1fr) minmax(0,1fr)}.main.wide:has(.board){padding:12px 0 24px}}
@@ -187,9 +187,9 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 /* Heading: title, info and facts on one calm line; sharing and administration stay small. */
 .poll-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.poll-title-row h1{min-width:0;overflow-wrap:anywhere}
 .poll-title-row .meta{margin-left:6px}
-.retention-info-link{flex:none;width:28px;height:28px;display:grid;place-items:center;position:relative;font-size:.72rem;font-weight:700;text-decoration:none}
-.retention-info-link::before{content:"";position:absolute;width:18px;height:18px;border:1px solid var(--border);border-radius:50%}
-.retention-info-link:hover::before{border-color:var(--accent)}
+
+
+
 .poll-tools{position:relative;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;gap:6px}
 .created-state{align-self:center;font-size:.8rem;font-weight:700;color:var(--accent)}
 .copy-link summary{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:.78rem;font-weight:650;list-style:none;cursor:pointer}
@@ -277,7 +277,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .manage-panel{left:0;right:0;width:auto;min-width:0}
 .poll-title-row .meta{margin-left:0;flex-basis:100%}
 }
-@media(pointer:coarse){.cal-nav{width:44px;height:44px}.retention-info-link{width:44px;height:44px}.copy-link summary{min-height:44px}.manage-state .secondary,.delete-poll .secondary,.manage-panel .share-row button{min-height:44px}.delete-poll summary{min-height:44px}}
+@media(pointer:coarse){.cal-nav{width:44px;height:44px}.copy-link summary{min-height:44px}.manage-state .secondary,.delete-poll .secondary,.manage-panel .share-row button{min-height:44px}.delete-poll summary{min-height:44px}}
 .day:has(small){padding-bottom:9px;line-height:1}
 .answer-head>div span{font-size:.6rem;letter-spacing:-.02em}
 .board.is-closed{grid-template-columns:minmax(0,1fr)}
@@ -358,4 +358,20 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .vote-row{min-height:27px}
 .vote-footer{padding-top:3px;margin-top:0}
 .vote-footer input{flex-basis:150px}
+}
+.poll-retention{margin:0 0 4px;text-align:center;font-size:.76rem;color:var(--muted)}
+.create-back{margin:0 0 4px;text-align:center}.create-back .link-btn{margin:0;min-height:40px;padding-block:7px}
+/* Host drawer: saving the details stands out; ending or deleting the poll keeps its distance. */
+.edit-poll .primary{width:100%;min-height:44px}.manage-state{margin-top:28px;padding-top:14px}.manage-state .secondary{font-weight:600;color:var(--muted)}
+/* Phones scroll anyway, so the poll page gets room to breathe. */
+@media(max-width:560px){
+.poll-heading{margin-bottom:14px;row-gap:12px}.poll-title-row{row-gap:8px}
+.verdict{padding:16px;margin-bottom:16px}.verdict-headline strong{display:block;margin:6px 0 2px}.verdict-sub{margin-top:8px!important}
+.board{gap:18px}.board>.surface{padding:16px 12px}
+.card-head{margin-bottom:14px;row-gap:12px}.visibility-notice{margin-bottom:12px}.name-row{margin-bottom:16px}
+.vote-row{min-height:64px;gap:5px 8px;padding-left:8px}.vote-row .answers{padding-block:9px}
+.vote-footer{gap:12px;padding-top:14px;margin-top:4px}
+.results-matrix td{padding-block:4px}.results-matrix td.win{padding-block:4px}
+.answer-head>div span{font-size:.56rem}
+.comments{max-height:none;margin-top:14px}.comments p{margin-top:10px;padding:9px 12px}
 }

@@ -51,7 +51,7 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 
 ### "Vote now" card (left)
 
-- The name field sits at the top, prefilled when this browser already voted (editable). Next to it: "Who has to attend?" (chips, with chevron).
+- The name field sits at the top, prefilled when this browser already voted (editable). Next to it, for the host only: "Who has to attend?" (chips, with chevron).
 - Views in this order: **Chronological** (default, also without JavaScript), **Best first**, **Calendar**.
 - One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
 - The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
@@ -67,7 +67,15 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 - One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
 - The favourite column(s) get a closed frame with a filled head, the same favourite(s) as in the result field.
 - Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
-- Clicking a name means "has to attend"; keyboard focus stays on that person. Comments are listed below the table with the name.
+- **Host only, open and closed:** clicking a name means "has to attend" and changes the favourite in the host's view. It is a way to compare combinations; nothing is stored and participants neither see the control nor the result of it. While the poll is open, the host's own row is not selectable. Keyboard focus stays on that person. Comments are listed below the table with the name.
+
+### Phones
+
+Phones scroll anyway, so up to 560px the poll page gets more air (rows, cards, comments) and the comment list is never cut into its own scroll area. Comments are separate blocks with the name on its own line. Long names end with an ellipsis in the table and stay complete in the comments. The retention note with its FAQ link sits below the board, not next to the poll title.
+
+### Unsaved answers
+
+Name, answers and comment that are not saved yet stay in sessionStorage of the tab and come back when the visitor returns to the poll; saving drops them. The create page shows "Back to the poll" once a poll has been seen in the tab.
 
 ### Sharing and administration
 
@@ -104,6 +112,7 @@ Both are secondary, also for the host, and must not push result or board down.
 - The host drawer has "Edit details": title (mandatory), description and location, with the limits of the create form. It also works while the poll is closed and without JavaScript.
 - Dates, online-only days and answer switches cannot be edited; dates are to be discussed separately.
 - Votes and retention timestamps stay untouched, earlier versions are not kept.
+- "Save changes" is the primary action of the drawer; closing and deleting keep their distance below it.
 - A failed save reopens the drawer with the typed values; success shows "Changes saved" next to the title.
 
 ## Ranking

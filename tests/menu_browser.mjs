@@ -321,6 +321,7 @@ try {
     await evaluate("document.querySelector('#create-button').click()");
     await wait("location.pathname.startsWith('/p/')&&document.querySelector('#vote-form')!==null");
     const openPoll = await evaluate('location.pathname');
+    const openHost = await evaluate("location.pathname + '?manage=' + new URL(location.href).searchParams.get('manage')");
     await cdp('Network.enable');
     for (const name of ['Ada', 'Bob']) {
         await cdp('Network.clearBrowserCookies');
@@ -372,8 +373,49 @@ try {
     assert.match(await headline(), /1 von 3 zugesagt\. 1 offen\./);
     pass('A "No" is never counted as an open answer, saved or in the preview');
 
-    // Back to the first poll for the attendance filter.
-    await open(`${openPoll}?lang=en`);
+    // Participants get no attendance filter.
+    await open(`${openPoll}?lang=de`);
+    assert.equal(await evaluate("document.querySelectorAll('#required-toggle, #required-chips, #must-hint, #matrix button').length"), 0, 'no attendance filter for participants');
+    // The host's filter changes the favourite, open and closed, without storing anything.
+    await open('/?lang=de');
+    await evaluate("sessionStorage.removeItem('noxpoll-draft')");
+    await open('/?lang=de');
+    await evaluate(`(() => { document.querySelector('#title').value = 'Pflicht'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
+    await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
+    await evaluate("document.querySelector('#create-button').click()");
+    await wait("location.pathname.startsWith('/p/')&&document.querySelector('#vote-form')!==null");
+    const filterPoll = await evaluate('location.pathname');
+    const filterHost = await evaluate("location.pathname + '?manage=' + new URL(location.href).searchParams.get('manage')");
+    for (const [name, first, second] of [['Ida', 'no', 'yes'], ['Jo', 'yes', 'no'], ['Kim', 'yes', 'no']]) {
+        await cdp('Network.clearBrowserCookies');
+        await open(`${filterPoll}?lang=de`);
+        await evaluate(`(() => { document.querySelector('#name').value = '${name}'; const rows = document.querySelectorAll('.vote-row'); rows[0].querySelector('.answer.${first} input').click(); rows[1].querySelector('.answer.${second} input').click(); })()`);
+        await evaluate("document.querySelector('#save-button').click()");
+        await wait("location.search.includes('saved=1')&&document.readyState==='complete'");
+    }
+    await cdp('Network.clearBrowserCookies');
+    const favourite = () => evaluate("document.querySelector('.verdict-headline strong').textContent");
+    for (const state of ['open', 'closed']) {
+        await open(`${filterHost}&lang=de`);
+        const before = await favourite();
+        await evaluate("document.querySelector('#matrix button[data-voter=\"0\"]').click()");
+        await delay(400);
+        assert.notEqual(await favourite(), before, `${state}: requiring a person changes the favourite`);
+        await evaluate("document.querySelector('#matrix button[data-voter=\"0\"]').click()");
+        await delay(400);
+        assert.equal(await favourite(), before, `${state}: and taking it back restores it`);
+        assert.equal(await evaluate("document.querySelector('#must-hint').hidden"), false);
+        if (state === 'open') {
+            await evaluate("document.querySelector('.manage-state').requestSubmit()");
+            await wait("document.readyState==='complete'&&!!document.querySelector('.board.is-closed')", 'poll closed');
+        }
+    }
+    await open(`${filterPoll}?lang=de`);
+    assert.equal(await evaluate("document.querySelectorAll('#matrix button').length"), 0, 'closed: no filter for participants');
+    pass('Only the host can try out who has to attend, while the poll is open and after closing');
+
+    // The host of the first poll, for keyboard focus in the filter.
+    await open(`${openHost}&lang=en`);
     await evaluate("document.querySelector('#menu').hidden || document.querySelector('#menu-button').click()");
     await evaluate("document.querySelector('#required-toggle').click()");
     for (const [list, activation] of [['#required-chips', ['Enter', 'Enter', 13, '\r']], ['#matrix', [' ', 'Space', 32, ' ']]]) {
@@ -392,6 +434,25 @@ try {
         await delay(400);
     }
     pass('Toggling required attendance keeps the focus on that person, from the chips and from the table, and Tab continues from there');
+
+    // Leaving the poll page keeps unsaved input, and the start page offers the way back.
+    await cdp('Network.clearBrowserCookies');
+    await open(`${openPoll}?lang=de`);
+    await evaluate(`(() => { const name = document.querySelector('#name'); name.value = 'Eva'; name.dispatchEvent(new Event('input')); document.querySelector('.vote-row .answer.maybe input').click();
+        const comment = document.querySelector('#comment'); comment.value = 'Bin später da'; comment.dispatchEvent(new Event('input')); })()`);
+    await evaluate("document.querySelector('.brand').click()");
+    await wait("location.pathname==='/'&&document.readyState==='complete'&&!!document.querySelector('#back-link')&&!document.querySelector('#back-link').hidden", 'back button on the start page');
+    await evaluate("document.querySelector('#back-link').click()");
+    await wait(`location.pathname===${JSON.stringify(openPoll)}&&document.readyState==='complete'&&!!document.querySelector('#name')`);
+    assert.deepEqual(await evaluate("[document.querySelector('#name').value, document.querySelector('#comment').value, document.querySelector('.vote-row input[type=radio]:checked')?.value]"), ['Eva', 'Bin später da', 'maybe']);
+    await evaluate("document.querySelectorAll('.vote-row')[1].querySelector('.answer.yes input').click()");
+    await evaluate("document.querySelector('#save-button').click()");
+    await wait("location.search.includes('saved=1')&&document.readyState==='complete'");
+    assert.equal(await evaluate("sessionStorage.getItem('noxpoll-vote:' + location.pathname)"), null, 'the draft is dropped once saved');
+    assert.equal(await evaluate("document.querySelector('.poll-title-row a')"), null, 'no information link next to the title');
+    await open(`${openPoll}?lang=de`, 390);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    pass('Unsaved answers survive a visit to the start page, which leads back to the poll');
 
     // --- 8. Calendar paging keeps the focus on a usable control -------------------------------------------------------------------
     await open('/?lang=de');

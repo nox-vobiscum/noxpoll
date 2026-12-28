@@ -12,6 +12,9 @@
   const rows = new Map([...document.querySelectorAll('.vote-row')].map(row => [row.dataset.day, row]));
   const own = data.voters.find(voter => voter.own) || null;
   const others = data.voters.filter(voter => !voter.own);
+  // Host only: a way to try out who has to attend. Never stored, never seen by anyone else.
+  // While the host can still answer, their own row is the live draft and not selectable.
+  const candidates = !data.host ? [] : form ? others : data.voters;
   const required = new Set();
   let view = 'date';
   const el = (tag, attrs = {}, ...kids) => {
@@ -121,11 +124,11 @@
     const body = list.map(voter => {
       const me = form && voter.own;
       let name = me ? copy.you : voter.name;
-      if (!me && form) {
-        name = el('button', { type: 'button', 'data-voter': others.indexOf(voter), 'aria-pressed': String(required.has(voter)), title: copy.mustAttend }, (required.has(voter) ? '★ ' : '') + voter.name);
+      if (!me && data.host) {
+        name = el('button', { type: 'button', 'data-voter': candidates.indexOf(voter), 'aria-pressed': String(required.has(voter)), title: `${voter.name} – ${copy.mustAttend}` }, (required.has(voter) ? '★ ' : '') + voter.name);
         name.addEventListener('click', () => toggleRequired(voter));
       }
-      return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row' }, name), ...dates.map(date => {
+      return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row', title: me ? null : voter.name }, name), ...dates.map(date => {
         const kind = answerKind(voter, date, settings);
         return el('td', { 'data-day': date, class: win(date) }, el('span', { class: `tile ${kind}`, title: `${me ? copy.you : voter.name}, ${shortDate(date)}: ${copy[KEYS[kind]]}` },
           el('span', { 'aria-hidden': 'true' }, SIGNS[kind]), el('span', { class: 'sr-only' }, copy[KEYS[kind]])));
@@ -146,8 +149,9 @@
 
   function renderRequired() {
     if (!form) return;
-    $('required-chips').replaceChildren(...others.map(voter => {
-      const chip = el('button', { type: 'button', 'data-voter': others.indexOf(voter), 'aria-pressed': String(required.has(voter)) }, voter.name);
+    if (!data.host) return;
+    $('required-chips').replaceChildren(...candidates.map(voter => {
+      const chip = el('button', { type: 'button', 'data-voter': candidates.indexOf(voter), 'aria-pressed': String(required.has(voter)) }, voter.name);
       chip.addEventListener('click', () => toggleRequired(voter));
       return chip;
     }));
@@ -197,8 +201,32 @@
     renderVerdict(voters, result); renderRows(result); renderMatrix(result); renderComments(); renderRequired(); renderCalendar(result); renderActions();
     if (!form) document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDate(node.dataset.shortDate); });
   }
+  // What is typed but not saved yet stays in this tab, so leaving the page does not lose it.
+  const draftKey = 'noxpoll-vote:' + location.pathname;
+  const fields = () => ({ name: $('name').value, comment: $('comment').value,
+    votes: dates.map(choice), online: dates.map(date => !!onlineBox(date) && !onlineBox(date).disabled && onlineBox(date).checked) });
+  let loaded = '';
+  function keep() {
+    if (!form) return;
+    const now = fields();
+    if (JSON.stringify(now) === loaded) session.remove(draftKey); else session.set(draftKey, { dates, ...now });
+  }
+  function restore() {
+    if (!form) return;
+    loaded = JSON.stringify(fields());
+    if (data.justSaved) session.remove(draftKey);
+    const stored = session.get(draftKey);
+    if (!stored || JSON.stringify(stored.dates) !== JSON.stringify(dates)) return;
+    if (typeof stored.name === 'string') $('name').value = stored.name;
+    if (typeof stored.comment === 'string') $('comment').value = stored.comment;
+    dates.forEach((date, i) => {
+      radios(date).forEach(input => { input.checked = input.value === stored.votes?.[i]; });
+      const box = onlineBox(date);
+      if (box && !box.disabled) box.checked = stored.online?.[i] === true;
+    });
+  }
   const remember = () => form?.querySelectorAll('input[type=radio]').forEach(input => { input.dataset.was = input.checked ? '1' : ''; });
-  function changed() { remember(); render(); }
+  function changed() { remember(); render(); keep(); }
   function reorder(after) {
     const apply = () => { orderRows(); render(); after?.(); };
     if (!document.startViewTransition || !form) return apply();
@@ -210,7 +238,7 @@
   function toggleRequired(voter) {
     const list = document.activeElement?.closest('#required-chips, #matrix')?.id;
     required.has(voter) ? required.delete(voter) : required.add(voter);
-    reorder(list && (() => $(list).querySelector(`[data-voter="${others.indexOf(voter)}"]`)?.focus({ preventScroll: true })));
+    reorder(list && (() => $(list).querySelector(`[data-voter="${candidates.indexOf(voter)}"]`)?.focus({ preventScroll: true })));
   }
 
   if (form) {
@@ -238,8 +266,8 @@
       if (!input.checked) input.click();
       row.nextElementSibling?.querySelector('input[type=radio]')?.focus();
     });
-    $('name').addEventListener('input', render);
-    $('comment').addEventListener('input', render);
+    $('name').addEventListener('input', () => { render(); keep(); });
+    $('comment').addEventListener('input', () => { render(); keep(); });
     $('fill-no').addEventListener('click', () => { dates.forEach(date => { if (!choice(date)) radios(date).forEach(input => { input.checked = input.value === 'no'; }); }); changed(); });
     const setView = next => {
       view = next;
@@ -251,9 +279,8 @@
     // Required radios cannot be focused while the calendar hides them.
     $('save-button').addEventListener('click', () => { if (view === 'cal' && answered() < dates.length) setView('date'); });
     $('views').hidden = false;
-    if (others.length) {
+    if (candidates.length) {
       $('required-toggle').hidden = false;
-      $('must-hint').hidden = false;
       $('required-toggle').addEventListener('click', () => {
         const open = $('required-chips').hidden;
         $('required-chips').hidden = !open;
@@ -263,12 +290,15 @@
     }
   }
 
+  if (candidates.length) $('must-hint').hidden = false; // also after closing, when there is no form
+
   // Pointing at a date lights it up in the list and in the table.
   const light = date => board.querySelectorAll('.vote-row[data-day], td[data-day], th[data-day]').forEach(node => node.classList.toggle('hot', node.dataset.day === date));
   board.addEventListener('pointerover', event => { const at = event.target.closest('[data-day]'); if (at) light(at.dataset.day); });
   board.addEventListener('pointerleave', () => light(null));
 
   document.addEventListener('noxpoll:language', render);
+  restore();
   remember();
   render();
 })();

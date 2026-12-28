@@ -68,9 +68,12 @@ if (viewing) {
   if (url.searchParams.has('created')) session.remove('noxpoll-draft'); // the poll exists now
   ['created', 'saved', 'edited'].forEach(key => url.searchParams.delete(key));
   session.set('noxpoll-back', { kind: viewing, url: url.pathname + url.search });
+  if (viewing === 'poll') session.set('noxpoll-poll', { kind: 'poll', url: url.pathname + url.search });
+  if (document.querySelector('[data-i18n="deleted"]')) session.remove('noxpoll-poll');
 }
 const backLink = document.getElementById('back-link');
-const back = backLink && session.get('noxpoll-back');
+// The create page leads back to the poll seen last in this tab, info pages to whatever was seen last.
+const back = backLink && session.get(viewing === 'create' ? 'noxpoll-poll' : 'noxpoll-back');
 if (back && typeof back.url === 'string' && /^\/(?!\/)/.test(back.url)) {
   backLink.dataset.i18n = back.kind === 'create' ? 'backToCreate' : 'backToPoll';
   backLink.textContent = copy[backLink.dataset.i18n];
