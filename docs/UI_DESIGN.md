@@ -20,8 +20,9 @@ The mockups do not show everything. The demo controls in the intro line of the p
 ## Frame (keep as live on noxpoll.at)
 
 - Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
-- Footer as it is.
-- Inviting hero on the create page: eyebrow "THE FACILITATOR TOOLBOX" **without the "· POC" suffix**, headline and lead as they are.
+- Footer "NoxPoll · Facilitator Toolbox" with the FAQ and About links.
+- Inviting hero on the create page: eyebrow "THE FACILITATOR TOOLBOX", headline and lead as they are.
+- No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
 
 ## Desktop target

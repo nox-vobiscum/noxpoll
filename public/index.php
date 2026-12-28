@@ -150,6 +150,11 @@ function valid_dates(mixed $submitted): array {
     }
     $result=array_keys($unique); sort($result); return $result;
 }
+/** Online-only days must be a subset of the offered dates; anything else is ignored. */
+function valid_online_days(mixed $submitted, array $dates): array {
+    $days = is_string($submitted) ? json_decode($submitted, true) : null;
+    return is_array($days) ? array_values(array_filter($dates, static fn(string $date): bool => in_array($date, $days, true))) : [];
+}
 function locale(): string { return ($_GET['lang']??$_COOKIE['noxpoll_lang']??'de')==='en'?'en':'de'; }
 if (isset($_GET['i18n']) && !in_array($_GET['lang']??null,['de','en'],true)) {
     http_response_code(400);
@@ -208,6 +213,50 @@ $copy['en'] += [
  'shortDays'=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],'shortMonths'=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
  'languageStatus'=>'Language: %s','languageError'=>'The language could not be changed. Please try again.',
 ];
+$copy['de']['visibilityNotice'] = 'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben, ebenso dein Kommentar. Der Link kann weitergeleitet werden.';
+$copy['en']['visibilityNotice'] = 'Notice: Your name and answers will be visible to anyone with the participant link, and so is your comment. The link can be forwarded.';
+$copy['de']['pickHint'] = 'Ziehen wählt mehrere Tage, ein Wochentag die ganze Spalte.';
+$copy['en']['pickHint'] = 'Drag to pick several days, or a weekday for the whole column.';
+$copy['de'] += [
+ 'location'=>'Ort (optional)','locationPlaceholder'=>'Zum Beispiel: Büro Wien oder online','locationLabel'=>'Ort',
+ 'allowMaybe'=>'„Wenn nötig“ als Antwort erlauben','allowOnline'=>'Teilnehmende dürfen „nur online“ antworten',
+ 'preferOnsite'=>'Vor Ort bevorzugen','preferInfo'=>'Was bewirkt „Vor Ort bevorzugen“?',
+ 'preferHelp'=>'Beim Vergleich der Termine zählen zwei „nur online“ so viel wie eine Absage. Ohne diese Option zählt „nur online“ als Zusage, und vor Ort entscheidet nur bei Gleichstand. Ein reiner Online-Tag liegt erst vorne, wenn vor Ort mehr Leute fehlen würden.',
+ 'netHint'=>'○ macht aus einem gewählten Tag einen reinen Online-Tag.','netDay'=>'Termin findet nur online statt',
+ 'allSet'=>'Alles bereit','stillOpen'=>'Noch offen: %s','missingTitle'=>'ein Titel','missingDate'=>'mindestens ein Tag',
+ 'costDates'=>'%s · jede Person gibt %s','netCount'=>'davon %s nur online','answersCount'=>['Antwort','Antworten'],
+ 'leading'=>'Bisher vorne','tie'=>'Gleichstand','closedShort'=>'Umfrage geschlossen','previewNote'=>'Vorschau mit deiner Auswahl, noch nicht gespeichert',
+ 'responses'=>['Antwort','Antworten'],'noneFits'=>'Kein Termin passt allen.','canAll'=>'Alle %s können','canSome'=>'%s von %s können',
+ 'ofOnline'=>', %s davon nur online.','netResult'=>', der Termin ist nur online.','cannot'=>'Kann nicht: %s.','otherwise'=>'Sonst: %s',
+ 'commentNotes'=>['Kommentar beachten','Kommentare beachten'],'and'=>'und',
+ 'voteNow'=>'Jetzt abstimmen','whoAttends'=>'Wer muss dabei sein?','view'=>'Ansicht','viewBest'=>'Beste zuerst','viewDate'=>'Chronologisch','viewCal'=>'Kalender',
+ 'yourAnswer'=>'Deine Antwort','online'=>'Online','onlyOnline'=>'Nur online','comment'=>'Kommentar','commentPlaceholder'=>'Kommentar (für alle sichtbar)','comments'=>'Kommentare',
+ 'fillNoOne'=>'× Offenen Termin auf „Nein“','fillNoMany'=>'× %s offene auf „Nein“','savedState'=>'Gespeichert ✓',
+ 'whoWhen'=>'Wer kann wann','mustHint'=>'Name anklicken: muss dabei sein','mustAttend'=>'Muss dabei sein','you'=>'Du','openAnswer'=>'offen',
+ 'yesOnline'=>'Ja, nur online','maybeOnline'=>'Wenn nötig, nur online',
+ 'calHint'=>'Tag anklicken wechselt deine Antwort.','keysHint'=>'Tasten: J = Ja, W = Wenn nötig, N = Nein, O = nur online',
+ 'longDays'=>['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],
+];
+$copy['en'] += [
+ 'location'=>'Location (optional)','locationPlaceholder'=>'For example: Vienna office or online','locationLabel'=>'Location',
+ 'allowMaybe'=>'Allow “If needed” as an answer','allowOnline'=>'Participants may answer “online only”',
+ 'preferOnsite'=>'Prefer on site','preferInfo'=>'What does “Prefer on site” do?',
+ 'preferHelp'=>'When dates are compared, two “online only” answers weigh as much as one “No”. Without this option “online only” counts as a yes, and on site only breaks ties. An online-only day comes first only when more people would be missing on site.',
+ 'netHint'=>'○ turns a selected day into an online-only day.','netDay'=>'Takes place online only',
+ 'allSet'=>'All set','stillOpen'=>'Still needed: %s','missingTitle'=>'a title','missingDate'=>'at least one date',
+ 'costDates'=>'%s · everyone gives %s','netCount'=>'%s online only','answersCount'=>['answer','answers'],
+ 'leading'=>'In the lead','tie'=>'Tie','closedShort'=>'Poll closed','previewNote'=>'Preview with your selection, not saved yet',
+ 'responses'=>['response','responses'],'noneFits'=>'No date suits everyone.','canAll'=>'All %s can','canSome'=>'%s of %s can',
+ 'ofOnline'=>', %s of them online only.','netResult'=>', this date is online only.','cannot'=>'Cannot: %s.','otherwise'=>'Next: %s',
+ 'commentNotes'=>['comment to consider','comments to consider'],'and'=>'and',
+ 'voteNow'=>'Vote now','whoAttends'=>'Who has to attend?','view'=>'View','viewBest'=>'Best first','viewDate'=>'By date','viewCal'=>'Calendar',
+ 'yourAnswer'=>'Your answer','online'=>'Online','onlyOnline'=>'Online only','comment'=>'Comment','commentPlaceholder'=>'Comment (visible to everyone)','comments'=>'Comments',
+ 'fillNoOne'=>'× Set the open date to “No”','fillNoMany'=>'× Set %s open to “No”','savedState'=>'Saved ✓',
+ 'whoWhen'=>'Who can when','mustHint'=>'Click a name: has to attend','mustAttend'=>'Has to attend','you'=>'You','openAnswer'=>'open',
+ 'yesOnline'=>'Yes, online only','maybeOnline'=>'If needed, online only',
+ 'calHint'=>'Click a day to change your answer.','keysHint'=>'Keys: J = yes, W = if needed, N = no, O = online only',
+ 'longDays'=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+];
 if (isset($_GET['i18n'])) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['lang'=>$language,'dict'=>$copy[$language]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -250,8 +299,6 @@ try {
 } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
 $isHost=($poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage))) || $expiredHost;
 $proof=$poll ? ($_COOKIE['noxpoll_v_'.$pollId]??null) : null;
-$existing=null;
-if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
 $error='';$errorKey='';$created=null;
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
@@ -264,7 +311,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $description=cleaned_text($_POST['description']??'',800);
             if ($title==='') throw new DomainException('Please enter a title.');
             $dates=valid_dates($_POST['dates']??null);
-            [$id,$admin]=create_poll($title,$description,$dates);
+            // A form without the settings marker (older open tab) keeps the defaults.
+            $options=!isset($_POST['settings'])?[]:[
+                'location'=>is_string($_POST['location']??null)?$_POST['location']:'',
+                'allowMaybe'=>isset($_POST['allow_maybe']),
+                'allowOnline'=>isset($_POST['allow_online']),
+                'preferOnsite'=>isset($_POST['prefer_onsite']),
+                'onlineDays'=>valid_online_days($_POST['online_days']??null,$dates),
+            ];
+            [$id,$admin]=create_poll($title,$description,$dates,NOXPOLL_MAX_STORAGE_BYTES,$options);
             move(poll_url($id,route_query(['manage'=>$admin,'created'=>'1'])));
         }
         if (!$poll && !($action==='delete' && $expiredHost)) throw new DomainException('Poll not found.');
@@ -273,12 +328,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if ($name==='') throw new DomainException('Please enter your name.');
             $votes=$_POST['vote']??[];
             if (!is_array($votes) || count($votes)!==count($poll['dates'])) throw new DomainException('Please answer each date.');
+            $choices=poll_settings($poll)['allowMaybe']?['yes','maybe','no']:['yes','no'];
             $validated=[];
             foreach ($poll['dates'] as $date) {
-                if (!isset($votes[$date]) || !in_array($votes[$date],['yes','maybe','no'],true)) throw new DomainException('Please answer each date.');
+                if (!isset($votes[$date]) || !in_array($votes[$date],$choices,true)) throw new DomainException('Please answer each date.');
                 $validated[$date]=$votes[$date];
             }
-            $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null);
+            $online=is_array($_POST['online']??null)?array_map('strval',array_keys($_POST['online'])):[];
+            $comment=is_string($_POST['comment']??null)?$_POST['comment']:'';
+            $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null,null,NOXPOLL_MAX_STORAGE_BYTES,$online,$comment);
             setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
             move(poll_url($pollId,route_query(['saved'=>'1'])));
         }
@@ -325,6 +383,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         try { $poll=find_poll($pollId); } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
     }
 }
+$existing=null;
+if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
 if ($storageUnavailable) {
     http_response_code(503);
     $poll=null; $expiredHost=false; $isHost=false;
@@ -344,6 +404,72 @@ function date_label(string $date, array $t): string {
     $dt=new DateTimeImmutable($date.' 12:00:00',new DateTimeZone('UTC'));
     return $t['shortDays'][(int)$dt->format('w')].', '.(int)$dt->format('j').'. '.$t['shortMonths'][(int)$dt->format('n')-1].' '.$dt->format('Y');
 }
+/** "Fr, 5. Jun" without the year, for the compact rows and table heads. */
+function date_short(string $date, array $t): string {
+    $dt=new DateTimeImmutable($date.' 12:00:00',new DateTimeZone('UTC'));
+    return $t['shortDays'][(int)$dt->format('w')].', '.(int)$dt->format('j').'. '.$t['shortMonths'][(int)$dt->format('n')-1];
+}
+function date_long(string $date, array $t): string {
+    $dt=new DateTimeImmutable($date.' 12:00:00',new DateTimeZone('UTC'));
+    return $t['longDays'][(int)$dt->format('w')].', '.(int)$dt->format('j').'. '.$t['months'][(int)$dt->format('n')-1];
+}
+function joined(array $items, string $and): string {
+    if (count($items)<2) return $items[0]??'';
+    return implode(', ',array_slice($items,0,-1)).' '.$and.' '.$items[count($items)-1];
+}
+const NOXPOLL_SIGNS = ['yes'=>'✓','yes-online'=>'○','maybe'=>'?','maybe-online'=>'○?','no'=>'×',''=>'·'];
+const NOXPOLL_KIND_KEYS = ['yes'=>'yes','yes-online'=>'yesOnline','maybe'=>'maybe','maybe-online'=>'maybeOnline','no'=>'no',''=>'openAnswer'];
+/** Server-rendered result field; assets/poll.js renders the same structure for the live preview. */
+function render_verdict(array $poll, array $settings, array $ranking, array $t): void {
+    $voters=$poll['voters']; $count=count($voters);
+    if ($count===0) {
+        echo '<section class="surface verdict" id="verdict" aria-live="polite" data-tone="">';
+        if ($poll['closed']) echo '<p class="verdict-note"'.ti('closedShort').'>'.h($t['closedShort']).'</p>';
+        echo '<p class="verdict-empty"'.ti('none').'>'.h($t['none']).'</p></section>';
+        return;
+    }
+    $top=$ranking['ranked'][0]; $winners=$ranking['winners']; $tie=count($winners)>1;
+    $note=($poll['closed']?$t['closedShort']:($tie?$t['tie']:$t['leading'])).' · '.counted($count,$t['responses']);
+    $headline=$tie?joined(array_map(static fn(string $d): string=>date_short($d,$t),$winners),$t['and']):date_long($top['date'],$t);
+    $gap=$top['no']>0;
+    $text=$gap?'':sprintf($t['canAll'],$top['total']);
+    if ($gap) {
+        $anyFull=(bool)array_filter($ranking['ranked'],static fn(array $d): bool=>$d['no']===0);
+        $text=($anyFull?'':$t['noneFits'].' ').sprintf($t['canSome'],$top['can'],$top['total']);
+    }
+    $text.=!$tie&&$top['net']?$t['netResult']:(!$tie&&$top['online']>0?sprintf($t['ofOnline'],$top['online']):'.');
+    echo '<section class="surface verdict" id="verdict" aria-live="polite" data-tone="'.($gap?'gap':'fits').'">';
+    echo '<p class="verdict-note">'.h($note).'</p><p class="verdict-headline"><strong>'.h($headline).'</strong> <span>'.h($text).'</span>';
+    if (!$tie) {
+        echo ' <span class="dots" aria-hidden="true">';
+        foreach ($voters as $voter) { $kind=answer_kind($voter,$top['date'],$settings); if ($kind!=='') echo '<i class="'.h($kind).'" title="'.h($voter['name'].': '.$t[NOXPOLL_KIND_KEYS[$kind]]).'"></i>'; }
+        echo '</span>';
+    }
+    $parts=[];
+    if (!$tie&&$gap) {
+        $names=[]; foreach ($voters as $voter) if (answer_kind($voter,$top['date'],$settings)==='no') $names[]=$voter['name'];
+        $parts[]=sprintf($t['cannot'],joined($names,$t['and']));
+    }
+    $rest=array_slice(array_values(array_filter($ranking['ranked'],static fn(array $d): bool=>!in_array($d['date'],$winners,true))),0,2);
+    if ($rest) $parts[]=sprintf($t['otherwise'],implode(' · ',array_map(static fn(array $d): string=>date_short($d['date'],$t).' '.$d['can'].'/'.$d['total'],$rest)));
+    echo '</p><p class="verdict-sub">'.h(implode(' ',$parts));
+    $comments=count(array_filter($voters,static fn(array $v): bool=>($v['comment']??'')!==''));
+    if ($comments) echo ' <strong>· '.h(counted($comments,$t['commentNotes'])).'</strong>';
+    echo '</p></section>';
+}
+/** Data for the live preview. Never includes proof or owner hashes. */
+function poll_data(array $poll, array $settings, ?array $existing, bool $saved): string {
+    $voters=array_map(static fn(array $v): array=>[
+        'name'=>$v['name'],'votes'=>(object)$v['votes'],'online'=>$v['online']??[],'comment'=>$v['comment']??'',
+        'own'=>$existing!==null&&$v['proofHash']===$existing['proofHash'],
+    ],$poll['voters']);
+    return json_encode(['dates'=>$poll['dates'],'closed'=>$poll['closed'],'voters'=>$voters,'justSaved'=>$saved,
+        'settings'=>['allowMaybe'=>$settings['allowMaybe'],'allowOnline'=>$settings['allowOnline'],'preferOnsite'=>$settings['preferOnsite'],'onlineDays'=>$settings['onlineDays']]],
+        JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+}
+$settings=$poll?poll_settings($poll):null;
+$ranking=$poll&&$poll['dates']?rank_dates($poll):null;
+$wide=(!$pollId&&$infoPage===''&&!$invalidInfoPage)||$poll!==null;
 $deletedMessage=null;
 if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['deleted_flash'])) {
     $flashLanguage=$_SESSION['deleted_flash'];
@@ -366,7 +492,7 @@ $titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitl
 $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 ?>
 <title><?=h($poll?($staging?'[STAGING] ':'').$poll['title'].' · NoxPoll':$titlePrefix.$t[$titleKey])?></title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script><?php if($poll): ?><script defer src="/assets/rank.js"></script><script defer src="/assets/poll.js"></script><?php endif; ?>
 </head>
 <body data-lang="<?=h($language)?>">
 <a class="skip" href="#main"<?=ti('skip')?>><?=h($t['skip'])?></a>
@@ -403,7 +529,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 </div>
 </header>
 <?php if($staging): ?><div class="staging-notice"><strong>STAGING</strong> · <span<?=ti('stagingNotice')?>><?=h($t['stagingNotice'])?></span></div><?php endif; ?>
-<main id="main" class="main">
+<main id="main" class="main<?=$wide?' wide':''?>">
 <?php if($error): ?><div role="alert" class="alert"<?=$errorKey!==''?ti($errorKey):''?>><?=h($error)?></div><?php endif; ?>
 <?php if($infoPage==='faq'): ?>
 <article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
@@ -412,31 +538,60 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <?php elseif($invalidInfoPage): ?><section class="surface center"><h1<?=ti('notFound')?>><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>
-<section class="hero"><div class="eyebrow">THE FACILITATOR TOOLBOX <span>·</span> POC</div><h1<?=ti('intro')?>><?=h($t['intro'])?></h1><p<?=ti('lead')?>><?=h($t['lead'])?></p></section>
-<section class="surface create"><div class="section-head"><span class="step">01</span><div><h2<?=ti('create')?>><?=h($t['create'])?></h2><p<?=ti('pickHint')?>><?=h($t['pickHint'])?></p></div></div>
-<form method="post" id="create-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="dates" id="date-values" value="[]">
-<div class="fields"><label for="title"<?=ti('title')?>><?=h($t['title'])?></label><input id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>" data-i18n-attr="placeholder:titlePlaceholder"><label for="description"<?=ti('description')?>><?=h($t['description'])?></label><textarea id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['descriptionPlaceholder'])?>" data-i18n-attr="placeholder:descriptionPlaceholder"></textarea></div>
-<p class="retention-note"><span<?=ti('retentionNote')?>><?=h($t['retentionNote'])?></span> <a<?=ti('learnMore')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['learnMore'])?></a></p>
-<div class="calendar-area"><div class="cal-card"><div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>" data-i18n-attr="aria-label:prev">‹</button><h3 id="cal-month"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>" data-i18n-attr="aria-label:next">›</button></div><div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>" data-i18n-attr="aria-label:dates"></div></div><div class="selected-panel"><h3><span<?=ti('picked')?>><?=h($t['picked'])?></span> <span id="selected-count" class="count-pill">0</span></h3><p id="empty-dates" class="muted"<?=ti('noDates')?>><?=h($t['noDates'])?></p><div id="selected-dates" class="chips"></div><div class="selected-footer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span<?=ti('pickHint')?>><?=h($t['pickHint'])?></span></div></div></div><div class="form-footer"><button class="primary" type="submit" id="create-button" disabled><span<?=ti('formCreate')?>><?=h($t['formCreate'])?></span> <span aria-hidden="true">→</span></button></div></form></section>
+<section class="hero"><div class="eyebrow">THE FACILITATOR TOOLBOX</div><h1<?=ti('intro')?>><?=h($t['intro'])?></h1><p<?=ti('lead')?>><?=h($t['lead'])?></p></section>
+<form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
+<section class="create-col" aria-labelledby="create-what"><h2 id="create-what"><span class="num" id="step-what" data-number="1">1</span><span<?=ti('title')?>><?=h($t['title'])?></span></h2>
+<input class="quiet title-field" id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>" aria-labelledby="create-what" data-i18n-attr="placeholder:titlePlaceholder">
+<textarea class="quiet" id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['description'])?>" aria-label="<?=h($t['description'])?>" data-i18n-attr="placeholder:description;aria-label:description"></textarea>
+<input class="quiet" id="location" name="location" maxlength="160" placeholder="<?=h($t['location'])?>" aria-label="<?=h($t['location'])?>" data-i18n-attr="placeholder:location;aria-label:location">
+<label class="switch"><input type="checkbox" role="switch" name="allow_maybe" checked> <span<?=ti('allowMaybe')?>><?=h($t['allowMaybe'])?></span></label>
+<label class="switch"><input type="checkbox" role="switch" name="allow_online" id="allow-online"> <span<?=ti('allowOnline')?>><?=h($t['allowOnline'])?></span></label>
+<div class="sub-option" id="prefer-row"><label class="switch"><input type="checkbox" role="switch" name="prefer_onsite"> <span<?=ti('preferOnsite')?>><?=h($t['preferOnsite'])?></span></label><button type="button" class="info-button" id="prefer-info" aria-expanded="false" aria-controls="prefer-help" aria-label="<?=h($t['preferInfo'])?>" data-i18n-attr="aria-label:preferInfo">i</button></div>
+<p class="help" id="prefer-help" hidden<?=ti('preferHelp')?>><?=h($t['preferHelp'])?></p>
+<p class="retention-note"><span<?=ti('retentionNote')?>><?=h($t['retentionNote'])?></span> <a<?=ti('learnMore')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['learnMore'])?></a></p></section>
+<section class="create-col" aria-labelledby="create-when"><h2 id="create-when"><span class="num" id="step-when" data-number="2">2</span><span<?=ti('dates')?>><?=h($t['dates'])?></span></h2>
+<div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>" data-i18n-attr="aria-label:prev">‹</button><h3 id="cal-month" aria-live="polite"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>" data-i18n-attr="aria-label:next">›</button></div>
+<div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>" data-i18n-attr="aria-label:dates"></div>
+<p class="tip"><span<?=ti('pickHint')?>><?=h($t['pickHint'])?></span> <span<?=ti('netHint')?>><?=h($t['netHint'])?></span></p>
+<div class="picked"><h3 class="sr-only"><span<?=ti('picked')?>><?=h($t['picked'])?></span> <span id="selected-count">0</span></h3><p id="empty-dates" class="tip"<?=ti('noDates')?>><?=h($t['noDates'])?></p><div id="selected-dates"></div></div></section>
+<div class="create-footer"><p id="create-status" role="status"></p><button class="primary" type="submit" id="create-button" disabled><span<?=ti('formCreate')?>><?=h($t['formCreate'])?></span> <span aria-hidden="true">→</span></button></div></form>
 <?php elseif($storageUnavailable): ?><section class="surface center"><h1<?=ti('storageUnavailable')?>><?=h($t['storageUnavailable'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php elseif($expiredHost): ?><section class="surface center"><h1<?=ti('delete')?>><?=h($t['delete'])?></h1><p class="alert"<?=ti('deleteWarning')?>><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"<?=ti('deleteType')?>><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"<?=ti('deleteConfirm')?>><?=h($t['deleteConfirm'])?></button></form></section>
 <?php elseif(!$poll): ?><section class="surface center"><h1<?=ti('notFound')?>><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php else: ?>
-<div class="poll-heading"><div class="eyebrow"<?=ti($poll['closed']?'closed':'vote')?>><?=h($poll['closed']?$t['closed']:$t['vote'])?></div><div class="poll-title-row"><h1><?=h($poll['title'])?></h1><a class="retention-info-link" href="<?=h($faqUrl.'#retention')?>" data-lang-href aria-label="<?=h($t['retentionLink'])?>" data-i18n-attr="aria-label:retentionLink">i</a></div><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?><div class="meta"><span>▦ <span data-count="<?=count($poll['dates'])?>" data-forms="daysCount"><?=h(counted(count($poll['dates']),$t['daysCount']))?></span></span><span>◎ <span data-count="<?=count($poll['voters'])?>" data-forms="people"><?=h(counted(count($poll['voters']),$t['people']))?></span></span></div></div>
+<div class="poll-heading"><div class="poll-intro"><div class="poll-title-row"><h1><?=h($poll['title'])?></h1><a class="retention-info-link" href="<?=h($faqUrl.'#retention')?>" data-lang-href aria-label="<?=h($t['retentionLink'])?>" data-i18n-attr="aria-label:retentionLink">i</a></div><div class="meta"><?php if($settings['location']!==''): ?><span>⌖ <?=h($settings['location'])?></span><?php endif; ?><span>▦ <span data-count="<?=count($poll['dates'])?>" data-forms="daysCount"><?=h(counted(count($poll['dates']),$t['daysCount']))?></span></span><span>◎ <span data-count="<?=count($poll['voters'])?>" data-forms="people"><?=h(counted(count($poll['voters']),$t['people']))?></span></span></div><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?></div><?php if(!$poll['closed']): ?><p class="visibility-notice"<?=ti('visibilityNotice')?>><?=h($t['visibilityNotice'])?></p><?php endif; ?></div>
 <?php if(isset($_GET['created']) && $isHost): ?><section class="surface host-links"><div class="section-head"><span class="step">✓</span><div><h2<?=ti('share')?>><?=h($t['share'])?></h2><p<?=ti('saveLinks')?>><?=h($t['saveLinks'])?></p></div></div><label<?=ti('participant')?>><?=h($t['participant'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url($staging),'/').poll_path($pollId))?>"><button type="button" class="copy-btn"><span class="copy-icon" aria-hidden="true">⧉</span> <span<?=ti('copy')?>><?=h($t['copy'])?></span></button></div><label<?=ti('manage')?>><?=h($t['manage'])?></label><div class="share-row"><input readonly value="<?=h(rtrim(current_url($staging),'/').poll_url($pollId,['manage'=>$manage]))?>"><button type="button" class="copy-btn"><span class="copy-icon" aria-hidden="true">⧉</span> <span<?=ti('copy')?>><?=h($t['copy'])?></span></button></div><a class="minor-link" href="<?=h(poll_url($pollId))?>"><span<?=ti('openPoll')?>><?=h($t['openPoll'])?></span> →</a></section><?php endif; ?>
+<?php render_verdict($poll,$settings,$ranking??['ranked'=>[],'winners'=>[]],$t); ?>
+<div class="board<?=$settings['allowOnline']?' with-online':''?>">
+<section class="surface votes" aria-labelledby="vote-title"><div class="card-head"><h2 id="vote-title" class="invite"><span aria-hidden="true">✎</span> <span<?=ti($poll['closed']?'closed':'voteNow')?>><?=h($poll['closed']?$t['closed']:$t['voteNow'])?></span></h2><div class="segmented" id="views" role="group" aria-label="<?=h($t['view'])?>" data-i18n-attr="aria-label:view" hidden><button type="button" data-view="best" aria-pressed="true"<?=ti('viewBest')?>><?=h($t['viewBest'])?></button><button type="button" data-view="date" aria-pressed="false"<?=ti('viewDate')?>><?=h($t['viewDate'])?></button><button type="button" data-view="cal" aria-pressed="false"<?=ti('viewCal')?>><?=h($t['viewCal'])?></button></div></div>
+<?php if($showSaved): ?><div class="success" role="status"<?=ti('saved')?>><?=h($t['saved'])?></div><?php endif; ?>
+<?php if(!$poll['closed']): ?>
+<form method="post" id="vote-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="vote">
+<div class="name-row"><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['name'])?>" aria-label="<?=h($t['name'])?>" value="<?=h($existing['name']??'')?>" data-i18n-attr="placeholder:name;aria-label:name"><button type="button" class="link-button" id="required-toggle" aria-expanded="false" hidden><span<?=ti('whoAttends')?>><?=h($t['whoAttends'])?></span> <span aria-hidden="true">▾</span></button></div>
+<div class="required-chips" id="required-chips" hidden></div>
+<div class="answer-head" aria-hidden="true"><b><span<?=ti('yourAnswer')?>><?=h($t['yourAnswer'])?></span> →</b><div><span<?=ti('yes')?>><?=h($t['yes'])?></span><?php if($settings['allowMaybe']): ?><span<?=ti('maybe')?>><?=h($t['maybe'])?></span><?php endif; ?><span<?=ti('no')?>><?=h($t['no'])?></span><?php if($settings['allowOnline']||$settings['onlineDays']): ?><span class="online-label"<?=ti('online')?>><?=h($t['online'])?></span><?php endif; ?></div></div>
+<div id="vote-rows">
+<?php $signs=['yes'=>'✓','maybe'=>'?','no'=>'×']; $kinds=$settings['allowMaybe']?['yes','maybe','no']:['yes','no'];
+foreach($ranking['ranked'] as $day): $date=$day['date']; $net=$day['net']; $own=$existing['votes'][$date]??''; $ownOnline=$net||in_array($date,$existing['online']??[],true); ?>
+<fieldset class="vote-row<?=$net?' net':''?><?=in_array($date,$ranking['winners'],true)&&count($poll['voters'])?' best':''?>" data-day="<?=h($date)?>"><legend class="sr-only" data-date="<?=h($date)?>"><?=h(date_label($date,$t))?></legend><span class="row-date"><span data-short-date="<?=h($date)?>"><?=h(date_short($date,$t))?></span><?php if($net): ?> <span title="<?=h($t['netDay'])?>" data-i18n-attr="title:netDay">○</span><?php endif; ?></span><span class="bar" aria-hidden="true"></span><span class="count" data-count-for="<?=h($date)?>"><?=$day['can'].'/'.$day['total']?></span><span class="answers">
+<?php foreach($kinds as $kind): ?><label class="answer <?=$kind?>"><input aria-label="<?=h(date_label($date,$t).' · '.$t[$kind])?>" data-date="<?=h($date)?>" data-date-attr="aria-label" data-date-suffix="<?=$kind?>" type="radio" name="vote[<?=h($date)?>]" value="<?=$kind?>" <?=$own===$kind?'checked':''?> required><span aria-hidden="true"><?=$signs[$kind]?></span></label><?php endforeach; ?>
+<?php if($net): ?><label class="answer online fixed" title="<?=h($t['netDay'])?>" data-i18n-attr="title:netDay"><input type="checkbox" checked disabled aria-label="<?=h(date_label($date,$t).' · '.$t['onlyOnline'])?>" data-date="<?=h($date)?>" data-date-attr="aria-label" data-date-suffix="onlyOnline"><span aria-hidden="true">○</span></label><?php elseif($settings['allowOnline']): ?><label class="answer online" title="<?=h($t['onlyOnline'])?>" data-i18n-attr="title:onlyOnline"><input type="checkbox" name="online[<?=h($date)?>]" value="1" aria-label="<?=h(date_label($date,$t).' · '.$t['onlyOnline'])?>" data-date="<?=h($date)?>" data-date-attr="aria-label" data-date-suffix="onlyOnline" <?=$own!==''&&$own!=='no'&&$ownOnline?'checked':''?>><span aria-hidden="true">○</span></label><?php elseif($settings['onlineDays']): ?><span class="answer spacer"></span><?php endif; ?>
+</span></fieldset>
+<?php endforeach; ?>
+</div>
+<div id="vote-calendar" hidden></div>
+<div class="vote-footer"><input id="comment" name="comment" maxlength="200" placeholder="<?=h($t['commentPlaceholder'])?>" aria-label="<?=h($t['comment'])?>" value="<?=h($existing['comment']??'')?>" data-i18n-attr="placeholder:commentPlaceholder;aria-label:comment"><button type="button" id="fill-no" class="fill-no" hidden></button><button type="submit" class="primary" id="save-button"><span<?=ti($existing?'update':'save')?>><?=h($existing?$t['update']:$t['save'])?></span></button></div></form>
+<?php endif; ?></section>
+<section class="surface results" aria-labelledby="results-title"><div class="card-head"><h2 id="results-title"<?=ti('whoWhen')?>><?=h($t['whoWhen'])?></h2><p data-count="<?=count($poll['voters'])?>" data-forms="people"><?=h(counted(count($poll['voters']),$t['people']))?></p></div>
+<p class="tip" id="must-hint" hidden<?=ti('mustHint')?>><?=h($t['mustHint'])?></p>
+<?php if(count($poll['voters'])===0): ?><p class="muted" id="no-votes"<?=ti('none')?>><?=h($t['none'])?></p><?php endif; ?>
+<div class="matrix-scroll" id="matrix" role="region" aria-label="<?=h($t['whoWhen'])?>" tabindex="0" data-i18n-attr="aria-label:whoWhen"<?=count($poll['voters'])===0?' hidden':''?>><?php if(count($poll['voters'])): ?><table class="results-matrix"><caption class="sr-only"><span<?=ti('results')?>><?=h($t['results'])?></span> — <?=h($poll['title'])?></caption><thead><tr><th scope="col"<?=ti('participants')?>><?=h($t['participants'])?></th><?php foreach($poll['dates'] as $date): ?><th scope="col" data-short-date="<?=h($date)?>"<?=in_array($date,$ranking['winners'],true)?' class="win"':''?>><?=h(date_short($date,$t))?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($poll['voters'] as $voter): ?><tr><th scope="row"><?=h($voter['name'])?></th><?php foreach($poll['dates'] as $date): $kind=answer_kind($voter,$date,$settings); ?><td<?=in_array($date,$ranking['winners'],true)?' class="win"':''?>><span class="tile <?=h($kind)?>"><span aria-hidden="true"><?=NOXPOLL_SIGNS[$kind]?></span><span class="sr-only"<?=ti(NOXPOLL_KIND_KEYS[$kind])?>><?=h($t[NOXPOLL_KIND_KEYS[$kind]])?></span></span></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><?php endif; ?></div>
+<div class="comments" id="comments"><?php foreach($poll['voters'] as $voter): if(($voter['comment']??'')!==''): ?><p><b><?=h($voter['name'])?></b> <?=h($voter['comment'])?></p><?php endif; endforeach; ?></div></section>
+</div>
 <?php if($isHost): ?><section class="host-panel"><div><strong<?=ti('manageLabel')?>><?=h($t['manageLabel'])?></strong><span<?=ti('secret')?>><?=h($t['secret'])?></span></div><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="close"><input type="hidden" name="closed" value="<?=$poll['closed']?'0':'1'?>"><button type="submit" class="secondary"<?=ti($poll['closed']?'reopen':'close')?>><?=h($poll['closed']?$t['reopen']:$t['close'])?></button></form></section><?php endif; ?>
 <?php if($isHost): ?><section class="surface delete-poll"><details><summary<?=ti('delete')?>><?=h($t['delete'])?></summary><p class="alert"<?=ti('deleteWarning')?>><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"<?=ti('deleteType')?>><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"<?=ti('deleteConfirm')?>><?=h($t['deleteConfirm'])?></button></form></details></section><?php endif; ?>
-<section class="surface votes"><div class="section-head"><span class="step">01</span><div><h2<?=ti('vote')?>><?=h($t['vote'])?></h2><p<?=ti('how')?>><?=h($t['how'])?></p></div></div>
-<?php if($showSaved): ?><div class="success" role="status"<?=ti('saved')?>><?=h($t['saved'])?></div><?php endif; ?>
-<p class="visibility-notice"<?=ti('visibilityNotice')?>><?=h($t['visibilityNotice'])?></p>
-<?php if($poll['closed']): ?><div class="alert"<?=ti('closed')?>><?=h($t['closed'])?></div><?php else: ?>
-<form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="vote"><div class="fields"><label for="name"<?=ti('name')?>><?=h($t['name'])?></label><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['namePlaceholder'])?>" value="<?=h($existing['name']??'')?>" data-i18n-attr="placeholder:namePlaceholder"></div>
-<div class="vote-grid"><div class="vote-grid-heading"><span<?=ti('dates')?>><?=h($t['dates'])?></span><span<?=ti('yes')?>><?=h($t['yes'])?></span><span<?=ti('maybe')?>><?=h($t['maybe'])?></span><span<?=ti('no')?>><?=h($t['no'])?></span></div>
-<?php foreach($poll['dates'] as $i=>$date): ?><fieldset class="vote-row"><legend class="sr-only" data-date="<?=h($date)?>"><?=h(date_label($date,$t))?></legend><span class="vote-date" data-date="<?=h($date)?>"><?=h(date_label($date,$t))?></span><?php foreach(['yes','maybe','no'] as $kind): ?><label class="vote-choice <?=$kind?>"><input aria-label="<?=h(date_label($date,$t).' · '.$t[$kind])?>" data-date="<?=h($date)?>" data-date-attr="aria-label" data-date-suffix="<?=$kind?>" type="radio" name="vote[<?=h($date)?>]" value="<?=$kind?>" <?=($existing['votes'][$date]??'')===$kind?'checked':''?> required><span aria-hidden="true"><?=['yes'=>'✓','maybe'=>'?','no'=>'×'][$kind]?></span></label><?php endforeach; ?></fieldset><?php endforeach; ?></div>
-<div class="form-footer"><button type="submit" class="primary"><span<?=ti($existing?'update':'save')?>><?=h($existing?$t['update']:$t['save'])?></span> <span aria-hidden="true">→</span></button></div></form><?php endif; ?></section>
-<section class="surface results"><div class="section-head"><span class="step">02</span><div><h2<?=ti('results')?>><?=h($t['results'])?></h2><p data-count="<?=count($poll['voters'])?>" data-forms="people"><?=h(counted(count($poll['voters']),$t['people']))?></p></div></div>
-<?php if(count($poll['voters'])===0): ?><p class="muted"<?=ti('none')?>><?=h($t['none'])?></p><?php else: ?><div class="matrix-scroll" role="region" aria-label="<?=h($t['results'])?>" tabindex="0" data-i18n-attr="aria-label:results"><table class="results-matrix"><caption class="sr-only"><span<?=ti('results')?>><?=h($t['results'])?></span> — <?=h($poll['title'])?></caption><thead><tr><th scope="col"<?=ti('participants')?>><?=h($t['participants'])?></th><?php foreach($poll['dates'] as $date): ?><th scope="col" data-date="<?=h($date)?>"><?=h(date_label($date,$t))?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($poll['voters'] as $voter): ?><tr><th scope="row"><?=h($voter['name'])?></th><?php foreach($poll['dates'] as $date): $choice=$voter['votes'][$date]??''; ?><td<?=$choice!==''?ti($choice):''?>><?=h($t[$choice]??'')?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody><tfoot><tr><th scope="row"<?=ti('totals')?>><?=h($t['totals'])?></th><?php foreach($poll['dates'] as $date): $n=$counts[$date]; ?><td><span><span<?=ti('yes')?>><?=h($t['yes'])?></span>: <?=$n['yes']?></span> <span><span<?=ti('maybe')?>><?=h($t['maybe'])?></span>: <?=$n['maybe']?></span> <span><span<?=ti('no')?>><?=h($t['no'])?></span>: <?=$n['no']?></span></td><?php endforeach; ?></tr></tfoot></table></div><?php endif; ?></section>
 <div class="poll-share"><span<?=ti('share')?>><?=h($t['share'])?></span><div class="share-row"><input readonly value="<?=h(rtrim(current_url($staging),'/').poll_path($pollId))?>"><button type="button" class="copy-btn"><span class="copy-icon" aria-hidden="true">⧉</span> <span<?=ti('copy')?>><?=h($t['copy'])?></span></button></div></div>
-<?php endif; ?></main><footer>NoxPoll · Proof of concept · Facilitator Toolbox <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
-<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','languageError'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+<script type="application/json" id="poll-data"><?=poll_data($poll,$settings,$existing,(bool)$showSaved)?></script>
+<?php endif; ?></main><footer>NoxPoll · Facilitator Toolbox <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
+<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

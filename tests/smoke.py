@@ -175,11 +175,17 @@ def assert_contains(text, term):
     assert term in text, f'Expected {term!r}'
 
 def assert_matrix_row(page, name, choices):
+    cells = {'Ja': ('yes', '✓'), 'Yes': ('yes', '✓'), 'Wenn nötig': ('maybe', '?'), 'If needed': ('maybe', '?'), 'Nein': ('no', '×'), 'No': ('no', '×')}
     row = f'<tr><th scope="row">{html.escape(name, quote=True)}</th>'
-    keys = {'Ja': 'yes', 'Yes': 'yes', 'Wenn nötig': 'maybe', 'If needed': 'maybe', 'Nein': 'no', 'No': 'no'}
-    row += ''.join(f'<td data-i18n="{keys[choice]}">{choice}</td>' if choice in keys else f'<td>{choice}</td>' for choice in choices)
-    row += '</tr>'
-    assert_contains(page, row)
+    pattern = re.escape(row) + ''.join(
+        r'<td(?: class="win")?><span class="tile ' + cells[c][0] + '"><span aria-hidden="true">' + re.escape(cells[c][1]) +
+        r'</span><span class="sr-only" data-i18n="' + cells[c][0] + '">' + re.escape(c) + '</span></span></td>' for c in choices) + '</tr>'
+    assert re.search(pattern, page), f'Expected matrix row {name!r} {choices!r}'
+
+def assert_counts(page, *expected):
+    """Result counts per date ("can attend/answered"), independent of the ranked row order."""
+    found = dict(re.findall(r'<span class="count" data-count-for="([^"]+)">([^<]+)</span>', page))
+    assert [found[date] for date in sorted(found)] == list(expected), found
 
 if __name__ == '__main__':
     directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
@@ -344,13 +350,13 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?saved=1&amp;lang=en"' in page
         assert_contains(page, '<p class="visibility-notice" data-i18n="visibilityNotice">')
         assert_contains(page, 'Dein Name und deine Antworten sind für alle sichtbar')
-        assert page.index('visibility-notice') < page.index('<form method="post">', page.index('visibility-notice'))
+        assert page.index('visibility-notice') < page.index('<form method="post" id="vote-form">', page.index('visibility-notice'))
         assert_contains(page, '<th scope="col" data-i18n="participants">Teilnehmende</th>')
-        first_date_header = '<th scope="col" data-date="2030-06-05">Mi, 5. Jun 2030</th>'
-        second_date_header = '<th scope="col" data-date="2030-06-07">Fr, 7. Jun 2030</th>'
-        assert page.index(first_date_header) < page.index(second_date_header)
+        first_date_header = re.search(r'<th scope="col" data-short-date="2030-06-05"(?: class="win")?>Mi, 5\. Jun</th>', page)
+        second_date_header = re.search(r'<th scope="col" data-short-date="2030-06-07"(?: class="win")?>Fr, 7\. Jun</th>', page)
+        assert first_date_header.start() < second_date_header.start()
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
+        assert_counts(page, '1/1', '0/1')
         guest2=client(); page,_=get(guest2,poll_path(pid))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert token not in page
@@ -361,8 +367,7 @@ if __name__ == '__main__':
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         assert_contains(page, 'Max &lt;script&gt;alert(1)&lt;/script&gt;')
         assert '<script>alert(1)</script>' not in page
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 0</span>')
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 1</span>')
+        assert_counts(page, '2/2', '1/2')
         page,_=get(host,poll_url(pid,manage=token))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
@@ -376,7 +381,7 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?lang=de"' in page
         assert f'href="{poll_path(pid)}?lang=en"' in page
         assert_contains(page, 'If needed')
-        assert 'Maybe' not in page
+        assert 'Maybe' not in re.sub(r'<script.*?</script>','',page,flags=re.DOTALL)  # visible wording; data keys may say maybe
         assert_contains(page, 'Your name and answers will be visible to anyone with the participant link')
         assert_matrix_row(page, 'Julia', ['Yes', 'No'])
         page,_=get(guest1,poll_path(pid))
@@ -385,8 +390,7 @@ if __name__ == '__main__':
         assert_contains(page,'2 Personen')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 0</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 1</span>')
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 2</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
+        assert_counts(page, '1/2', '2/2')
         # Invalid choices must not change saved votes.
         page,_=get(guest2,poll_path(pid))
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'invalid','vote[2030-06-07]':'yes'})
@@ -441,6 +445,29 @@ if __name__ == '__main__':
         assert_contains(page,'◎ <span data-count="2" data-forms="people">2 Personen</span></span>')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert len(json.loads(storage.read_text(encoding='utf-8'))[pid]['voters'])==2
+        reset_rate_limits()
+        page,_=get(host,'/')
+        page,hybrid_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Hybrid','settings':'1','location':'Office <b>','allow_online':'on',
+            'prefer_onsite':'on','online_days':'["2030-06-07","2031-01-01"]','dates':'["2030-06-05","2030-06-07"]'})
+        hybrid_id=urllib.parse.urlsplit(hybrid_url).path.split('/')[-1]
+        stored=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]
+        assert (stored['location'],stored['allowMaybe'],stored['allowOnline'],stored['preferOnsite'],stored['onlineDays'])==('Office <b>',False,True,True,['2030-06-07'])
+        member=client(); page,_=get(member,poll_path(hybrid_id))
+        assert 'Office &lt;b&gt;' in page and 'value="maybe"' not in page and 'name="online[2030-06-05]"' in page and 'name="online[2030-06-07]"' not in page
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'maybe','vote[2030-06-07]':'yes'})
+        assert_contains(page,'Please answer each date.')
+        page,_=get(member,poll_path(hybrid_id))
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes',
+            'online[2030-06-05]':'1','online[2030-06-07]':'1','comment':'Late </script> '+'ä'*300})
+        voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
+        assert voter['online']==['2030-06-05'] and len(voter['comment'])==200 and voter['comment'].startswith('Late </script> ää')
+        assert '</script> ä' not in page and 'class="tile yes-online"' in page and 'Ja, nur online' in page
+        blob=re.search(r'<script type="application/json" id="poll-data">(.*?)</script>',page,re.DOTALL).group(1)
+        assert 'proofHash' not in blob and 'ownerHash' not in blob and json.loads(blob)['voters'][0]['own'] is True
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'no','vote[2030-06-07]':'no','online[2030-06-05]':'1'})
+        voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
+        assert 'online' not in voter and 'comment' not in voter
+
         conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
         assert_contains(conflict_page,'Die Umfrage wurde nicht gefunden.')
         assert_contains(conflict_page,'Neue Umfrage erstellen')
@@ -451,7 +478,7 @@ if __name__ == '__main__':
         assert empty_id!=pid
         empty_guest=client(); empty_page,_=get(empty_guest,poll_path(empty_id))
         assert_contains(empty_page, 'Noch keine Stimmen')
-        assert 'results-matrix' not in empty_page
+        assert '<table class="results-matrix"' not in empty_page
         assert_contains(empty_page, 'Wenn nötig')
         # NP-011: singular/plural counts for 0 participants and 1 date in both languages.
         assert_contains(empty_page, '▦ <span data-count="1" data-forms="daysCount">1 Termin</span></span>')

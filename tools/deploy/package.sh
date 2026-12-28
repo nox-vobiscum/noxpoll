@@ -16,6 +16,8 @@ files=(
   public/assets/icon-192.png
   public/assets/icon-512.png
   public/assets/logo.svg
+  public/assets/poll.js
+  public/assets/rank.js
   public/assets/styles.css
   src/store.php
 )

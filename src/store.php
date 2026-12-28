@@ -155,7 +155,7 @@ function mutation_storage_limit(int $maxStorageBytes): int {
 }
 
 /**
- * All POC readers and writers use one stable lock, independent of the replaced data file.
+ * All readers and writers use one stable lock, independent of the replaced data file.
  * Storage must already exist: a missing directory or polls.json is never treated as an empty
  * database. First installation explicitly creates polls.json containing [] (docs/DEPLOYMENT.md).
  */
