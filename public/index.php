@@ -267,6 +267,98 @@ $copy['en'] = array_replace($copy['en'], [
  'saved'=>'Your responses were saved. You can change them in this browser.',
  'visibilityNotice'=>'Your name and answers will be visible to anyone with the participant link (which can be forwarded).',
 ]);
+$copy['de'] += [
+ 'menuImprint'=>'Impressum',
+ 'menuPrivacy'=>'Datenschutz',
+ 'imprintTitle'=>'Impressum',
+ 'privacyTitle'=>'Datenschutz',
+ 'imprintOperatorHead'=>'Betreiber und Medieninhaber',
+ 'imprintOperator'=>'Roland B. Seper · 2460 Bruckneudorf, Österreich',
+ 'contactHead'=>'Kontakt',
+ 'purposeHead'=>'Zweck',
+ 'imprintPurpose'=>'Entwicklung und kostenlose Bereitstellung von NoxPoll, einem nichtkommerziellen Browser-Werkzeug für Termin-Umfragen.',
+ 'imprintUseHead'=>'Nutzung und Verfügbarkeit',
+ 'imprintUse'=>'NoxPoll wird mit Sorgfalt entwickelt. Eine ununterbrochene Verfügbarkeit, fehlerfreie Ergebnisse oder dauerhafte Speicherung können jedoch nicht garantiert werden. Zwingende gesetzliche Rechte bleiben unberührt.',
+ 'privacyControllerHead'=>'Verantwortlicher und Kontakt',
+ 'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Österreich.',
+ 'privacyPollHead'=>'Umfragen und Antworten',
+ 'privacyPollData'=>'Beim Erstellen einer Umfrage werden auf dem Server gespeichert: Titel, optionale Beschreibung und Ort, die Termine, die Einstellungen der Umfrage, der Zeitpunkt des Erstellens und Schließens sowie ein Hashwert des privaten Verwaltungslinks.',
+ 'privacyVoteData'=>'Beim Abstimmen werden gespeichert: der angegebene Name, die Antworten je Termin einschließlich „nur online“, ein optionaler Kommentar, der Zeitpunkt der letzten Änderung sowie ein Hashwert, mit dem dein Browser die Antwort später ändern kann.',
+ 'privacyVisibility'=>'Titel, Beschreibung, Ort, Namen, Antworten und Kommentare sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden. Trage keine vertraulichen oder unnötigen persönlichen Angaben ein.',
+ 'privacyPollPurpose'=>'Die Daten werden verarbeitet, um die von dir genutzte Termin-Umfrage durchzuführen und die Ergebnisse anzuzeigen.',
+ 'privacyRetentionHead'=>'Speicherdauer und Löschung',
+ 'privacyRetention'=>'Neue anonyme Umfragen laufen 180 Tage nach dem Erstellen ab, geschlossene Umfragen 30 Tage nach dem Schließen. Abgelaufene Umfragen sind nicht mehr zugänglich und werden beim nächsten fälligen täglichen Aufräumen, angestoßen durch einen Website-Aufruf nach Mitternacht (UTC), aus dem aktiven Speicher entfernt.',
+ 'privacyDeletion'=>'Wer den Verwaltungslink hat, kann die Umfrage mit allen Antworten jederzeit früher aus dem aktiven Speicher löschen. Deine eigene Antwort kannst du im selben Browser ändern, aber nicht selbst löschen; wende dich dafür an die Kontaktadresse.',
+ 'privacyCookiesHead'=>'Cookies',
+ 'privacyCookiesIntro'=>'NoxPoll setzt nur Cookies, die für die Funktion oder deine Sprachwahl gebraucht werden:',
+ 'privacyCookieSession'=>'PHPSESSID: Sitzungscookie. Schützt Formulare und merkt sich serverseitig den Rückweg zur zuletzt angesehenen Umfrage.',
+ 'privacyCookieLang'=>'noxpoll_lang: deine Sprachwahl, ein Jahr, gesetzt beim Wählen einer Sprache.',
+ 'privacyCookieVote'=>'noxpoll_v_<Umfrage-Kennung>: nach dem Abstimmen, ein Jahr. Damit kannst du deine Antwort ändern.',
+ 'privacyStorageHead'=>'Browserspeicherung',
+ 'privacyStorageLocal'=>'localStorage enthält die gewählte Darstellung (hell, dunkel oder System).',
+ 'privacyStorageSession'=>'sessionStorage enthält den Entwurf einer neuen Umfrage, bis sie erstellt ist, und die Adresse der zuletzt angesehenen Umfrage für den Zurück-Knopf, beim Ersteller einschließlich des privaten Verwaltungslinks. Diese Daten gelten für den jeweiligen Tab. Du kannst alle Browserdaten über die Website-Dateneinstellungen löschen.',
+ 'privacyLimitHead'=>'Schutz vor Missbrauch',
+ 'privacyLimit'=>'Um das Erstellen und Abstimmen zu begrenzen, wird deine IP-Adresse verarbeitet. Gespeichert wird nicht die Adresse selbst, sondern ein mit einem geheimen Schlüssel gebildeter Hashwert aus Aktion und IPv4-Adresse beziehungsweise IPv6-/64-Netz, zusammen mit Zähler und Ablaufzeit. Das Zeitfenster beträgt eine Stunde beim Erstellen und zehn Minuten beim Abstimmen; abgelaufene Einträge werden bei einer späteren Anfrage dieser Art entfernt.',
+ 'privacyHostingHead'=>'Website-Aufruf und Hosting',
+ 'privacyHosting'=>'Diese Website wird bei ALL-INKL.COM – Neue Medien Münnich, Deutschland, gehostet. Zur Auslieferung und zum sicheren Betrieb werden technische Verbindungsdaten einschließlich IP-Adressen verarbeitet (Art. 6 Abs. 1 lit. f DSGVO; berechtigtes Interesse am zuverlässigen und sicheren Betrieb). Die Erstellung regulärer Zugriffslogdateien ist in den Hosting-Einstellungen deaktiviert. Das schließt technisch notwendige Verbindungs- oder sicherheitsbezogene Verarbeitung beim Hoster nicht aus. Technische Fehlermeldungen der Anwendung werden in das PHP-Fehlerprotokoll des Servers geschrieben.',
+ 'privacyHosterLink'=>'Datenschutzinformationen des Hosters',
+ 'privacyEmailHead'=>'Externe Dienste und E-Mail',
+ 'privacyEmail'=>'Die Anwendung verwendet lokale Assets und Systemschriften. Eine Integration von Google Account, Google Drive oder Google Analytics findet nicht statt. Bei Kontaktaufnahme per E-Mail werden deine E-Mail-Adresse, Nachricht und zugehörige Kommunikationsdaten zur Bearbeitung und Beantwortung verarbeitet (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an Kommunikation). Das Kontaktpostfach wird über Google Gmail bereitgestellt. Google kann Kommunikationsdaten auch außerhalb des Europäischen Wirtschaftsraums unter den jeweils geltenden Schutzmechanismen verarbeiten.',
+ 'privacyGoogleLink'=>'Datenschutzerklärung von Google',
+ 'privacyLinksHead'=>'Externe Links und Nutzungsanalyse',
+ 'privacyLinks'=>'Externe Links werden erst beim Anklicken aufgerufen; für die Zielseiten gelten deren eigene Datenschutzhinweise. NoxPoll setzt derzeit weder Google Analytics noch andere besucherbezogene Analysetools auf Anwendungsebene ein. Eine spätere Einführung würde eine Anpassung dieser Erklärung und gegebenenfalls eine vorherige Einwilligung erfordern.',
+ 'privacyMailHead'=>'Speicherdauer von Kontaktanfragen',
+ 'privacyMail'=>'Kontaktkorrespondenz wird so lange aufbewahrt, wie dies zur Bearbeitung der Anfrage und zur Erfüllung etwaiger rechtlicher Pflichten erforderlich ist.',
+ 'privacyRightsHead'=>'Deine Rechte und Aufsicht',
+ 'privacyRights'=>'Nach Maßgabe der gesetzlichen Voraussetzungen kannst du Auskunft, Berichtigung, Löschung, Einschränkung und Datenübertragbarkeit verlangen sowie der Verarbeitung widersprechen. Beruht eine Verarbeitung auf Einwilligung, kannst du diese widerrufen. Wende dich dazu an die oben genannte Kontaktadresse. Du kannst außerdem Beschwerde bei der Aufsichtsbehörde einlegen.',
+ 'privacyAuthorityLink'=>'Österreichische Datenschutzbehörde',
+];
+$copy['en'] += [
+ 'menuImprint'=>'Imprint',
+ 'menuPrivacy'=>'Privacy',
+ 'imprintTitle'=>'Imprint',
+ 'privacyTitle'=>'Privacy Policy',
+ 'imprintOperatorHead'=>'Operator and media owner',
+ 'imprintOperator'=>'Roland B. Seper · 2460 Bruckneudorf, Austria',
+ 'contactHead'=>'Contact',
+ 'purposeHead'=>'Purpose',
+ 'imprintPurpose'=>'Development and free provision of NoxPoll, a noncommercial browser-based tool for scheduling polls.',
+ 'imprintUseHead'=>'Use and availability',
+ 'imprintUse'=>'NoxPoll is developed with care, but uninterrupted availability, error-free results and permanent storage cannot be guaranteed. Mandatory statutory rights remain unaffected.',
+ 'privacyControllerHead'=>'Controller and contact',
+ 'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Austria.',
+ 'privacyPollHead'=>'Polls and answers',
+ 'privacyPollData'=>'Creating a poll stores on the server: title, optional description and location, the dates, the poll settings, the time of creation and closing, and a hash of the private host link.',
+ 'privacyVoteData'=>'Voting stores: the name you enter, your answer for each date including “online only”, an optional comment, the time of the last change and a hash that lets your browser change the answer later.',
+ 'privacyVisibility'=>'Title, description, location, names, answers and comments are visible to anyone who has the participant link. The link can be forwarded. Do not enter confidential or unnecessary personal information.',
+ 'privacyPollPurpose'=>'The data is processed to run the scheduling poll you use and to show its results.',
+ 'privacyRetentionHead'=>'Retention and deletion',
+ 'privacyRetention'=>'New anonymous polls expire 180 days after creation, closed polls 30 days after closing. Expired polls are no longer accessible and are removed from active storage during the next due daily cleanup, triggered by a website request after midnight UTC.',
+ 'privacyDeletion'=>'Whoever has the host link can delete the poll with all answers from active storage at any time. You can change your own answer in the same browser but cannot delete it yourself; use the contact address for that.',
+ 'privacyCookiesHead'=>'Cookies',
+ 'privacyCookiesIntro'=>'NoxPoll only sets cookies needed to work or to remember your language:',
+ 'privacyCookieSession'=>'PHPSESSID: session cookie. Protects forms and lets the server remember the way back to the last viewed poll.',
+ 'privacyCookieLang'=>'noxpoll_lang: your language choice, one year, set when you choose a language.',
+ 'privacyCookieVote'=>'noxpoll_v_<poll ID>: set after voting, one year. It lets you change your answer.',
+ 'privacyStorageHead'=>'Browser storage',
+ 'privacyStorageLocal'=>'localStorage holds the chosen appearance (light, dark or system).',
+ 'privacyStorageSession'=>'sessionStorage holds the draft of a new poll until it is created, and the address of the last viewed poll for the back button, which for a host includes the private host link. This data belongs to the tab. You can remove all browser data through your browser’s site-data settings.',
+ 'privacyLimitHead'=>'Abuse protection',
+ 'privacyLimit'=>'To limit poll creation and voting, your IP address is processed. The address itself is not stored: a hash keyed with a secret is formed from the action and the IPv4 address or IPv6 /64 network and kept with a counter and expiry time. The window is one hour for creating and ten minutes for voting; expired entries are removed on a later request of this kind.',
+ 'privacyHostingHead'=>'Website access and hosting',
+ 'privacyHosting'=>'The website is hosted by ALL-INKL.COM – Neue Medien Münnich, Germany. Technical connection data, including IP addresses, are processed to deliver the website and help keep it secure (Art. 6(1)(f) GDPR, legitimate interest in reliable and secure operation). The hosting setting for regular access-log files is disabled; this does not rule out necessary connection processing or security-related processing by the host. Technical error messages of the application are written to the server’s PHP error log.',
+ 'privacyHosterLink'=>'Hosting provider’s privacy information',
+ 'privacyEmailHead'=>'External services and email',
+ 'privacyEmail'=>'The application uses local assets and system fonts. It does not integrate Google Account, Google Drive or Google Analytics. If you contact the operator by email, your email address, message and associated communication data are processed to handle and respond to your request (Art. 6(1)(f) GDPR, legitimate interest in communication). The contact mailbox is provided through Google Gmail. Google may process the communication data, including outside the European Economic Area, under its applicable safeguards.',
+ 'privacyGoogleLink'=>'Google’s privacy policy',
+ 'privacyLinksHead'=>'External links and analytics',
+ 'privacyLinks'=>'External links open only when selected and are subject to their destinations’ own privacy notices. NoxPoll does not currently deploy Google Analytics or other application-level visitor analytics. Any future analytics integration would require an updated privacy notice and, where necessary, prior consent.',
+ 'privacyMailHead'=>'Retention of contact messages',
+ 'privacyMail'=>'Contact correspondence is kept for as long as needed to handle the inquiry and for any applicable legal obligations.',
+ 'privacyRightsHead'=>'Your rights and supervision',
+ 'privacyRights'=>'Subject to the applicable legal conditions, you may request access, rectification, erasure, restriction, data portability and object to processing. Where processing relies on consent, you may withdraw it. Contact the controller using the email address above. You may also lodge a complaint with the supervisory authority.',
+ 'privacyAuthorityLink'=>'Austrian Data Protection Authority',
+];
 if (isset($_GET['i18n'])) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['lang'=>$language,'dict'=>$copy[$language]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -282,13 +374,15 @@ if (is_string($requestPath) && preg_match('~^/p(?:/(.*))?$~D',$requestPath,$rout
 $pollPath=$pollId!==''?poll_path($pollId):'/';
 $infoPage=''; $invalidInfoPage=false; $requestedPage=$pollId==='' && array_key_exists('page',$_GET);
 if ($pollId==='' && isset($_GET['page'])) {
-    if (is_string($_GET['page']) && in_array($_GET['page'],['faq','about'],true)) $infoPage=$_GET['page'];
+    if (is_string($_GET['page']) && in_array($_GET['page'],['faq','about','imprint','privacy'],true)) $infoPage=$_GET['page'];
     else $invalidInfoPage=true;
 }
 $deLanguageUrl=$requestedPage?($infoPage!==''?'/?page='.rawurlencode($infoPage).'&lang=de':'/?lang=de'):$pollPath.'?'.http_build_query(route_query(['lang'=>'de']));
 $enLanguageUrl=$requestedPage?($infoPage!==''?'/?page='.rawurlencode($infoPage).'&lang=en':'/?lang=en'):$pollPath.'?'.http_build_query(route_query(['lang'=>'en']));
 $faqUrl='/?page=faq&lang='.$language;
 $aboutUrl='/?page=about&lang='.$language;
+$imprintUrl='/?page=imprint&lang='.$language;
+$privacyUrl='/?page=privacy&lang='.$language;
 $manage=is_string($_GET['manage']??null)?$_GET['manage']:'';
 function poll_storage_unavailable(PollStorageUnavailableException $error): bool {
     error_log('NoxPoll poll storage unavailable ('.$error->getMessage().').');
@@ -496,17 +590,13 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 }
 ?>
 <?php
-$titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitle':'intro'));
+$titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitle':($infoPage==='imprint'?'imprintTitle':($infoPage==='privacy'?'privacyTitle':'intro'))));
 $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 ?>
 <!doctype html>
 <html lang="<?=h($language)?>" data-theme="system"<?=$titleKey!==''?' data-title-key="'.h($titleKey).'" data-title-prefix="'.h($titlePrefix).'"':''?>>
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<?php
-$titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitle':'intro'));
-$titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
-?>
+<meta charset="utf-8"><?php if($infoPage==='imprint'||$infoPage==='privacy'): ?><meta name="robots" content="noindex"><?php endif; ?><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=h($poll?($staging?'[STAGING] ':'').$poll['title'].' · NoxPoll':$titlePrefix.$t[$titleKey])?></title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script><?php if($poll): ?><script defer src="/assets/rank.js"></script><script defer src="/assets/poll.js"></script><?php endif; ?>
 </head>
@@ -540,6 +630,8 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <nav class="menu-info" aria-label="<?=h($t['menuInformation'])?>" data-i18n-attr="aria-label:menuInformation">
 <a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('menuAbout')?><?=$infoPage==='about'?' aria-current="page"':''?>><?=h($t['menuAbout'])?></a>
 <a href="<?=h($faqUrl)?>" data-lang-href<?=ti('menuFaq')?><?=$infoPage==='faq'?' aria-current="page"':''?>><?=h($t['menuFaq'])?></a>
+<a href="<?=h($imprintUrl)?>" data-lang-href<?=ti('menuImprint')?><?=$infoPage==='imprint'?' aria-current="page"':''?>><?=h($t['menuImprint'])?></a>
+<a href="<?=h($privacyUrl)?>" data-lang-href<?=ti('menuPrivacy')?><?=$infoPage==='privacy'?' aria-current="page"':''?>><?=h($t['menuPrivacy'])?></a>
 </nav>
 </div>
 </div>
@@ -555,6 +647,27 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
 <?php elseif($infoPage==='about'): ?>
 <article class="surface info-page"><h1<?=ti('aboutTitle')?>><?=h($t['aboutTitle'])?></h1><p<?=ti('aboutIntro')?>><?=h($t['aboutIntro'])?></p><p<?=ti('aboutWorkflow')?>><?=h($t['aboutWorkflow'])?></p><p<?=ti('aboutVisibility')?>><?=h($t['aboutVisibility'])?></p><p><span<?=ti('aboutRetention')?>><?=h($t['aboutRetention'])?></span> <a<?=ti('aboutFaqLink')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['aboutFaqLink'])?></a></p></article>
+<?php elseif($infoPage==='imprint'): ?>
+<article class="surface info-page"><h1<?=ti('imprintTitle')?>><?=h($t['imprintTitle'])?></h1>
+<h2<?=ti('imprintOperatorHead')?>><?=h($t['imprintOperatorHead'])?></h2><p<?=ti('imprintOperator')?>><?=h($t['imprintOperator'])?></p>
+<h2<?=ti('contactHead')?>><?=h($t['contactHead'])?></h2><p><a href="mailto:noxvobiscum@gmail.at">noxvobiscum@gmail.at</a></p>
+<h2<?=ti('purposeHead')?>><?=h($t['purposeHead'])?></h2><p<?=ti('imprintPurpose')?>><?=h($t['imprintPurpose'])?></p>
+<h2<?=ti('imprintUseHead')?>><?=h($t['imprintUseHead'])?></h2><p<?=ti('imprintUse')?>><?=h($t['imprintUse'])?></p>
+</article>
+<?php elseif($infoPage==='privacy'): ?>
+<article class="surface info-page"><h1<?=ti('privacyTitle')?>><?=h($t['privacyTitle'])?></h1>
+<h2<?=ti('privacyControllerHead')?>><?=h($t['privacyControllerHead'])?></h2><p<?=ti('privacyController')?>><?=h($t['privacyController'])?></p><p><a href="mailto:noxvobiscum@gmail.at">noxvobiscum@gmail.at</a></p>
+<h2<?=ti('privacyPollHead')?>><?=h($t['privacyPollHead'])?></h2><p<?=ti('privacyPollData')?>><?=h($t['privacyPollData'])?></p><p<?=ti('privacyVoteData')?>><?=h($t['privacyVoteData'])?></p><p<?=ti('privacyVisibility')?>><?=h($t['privacyVisibility'])?></p><p<?=ti('privacyPollPurpose')?>><?=h($t['privacyPollPurpose'])?></p>
+<h2<?=ti('privacyRetentionHead')?>><?=h($t['privacyRetentionHead'])?></h2><p<?=ti('privacyRetention')?>><?=h($t['privacyRetention'])?></p><p<?=ti('privacyDeletion')?>><?=h($t['privacyDeletion'])?></p><p<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></p>
+<h2<?=ti('privacyCookiesHead')?>><?=h($t['privacyCookiesHead'])?></h2><p<?=ti('privacyCookiesIntro')?>><?=h($t['privacyCookiesIntro'])?></p><ul><li<?=ti('privacyCookieSession')?>><?=h($t['privacyCookieSession'])?></li><li<?=ti('privacyCookieLang')?>><?=h($t['privacyCookieLang'])?></li><li<?=ti('privacyCookieVote')?>><?=h($t['privacyCookieVote'])?></li></ul>
+<h2<?=ti('privacyStorageHead')?>><?=h($t['privacyStorageHead'])?></h2><p<?=ti('privacyStorageLocal')?>><?=h($t['privacyStorageLocal'])?></p><p<?=ti('privacyStorageSession')?>><?=h($t['privacyStorageSession'])?></p>
+<h2<?=ti('privacyLimitHead')?>><?=h($t['privacyLimitHead'])?></h2><p<?=ti('privacyLimit')?>><?=h($t['privacyLimit'])?></p>
+<h2<?=ti('privacyHostingHead')?>><?=h($t['privacyHostingHead'])?></h2><p<?=ti('privacyHosting')?>><?=h($t['privacyHosting'])?></p><p><a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer"<?=ti('privacyHosterLink')?>><?=h($t['privacyHosterLink'])?></a></p>
+<h2<?=ti('privacyEmailHead')?>><?=h($t['privacyEmailHead'])?></h2><p<?=ti('privacyEmail')?>><?=h($t['privacyEmail'])?></p><p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"<?=ti('privacyGoogleLink')?>><?=h($t['privacyGoogleLink'])?></a></p>
+<h2<?=ti('privacyLinksHead')?>><?=h($t['privacyLinksHead'])?></h2><p<?=ti('privacyLinks')?>><?=h($t['privacyLinks'])?></p>
+<h2<?=ti('privacyMailHead')?>><?=h($t['privacyMailHead'])?></h2><p<?=ti('privacyMail')?>><?=h($t['privacyMail'])?></p>
+<h2<?=ti('privacyRightsHead')?>><?=h($t['privacyRightsHead'])?></h2><p<?=ti('privacyRights')?>><?=h($t['privacyRights'])?></p><p><a href="https://www.dsb.gv.at/" target="_blank" rel="noopener noreferrer"<?=ti('privacyAuthorityLink')?>><?=h($t['privacyAuthorityLink'])?></a></p>
+</article>
 <?php elseif($invalidInfoPage): ?><section class="surface center"><h1<?=ti('notFound')?>><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>

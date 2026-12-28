@@ -264,6 +264,18 @@ if __name__ == '__main__':
         faq_switch_de=html.unescape(re.search(r'href="([^"]+)" lang="de"',faq_en).group(1))
         faq_switch_page,_=get(client(),faq_switch_de)
         assert_contains(faq_switch_page,'Häufige Fragen')
+        for page_name,lang,terms in [
+            ('imprint','de',['Impressum','Betreiber und Medieninhaber','Bruckneudorf, Österreich','NoxPoll']),
+            ('imprint','en',['Imprint','Operator and media owner','Bruckneudorf, Austria','scheduling polls']),
+            ('privacy','de',['Datenschutz','180 Tage','30 Tage','noxpoll_lang','sessionStorage','IP-Adresse','ALL-INKL']),
+            ('privacy','en',['Privacy Policy','180 days','30 days','PHPSESSID','localStorage','IPv6','ALL-INKL'])]:
+            legal,_=get(client(),f'/?page={page_name}&lang={lang}')
+            for term in terms: assert_contains(legal,term)
+            assert '<meta name="robots" content="noindex">' in legal
+            assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
+            assert 'id="back-link"' in legal
+            assert 'easyTimer' not in legal
+            assert 'page=imprint' not in re.search(r'<footer>.*?</footer>',legal,re.S).group(0), 'Legal pages are linked in the menu only for now'
         about_de,_=get(client(),'/?page=about&lang=de')
         assert_contains(about_de,'kostenloses, leichtes Werkzeug')
         assert_contains(about_de,'Erstelle eine Umfrage, teile den Link, stimme ab')
@@ -1152,7 +1164,7 @@ if __name__ == '__main__':
         def assert_no_leak(body):
             for term in leak_terms:
                 assert term not in body, f'Storage failure response must not leak {term!r}'
-        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en']:
+        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en','/?page=imprint&lang=de','/?page=privacy&lang=en']:
             status,body=get_response(client(),path)
             assert status==200, f'Informational page {path} remains available without poll storage'
             assert unavailable['de'] not in body and unavailable['en'] not in body

@@ -104,8 +104,8 @@ try {
     const menuOpen = () => evaluate("!document.querySelector('#menu').hidden");
     const openMenu = async () => { if (!await menuOpen()) await evaluate("document.querySelector('#menu-button').click()"); await wait("!document.querySelector('#menu').hidden"); };
     const COPY = {
-        de: { language: 'Sprache', appearance: 'Darstellung', info: 'Information', names: { de: 'Deutsch', en: 'Englisch' }, themes: { light: 'Hell', dark: 'Dunkel', system: 'System' }, about: 'Über', faq: 'FAQ', toggle: 'Menü', newPoll: 'Neue Umfrage' },
-        en: { language: 'Language', appearance: 'Appearance', info: 'Information', names: { de: 'German', en: 'English' }, themes: { light: 'Light', dark: 'Dark', system: 'System' }, about: 'About', faq: 'FAQ', toggle: 'Menu', newPoll: 'New poll' },
+        de: { language: 'Sprache', appearance: 'Darstellung', info: 'Information', names: { de: 'Deutsch', en: 'Englisch' }, themes: { light: 'Hell', dark: 'Dunkel', system: 'System' }, about: 'Über', faq: 'FAQ', imprint: 'Impressum', privacy: 'Datenschutz', toggle: 'Menü', newPoll: 'Neue Umfrage' },
+        en: { language: 'Language', appearance: 'Appearance', info: 'Information', names: { de: 'German', en: 'English' }, themes: { light: 'Light', dark: 'Dark', system: 'System' }, about: 'About', faq: 'FAQ', imprint: 'Imprint', privacy: 'Privacy', toggle: 'Menu', newPoll: 'New poll' },
     };
 
     // --- 1. The 720 px breakpoint: exactly one entry point, reachable by keyboard ------------------------------------------------
@@ -160,12 +160,12 @@ try {
         assert.deepEqual(themes, ['light', 'dark', 'system'].map(option => ({ option, label: copy.themes[option], title: copy.themes[option], text: '', icon: true })), `${language}: icon buttons carry localized names`);
         assert.equal(await evaluate("document.querySelectorAll('[data-theme-option][aria-pressed=true]').length"), 1);
         const info = await evaluate("[...document.querySelectorAll('.menu-info a')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), current: a.getAttribute('aria-current') }))");
-        assert.deepEqual(info, [{ text: copy.about, href: `/?page=about&lang=${language}`, current: null }, { text: copy.faq, href: `/?page=faq&lang=${language}`, current: null }], `${language}: information links keep the language`);
+        assert.deepEqual(info, [{ text: copy.about, href: `/?page=about&lang=${language}`, current: null }, { text: copy.faq, href: `/?page=faq&lang=${language}`, current: null }, { text: copy.imprint, href: `/?page=imprint&lang=${language}`, current: null }, { text: copy.privacy, href: `/?page=privacy&lang=${language}`, current: null }], `${language}: information links keep the language`);
     }
     pass('Groups, localized names, aria-current (server-rendered) and information links are correct in DE and EN');
 
     // Information pages: aria-current="page", language switch stays on the page, links keep the language.
-    for (const page of ['faq', 'about']) {
+    for (const page of ['faq', 'about', 'imprint', 'privacy']) {
         for (const language of ['de', 'en']) {
             await open(`/?page=${page}&lang=${language}`, 1280);
             await openMenu();
@@ -195,7 +195,7 @@ try {
     const pollState = await evaluate(`({ switches: [...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => new URL(a.href).pathname + new URL(a.href).searchParams.get('lang')),
         info: [...document.querySelectorAll('.menu-info a')].map(a => a.getAttribute('href')) })`);
     assert.deepEqual(pollState.switches, [`${pollPath}de`, `${pollPath}en`], 'poll page: language links keep the poll route');
-    assert.deepEqual(pollState.info, ['/?page=about&lang=de', '/?page=faq&lang=de']);
+    assert.deepEqual(pollState.info, ['/?page=about&lang=de', '/?page=faq&lang=de', '/?page=imprint&lang=de', '/?page=privacy&lang=de']);
     pass('A poll page keeps its route in the language links and the language in the information links');
 
     // --- 3. Appearance: all three modes, persistence, system mode follows the emulated colour scheme ---------------------------------

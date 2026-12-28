@@ -176,6 +176,8 @@ try {
     await switchEquals('/?lang=LANG', 'en', 'de', 'home');
     await switchEquals('/?page=faq&lang=LANG', 'de', 'en', 'FAQ');
     await switchEquals('/?page=about&lang=LANG', 'en', 'de', 'About');
+    await switchEquals('/?page=imprint&lang=LANG', 'de', 'en', 'Imprint');
+    await switchEquals('/?page=privacy&lang=LANG', 'en', 'de', 'Privacy');
     await switchEquals(`${pollPath}?lang=LANG`, 'de', 'en', 'poll (guest, one voter)');
     await switchEquals(`${pollPath}?lang=LANG`, 'en', 'de', 'poll (guest, one voter)');
     await switchEquals(`${hostUrl}&lang=LANG`.replace(/lang=[a-z]{2}&/, ''), 'de', 'en', 'poll (host)');

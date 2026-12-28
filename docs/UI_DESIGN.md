@@ -91,6 +91,12 @@ Both are secondary, also for the host, and must not push result or board down.
 - The create page keeps everything entered (title, description, location, switches, dates, online days) in sessionStorage and restores it. The draft is dropped once the poll is created.
 - The button target lives in sessionStorage of the tab, so a host returns with host rights. The manage token never appears in server-rendered info pages. Without JavaScript the server session offers the way back without the token.
 
+### Imprint and privacy
+
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only, not in the footer.
+- The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
+- The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
+
 ## Ranking
 
 Compare dates in this order; dates equal in all of them share first place.
