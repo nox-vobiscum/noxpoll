@@ -355,6 +355,8 @@ $copy['en'] += [
  'privacyRights'=>'Subject to the applicable legal conditions, you may request access, rectification, erasure, restriction, data portability and object to processing. Where processing relies on consent, you may withdraw it. Contact the controller using the email address above. You may also lodge a complaint with the supervisory authority.',
  'privacyAuthorityLink'=>'Austrian Data Protection Authority',
 ];
+$copy['de'] += ['draftFound'=>'Es gibt nicht gespeicherte Eingaben zu einem anderen Stand dieser Antwort.','draftRestore'=>'Übernehmen','draftDiscard'=>'Verwerfen'];
+$copy['en'] += ['draftFound'=>'There is unsaved input that belongs to a different state of this answer.','draftRestore'=>'Use it','draftDiscard'=>'Discard'];
 $copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'];
 $copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
 $copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',
@@ -444,7 +446,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $comment=is_string($_POST['comment']??null)?$_POST['comment']:'';
             $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null,null,NOXPOLL_MAX_STORAGE_BYTES,$online,$comment);
             setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
-            move(poll_url($pollId,route_query(['saved'=>'1'])));
+            // The fragment reaches only the tab that sent this vote; its script may then drop the draft.
+            move(poll_url($pollId,route_query(['saved'=>'1'])).'#stored');
         }
         if ($action==='close') {
             if (!$isHost) throw new DomainException('Not authorized.');
@@ -466,7 +469,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             delete_poll($pollId,$manage);
             unset($_SESSION['back']);
             $_SESSION['deleted_flash']=$language;
-            move($language==='en'?'/?lang=en':'/');
+            move(($language==='en'?'/?lang=en':'/').'#removed='.$pollId);
         }
         throw new DomainException('Unknown action.');
     } catch (RateLimitExceededException $e) {
@@ -584,7 +587,9 @@ function poll_data(array $poll, array $settings, ?array $existing, bool $saved, 
         'name'=>$v['name'],'votes'=>(object)$v['votes'],'online'=>$v['online']??[],'comment'=>$v['comment']??'',
         'own'=>$existing!==null&&$v['proofHash']===$existing['proofHash'],
     ],$poll['voters']);
-    return json_encode(['dates'=>$poll['dates'],'closed'=>$poll['closed'],'voters'=>$voters,'justSaved'=>$saved,'host'=>$host,
+    // Says which stored answer in which state the form shows, without exposing its proof hash.
+    $base=$existing===null?'':substr(hash('sha256',json_encode([$poll['id']??'',$existing['proofHash'],$existing['name'],$existing['votes'],$existing['online']??[],$existing['comment']??''],JSON_THROW_ON_ERROR)),0,24);
+    return json_encode(['base'=>$base,'dates'=>$poll['dates'],'closed'=>$poll['closed'],'voters'=>$voters,'justSaved'=>$saved,'host'=>$host,
         'settings'=>['allowMaybe'=>$settings['allowMaybe'],'allowOnline'=>$settings['allowOnline'],'preferOnsite'=>$settings['preferOnsite'],'onlineDays'=>$settings['onlineDays']]],
         JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 }
@@ -721,6 +726,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <?php if(!$poll['closed']): ?>
 <p class="visibility-notice" data-i18n="visibilityNotice"><?=h($t['visibilityNotice'])?></p>
 <form method="post" id="vote-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="vote">
+<div class="draft-offer" id="draft-offer" role="status" hidden><span<?=ti('draftFound')?>><?=h($t['draftFound'])?></span> <button type="button" class="link-button" id="draft-restore"<?=ti('draftRestore')?>><?=h($t['draftRestore'])?></button> <button type="button" class="link-button" id="draft-discard"<?=ti('draftDiscard')?>><?=h($t['draftDiscard'])?></button></div>
 <div class="name-row"><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['name'])?>" aria-label="<?=h($t['name'])?>" value="<?=h($existing['name']??'')?>" data-i18n-attr="placeholder:name;aria-label:name"><?php if($isHost): ?><button type="button" class="link-button" id="required-toggle" aria-expanded="false" hidden><span<?=ti('whoAttends')?>><?=h($t['whoAttends'])?></span> <span aria-hidden="true">▾</span></button><?php endif; ?></div>
 <?php if($isHost): ?><div class="required-chips" id="required-chips" hidden></div><?php endif; ?>
 <div class="answer-head" aria-hidden="true"><b><span<?=ti('yourAnswer')?>><?=h($t['yourAnswer'])?></span> →</b><div><span<?=ti('yes')?>><?=h($t['yes'])?></span><?php if($settings['allowMaybe']): ?><span<?=ti('laneIfNeeded')?>><?=h($t['laneIfNeeded'])?></span><?php endif; ?><span<?=ti('no')?>><?=h($t['no'])?></span><?php if($settings['allowOnline']||$settings['onlineDays']): ?><span class="online-label"<?=ti('online')?>><?=h($t['online'])?></span><?php endif; ?></div></div>

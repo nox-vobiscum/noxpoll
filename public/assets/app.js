@@ -62,6 +62,18 @@ const session = {
   set(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch {} },
   remove(key) { try { sessionStorage.removeItem(key); } catch {} }
 };
+// A deleted poll leaves nothing behind in the tab that deleted it; entries of other polls stay.
+// The tab notes what it sends, and only the redirect of a successful deletion confirms it.
+document.querySelectorAll('input[name="action"][value="delete"]').forEach(field => field.form.addEventListener('submit', () => session.set('noxpoll-deleting', location.pathname)));
+if (location.hash.startsWith('#removed=')) {
+  const path = '/p/' + location.hash.slice('#removed='.length);
+  if (session.get('noxpoll-deleting') === path) {
+    session.remove('noxpoll-deleting');
+    session.remove('noxpoll-vote:' + path);
+    ['noxpoll-poll', 'noxpoll-back'].forEach(key => { if (String(session.get(key)?.url).split('?')[0] === path) session.remove(key); });
+  }
+  history.replaceState(history.state, '', location.pathname + location.search);
+}
 const viewing = document.querySelector('.poll-heading') ? 'poll' : document.getElementById('create-form') ? 'create' : null;
 if (viewing) {
   const url = new URL(location.href);
@@ -69,7 +81,6 @@ if (viewing) {
   ['created', 'saved', 'edited'].forEach(key => url.searchParams.delete(key));
   session.set('noxpoll-back', { kind: viewing, url: url.pathname + url.search });
   if (viewing === 'poll') session.set('noxpoll-poll', { kind: 'poll', url: url.pathname + url.search });
-  if (document.querySelector('[data-i18n="deleted"]')) session.remove('noxpoll-poll');
 }
 const backLink = document.getElementById('back-link');
 // The create page leads back to the poll seen last in this tab, info pages to whatever was seen last.

@@ -75,7 +75,7 @@ Phones scroll anyway, so up to 560px the poll page gets more air (rows, cards, c
 
 ### Unsaved answers
 
-Name, answers and comment that are not saved yet stay in sessionStorage of the tab and come back when the visitor returns to the poll; saving drops them. The create page shows "Back to the poll" once a poll has been seen in the tab.
+Name, answers and comment that are not saved yet stay in sessionStorage of the tab and come back when the visitor returns to the poll; a successful save drops them. They are filled in only while the server recognises the same stored answer in the same state; otherwise (vote cookie gone, answer changed elsewhere) the stored values stay and the draft is offered with "Use it" and "Discard". Deleting a poll removes its entries from the deleting tab. The create page shows "Back to the poll" once a poll has been seen in the tab.
 
 ### Sharing and administration
 

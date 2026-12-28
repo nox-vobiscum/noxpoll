@@ -454,6 +454,85 @@ try {
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     pass('Unsaved answers survive a visit to the start page, which leads back to the poll');
 
+    // Drafts: only a fresh save drops them, and they never silently move to another identity or newer answer.
+    const type = (selector, value) => evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(value)}; field.dispatchEvent(new Event('input')); })()`);
+    const value = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
+    const offered = () => evaluate("!document.querySelector('#draft-offer').hidden");
+    const reload = async () => { const before = await evaluate('performance.timeOrigin'); await cdp('Page.reload'); await wait(`performance.timeOrigin!==${before}&&document.readyState==='complete'&&!!document.querySelector('#name')`, 'reload'); };
+    const save = async () => {
+        const before = await evaluate('performance.timeOrigin');
+        await evaluate("document.querySelector('#save-button').click()");
+        await wait(`performance.timeOrigin!==${before}&&location.search.includes('saved=1')&&document.readyState==='complete'`, 'saved');
+    };
+    await cdp('Network.clearBrowserCookies');
+    await open(`${openPoll}?lang=de`);
+    await evaluate("sessionStorage.clear()");
+    await reload();
+    await type('#name', 'Alice');
+    await evaluate("document.querySelectorAll('.vote-row .answer.yes input').forEach(input => input.click())");
+    await save();
+    await type('#comment', 'neuer Entwurf');
+    await reload(); // the address still says saved=1
+    assert.equal(await value('#comment'), 'neuer Entwurf', 'reloading the success address keeps the newer draft');
+    assert.equal(await offered(), false);
+    // A newer stored answer, as a second tab would leave it: the older draft is only offered.
+    await evaluate(`fetch(location.pathname, { method: 'POST', body: (() => { const body = new FormData(document.querySelector('#vote-form')); body.set('comment', 'aus zweitem Tab'); return body; })() }).then(r => r.text())`);
+    await reload();
+    assert.equal(await value('#comment'), 'aus zweitem Tab', 'the newer stored answer is shown');
+    assert.equal(await offered(), true);
+    await evaluate("document.querySelector('#draft-restore').click()");
+    assert.equal(await value('#comment'), 'neuer Entwurf');
+    assert.equal(await offered(), false);
+    // Another tab saves and even requests this poll before anything else: this tab's draft stays.
+    await type('#comment', 'Entwurf in Tab B');
+    await evaluate(`fetch(location.pathname, { method: 'POST', redirect: 'manual', body: (() => { const body = new FormData(document.querySelector('#vote-form')); body.set('comment', 'aus Tab A'); return body; })() }).then(() => fetch(location.pathname)).then(r => r.text())`);
+    await reload();
+    assert.equal(await value('#comment'), 'aus Tab A');
+    assert.equal(await offered(), true, 'a competing save never consumes this draft');
+    await evaluate("document.querySelector('#draft-restore').click()");
+    assert.equal(await value('#comment'), 'Entwurf in Tab B');
+    // The own save is confirmed even when the server tidies the text, so the draft differs from what is stored.
+    await type('#comment', '  mit Leerzeichen  ');
+    await save();
+    assert.equal(await value('#comment'), 'mit Leerzeichen');
+    assert.equal(await offered(), false);
+    assert.equal(await evaluate("sessionStorage.getItem('noxpoll-vote:' + location.pathname)"), null);
+    assert.equal(await evaluate("location.hash"), '');
+    await type('#comment', 'neuer Entwurf');
+    // Another identity in the same tab.
+    await cdp('Network.clearBrowserCookies');
+    await reload();
+    assert.equal(await value('#name'), '', 'a lost vote cookie does not refill the form');
+    assert.equal(await offered(), true);
+    await evaluate("document.querySelector('#draft-discard').click()");
+    await reload();
+    assert.equal(await offered(), false);
+    assert.equal(await value('#name'), '');
+    // A rejected submission keeps what was typed.
+    await type('#name', 'Fred');
+    await evaluate("document.querySelectorAll('.vote-row .answer.no input').forEach(input => input.click())");
+    await evaluate("document.querySelector('#vote-form [name=csrf]').value = 'wrong'");
+    const rejected = await evaluate('performance.timeOrigin');
+    await evaluate("document.querySelector('#save-button').click()");
+    await wait(`performance.timeOrigin!==${rejected}&&!!document.querySelector('[role=alert]')&&document.readyState==='complete'`, 'rejected');
+    assert.equal(await value('#name'), 'Fred');
+    pass('Vote drafts survive reloads and rejected submissions and are only offered for another identity or a newer answer');
+
+    // Deleting a poll removes its entries from the tab, and only those.
+    await open(`${filterPoll}?lang=de`);
+    await evaluate(`sessionStorage.setItem('noxpoll-vote:' + ${JSON.stringify(filterPoll)}, '{}')`); // closed polls have no form
+    await evaluate("sessionStorage.setItem('noxpoll-vote:/p/otherpol', '{}')");
+    await open(`${filterHost}&lang=de`);
+    await evaluate(`(() => { document.querySelector('#delete-confirmation').value = 'DELETE'; document.querySelector('#delete-confirmation').form.requestSubmit(); })()`);
+    await wait("location.pathname==='/'&&document.readyState==='complete'&&!!document.querySelector('.success[data-i18n=deleted]')", 'deleted');
+    assert.deepEqual(await evaluate(`[sessionStorage.getItem('noxpoll-vote:' + ${JSON.stringify(filterPoll)}), sessionStorage.getItem('noxpoll-poll'), sessionStorage.getItem('noxpoll-vote:/p/otherpol')]`), [null, null, '{}']);
+    assert.equal(await evaluate("document.querySelector('#back-link').hidden"), true);
+    assert.equal(await evaluate('location.hash'), '');
+    // An address alone, without this tab having deleted anything, removes nothing.
+    await open('/?lang=de#removed=otherpol');
+    assert.equal(await evaluate("sessionStorage.getItem('noxpoll-vote:/p/otherpol')"), '{}');
+    pass('Deleting a poll drops its draft and way back, nothing else');
+
     // --- 8. Calendar paging keeps the focus on a usable control -------------------------------------------------------------------
     await open('/?lang=de');
     await evaluate("sessionStorage.removeItem('noxpoll-draft')");

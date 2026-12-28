@@ -208,15 +208,11 @@
   let loaded = '';
   function keep() {
     if (!form) return;
+    $('draft-offer').hidden = true; // editing on replaces an older draft that was only offered
     const now = fields();
-    if (JSON.stringify(now) === loaded) session.remove(draftKey); else session.set(draftKey, { dates, ...now });
+    if (JSON.stringify(now) === loaded) session.remove(draftKey); else session.set(draftKey, { base: data.base, dates, ...now });
   }
-  function restore() {
-    if (!form) return;
-    loaded = JSON.stringify(fields());
-    if (data.justSaved) session.remove(draftKey);
-    const stored = session.get(draftKey);
-    if (!stored || JSON.stringify(stored.dates) !== JSON.stringify(dates)) return;
+  function apply(stored) {
     if (typeof stored.name === 'string') $('name').value = stored.name;
     if (typeof stored.comment === 'string') $('comment').value = stored.comment;
     dates.forEach((date, i) => {
@@ -224,6 +220,24 @@
       const box = onlineBox(date);
       if (box && !box.disabled) box.checked = stored.online?.[i] === true;
     });
+  }
+  function restore() {
+    if (!form) return;
+    loaded = JSON.stringify(fields());
+    // Drop the draft only if this tab sent it and the redirect of that submission confirms it.
+    if (location.hash === '#stored') {
+      if (session.get(draftKey)?.sent) session.remove(draftKey);
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+    const stored = session.get(draftKey);
+    if (!stored || JSON.stringify(stored.dates) !== JSON.stringify(dates)) return;
+    const { base, sent, dates: _, ...values } = stored;
+    if (JSON.stringify(values) === loaded) { session.remove(draftKey); return; }
+    if (base === data.base) { apply(stored); return; }
+    // Another voter identity or a newer stored answer: the server's values stay until the visitor decides.
+    $('draft-offer').hidden = false;
+    $('draft-restore').addEventListener('click', () => { apply(stored); changed(); $('name').focus(); });
+    $('draft-discard').addEventListener('click', () => { session.remove(draftKey); $('draft-offer').hidden = true; $('name').focus(); });
   }
   const remember = () => form?.querySelectorAll('input[type=radio]').forEach(input => { input.dataset.was = input.checked ? '1' : ''; });
   function changed() { remember(); render(); keep(); }
@@ -268,6 +282,12 @@
     });
     $('name').addEventListener('input', () => { render(); keep(); });
     $('comment').addEventListener('input', () => { render(); keep(); });
+    form.addEventListener('submit', () => {
+      const stored = session.get(draftKey);
+      if (!stored) return;
+      const { base, sent, dates: _, ...values } = stored; // an offered older draft is not what is being sent
+      if (JSON.stringify(values) === JSON.stringify(fields())) session.set(draftKey, { ...stored, sent: true });
+    });
     $('fill-no').addEventListener('click', () => { dates.forEach(date => { if (!choice(date)) radios(date).forEach(input => { input.checked = input.value === 'no'; }); }); changed(); });
     const setView = next => {
       view = next;

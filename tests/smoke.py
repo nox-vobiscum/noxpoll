@@ -705,7 +705,7 @@ if __name__ == '__main__':
         page,_=get(host,german_manage_url)
         assert_contains(page,'Umfrage löschen')
         status,german_location=post_without_redirect(host,german_manage_url,{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
-        assert status==303 and german_location=='/'
+        assert status==303 and german_location=='/#removed='+german_id
         assert german_token not in german_location
         german_home,_=get(host,german_location)
         assert_contains(german_home,'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.')
@@ -1080,7 +1080,7 @@ if __name__ == '__main__':
         rate_limit_state.write_text(json.dumps(rate_state),encoding='utf-8')
         host_page,_=get(rate_host,rate_manage_url)
         status,headers,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'delete','confirmation':'DELETE'})
-        assert status==303 and headers.get('Location')=='/?lang=en', 'Host deletion remains available while rate limits are exhausted'
+        assert status==303 and headers.get('Location')=='/?lang=en#removed='+rate_poll_id, 'Host deletion remains available while rate limits are exhausted'
         assert rate_poll_id not in json.loads(storage.read_text(encoding='utf-8'))
 
         # SEC-01/02/03/05: local application security regressions.
