@@ -398,7 +398,7 @@ addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a
 </header>
 <main id="main" class="main wide">
 <section class="hero"><h1 data-i18n="intro">Finde einen Termin. Ganz einfach.</h1><p data-i18n="lead">Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.</p></section>
-<form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="preview"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
+<form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="preview"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="today" value=""><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
 <section class="create-col" aria-labelledby="create-what"><h2 id="create-what"><span class="num" id="step-what" data-number="1">1</span><span data-i18n="title">Worum geht es?</span></h2>
 <input class="quiet title-field" id="title" name="title" required maxlength="110" placeholder="Zum Beispiel: Unser nächstes Treffen" aria-labelledby="create-what" data-i18n-attr="placeholder:titlePlaceholder">
 <textarea class="quiet" id="description" name="description" rows="2" maxlength="800" placeholder="Beschreibung (optional)" aria-label="Beschreibung (optional)" data-i18n-attr="placeholder:description;aria-label:description"></textarea>
@@ -605,6 +605,8 @@ if (picker) {
     (Array.isArray(draft.online) ? draft.online : []).filter(key => selected.has(key)).forEach(key => onlineDays.add(key));
     if (Number.isInteger(draft.page) && draft.page > 0) page = draft.page;
   }
+  // The server accepts days from this device's current date on; read at submit time, the page may be open for days.
+  form.addEventListener('submit', () => { form.elements.today.value = toKey(new Date()); });
   form.addEventListener('input', saveDraft);
   form.addEventListener('change', saveDraft);
   const online = byId('allow-online'), preferRow = byId('prefer-row'), info = byId('prefer-info'), help = byId('prefer-help');

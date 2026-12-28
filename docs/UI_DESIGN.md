@@ -12,8 +12,8 @@ The repository keeps mockups of the **current implementation** only. All other p
 | --- | --- |
 | [mockups/experiment/results.html](mockups/experiment/results.html) | Current poll page, host view with drawer. `?theme=dark` |
 | [mockups/experiment/create.html](mockups/experiment/create.html) | Current create page. `?theme=dark` |
-| [mockups/results.html](mockups/results.html), [mockups/create.html](mockups/create.html), `mockups/base.css` | Earlier fallback design. **Awaiting the PO's answer: archive or discard.** Unchanged until then |
-| [mockups/preview.html](mockups/preview.html) | Viewport switcher (390 / 820 / 1280 / 1720 px). **Awaiting the PO's answer: archive or discard** |
+
+The earlier fallback design and its viewport switcher were discarded on 2026-12-28 (not archived; Git history keeps them).
 
 The two current mockups are static, self-contained snapshots generated from the application with sample data (stylesheet and scripts inline, German, light or dark). Interaction in the browser works as in the application; saving, navigation, language switching and everything else that needs the server does not. They show one state each: an open poll with responses, and an empty create form. Regenerate them when the pages change. Their inline styles and scripts are not allowed in the application (CSP).
 
@@ -35,7 +35,7 @@ With up to 10 dates the poll page fits a 1366×650 viewport without page scrolli
    - "Allow 'If needed' as an answer" (default on)
    - "Participants may answer 'online only'" (default off)
      - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
-2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past: the current day is the first selectable one.
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past: the current day on the creator's device is the first selectable one. The server accepts that device date if it is at most one day away from its UTC date, otherwise UTC counts; it is sent with the form and not stored.
    - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
 - Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
 

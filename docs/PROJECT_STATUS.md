@@ -8,10 +8,10 @@
 
 - Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording and the "Facilitator Toolbox" name removed from the pages.
 - Poll settings (location, "If needed" on/off, "online only", "prefer on site", online-only days), per-answer online flags and comments, ranking rule.
-- Host editing of title, description and location; DE/EN imprint and privacy pages; "back to poll" button on information pages; text limits counted in characters; dragging in the calendar no longer selects past days.
+- Host editing of title, description and location; DE/EN imprint and privacy pages; "back to poll" button on information pages; text limits counted in characters; dragging in the calendar no longer selects past days; the server checks dates against the creator's device date (localized error).
 - **Stored fields added, all optional:** poll `location`, `allowMaybe`, `allowOnline`, `preferOnsite`, `onlineDays`; answer `online`, `comment`. Older polls work without conversion.
 
-**Verification (local, 2026-12-28, at `78e99e9`):** PASS for PHP and JavaScript syntax, storage, parallel writes, HTTP smoke, ranking, staging, deploy package and release-policy tests. The two browser checks passed in a headless browser during implementation. NOT RUN: CI, `verify-staging.sh` as a whole, real devices and touch, screen readers, Firefox, Safari, target host.
+**Verification (local, 2026-12-28; full run at `78e99e9`, affected checks repeated after later changes):** PASS for PHP and JavaScript syntax, storage, parallel writes, HTTP smoke, ranking, staging, deploy package and release-policy tests. The two browser checks passed in a headless browser during implementation. NOT RUN: CI, `verify-staging.sh` as a whole, real devices and touch, screen readers, Firefox, Safari, target host.
 
 **Acceptance:** the Product Owner tested functionally on a local machine and was very satisfied, then requested visual corrections and approved the host drawer. No release acceptance and no independent review.
 
