@@ -20,7 +20,7 @@ The two current mockups are static, self-contained snapshots generated from the 
 ## Frame (keep as live on noxpoll.at)
 
 - Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
-- Footer "NoxPoll" with the FAQ and About links. The name "Facilitator Toolbox" is not shown while the question of using it publicly is undecided.
+- Shared Toolbox footer (PO decision 2026-12-28): "Toolbox:" with easyTimer, NoxPoll and Planning Poker (favicons, grey until hover, current app in accent colour), then credit, Imprint and Privacy. One line on wide screens; on phones the label is dropped and the footer uses two to three short lines. The heart is a Unicode character in the text colour. FAQ and About are in the menu only. The name "Facilitator Toolbox" is not shown.
 - Inviting hero on the create page: headline and lead as they are, no eyebrow line above them.
 - No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
@@ -103,7 +103,7 @@ Both are secondary, also for the host, and must not push result or board down.
 
 ### Imprint and privacy
 
-- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only; without JavaScript, where the menu does not open, a fallback line above the footer carries them. A shared footer that also carries them is planned, not built ([BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)).
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. They are linked in the menu and in the footer, so they stay reachable without JavaScript, where the menu does not open.
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 

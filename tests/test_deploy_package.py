@@ -13,6 +13,7 @@ FILES = (
     "public/assets/favicon-32.png", "public/assets/favicon.svg",
     "public/assets/icon-192.png", "public/assets/icon-512.png",
     "public/assets/logo.svg", "public/assets/poll.js", "public/assets/rank.js",
+    "public/assets/toolbox-easytimer.ico", "public/assets/toolbox-planning-poker.png",
     "public/assets/styles.css", "src/store.php",
 )
 

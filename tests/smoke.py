@@ -274,12 +274,11 @@ if __name__ == '__main__':
             assert '<meta name="robots" content="noindex">' in legal
             assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
             assert 'id="back-link"' in legal
-            fallback=re.search(r'<nav class="legal-fallback".*?</nav>',legal,re.S).group(0)
-            assert f'href="/?page=imprint&amp;lang={lang}"' in fallback and f'href="/?page=privacy&amp;lang={lang}"' in fallback
+            footer=re.search(r'<footer class="tbx">.*?</footer>',legal,re.S).group(0)
+            assert f'href="/?page=imprint&amp;lang={lang}"' in footer and f'href="/?page=privacy&amp;lang={lang}"' in footer
             if page_name=='privacy':
                 assert_contains(legal,'auch ein gewöhnlicher Aufruf' if lang=='de' else 'including ordinary navigation')
-            assert 'easyTimer' not in legal
-            assert 'page=imprint' not in re.search(r'<footer>.*?</footer>',legal,re.S).group(0), 'Legal pages are linked in the menu only for now'
+            assert 'easyTimer' not in re.search(r'<main.*?</main>',legal,re.S).group(0), 'Legal texts are adapted to NoxPoll'
         about_de,_=get(client(),'/?page=about&lang=de')
         assert_contains(about_de,'kostenloses, leichtes Werkzeug')
         assert_contains(about_de,'Erstelle eine Umfrage, teile den Link, stimme ab')
@@ -388,7 +387,7 @@ if __name__ == '__main__':
         assert 'class="retention-info-link"' in page
         assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
         info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
-        footer_nav=re.search(r'<nav class="footer-links".*?</nav>',page,re.DOTALL)
+        footer_nav=re.search(r'<footer class="tbx">.*?</footer>',page,re.DOTALL)
         assert footer_nav
         info_destinations += re.findall(r'<a href="([^"]+)"',footer_nav.group(0))
         assert info_destinations
@@ -425,7 +424,7 @@ if __name__ == '__main__':
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         host_info_links=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
-        host_footer=re.search(r'<nav class="footer-links".*?</nav>',page,re.DOTALL)
+        host_footer=re.search(r'<footer class="tbx">.*?</footer>',page,re.DOTALL)
         assert host_footer
         host_info_links += re.findall(r'<a href="([^"]+)"',host_footer.group(0))
         assert host_info_links and all(token not in html.unescape(destination) for destination in host_info_links)
@@ -436,8 +435,8 @@ if __name__ == '__main__':
         assert_contains(page, 'If needed')
         assert 'Maybe' not in re.sub(r'<script.*?</script>','',page,flags=re.DOTALL)  # visible wording; data keys may say maybe
         assert_contains(page, 'Your name, answers and comment are visible to anyone with the (forwardable) participant link.</p>')
-        fallback=re.search(r'<nav class="legal-fallback".*?</nav>',page,re.S).group(0)
-        assert 'manage' not in fallback and token not in fallback
+        footer=re.search(r'<footer class="tbx">.*?</footer>',page,re.S).group(0)
+        assert 'manage' not in footer and token not in footer
         assert_matrix_row(page, 'Julia', ['Yes', 'No'])
         page,_=get(guest1,poll_path(pid))
         assert_contains(page,'value="Julia"')

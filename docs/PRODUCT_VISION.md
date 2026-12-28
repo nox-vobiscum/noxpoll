@@ -374,7 +374,7 @@ Update this file when product decisions are explicitly accepted or changed. Do n
 - Login-free basic use remains unrestricted. Optional Google sign-in with Drive is a much later possibility that only makes handling easier.
 - Deferred follow-ups (shared footer, contact address, legal review) are tracked in [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
 - The current logo (calendar sheet, three bars, tick) is current and accepted. This supersedes earlier statements that the logo is open.
-- Public use of the name "Facilitator Toolbox" is undecided; the NoxPoll footer on `feature/ui-redesign` does not show it.
+- Public use of the name "Facilitator Toolbox" is undecided; the shared footer uses the plain label "Toolbox:".
 - **Past dates:** scheduling polls have no past dates; the current day is the first selectable one. This supersedes the past-date parts of the 2026-12-08 DATE decision. Its reason was retrospective queries (for example office attendance days, or who played at the skat club when).
 - Retrospective queries become a later, separate tool inside NoxPoll, the "open date query" (NP-217): the creator asks for dates instead of offering them. It belongs with the other future poll types.
 - "Today" is taken from the creator's device where possible.

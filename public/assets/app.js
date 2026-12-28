@@ -3,8 +3,6 @@ const root = document.documentElement;
 const dictionaryElement = document.getElementById('ui-dictionary');
 let copy = dictionaryElement ? JSON.parse(dictionaryElement.textContent) : {};
 let lang = document.body.dataset.lang === 'en' ? 'en' : 'de';
-// The legal links under the page are for visitors without JavaScript; with it the menu carries them.
-document.querySelector('.legal-fallback')?.remove();
 const menuButton = document.getElementById('menu-button');
 const menu = document.getElementById('menu');
 function setMenu(open) { menu.hidden = !open; menuButton.setAttribute('aria-expanded', String(open)); if (!open && menu.contains(document.activeElement)) menuButton.focus(); }
