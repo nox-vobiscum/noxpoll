@@ -132,7 +132,7 @@ if (picker) {
     for (let i = 0; i < 35; i++) {
       const date = new Date(start); date.setDate(date.getDate() + i);
       const key = toKey(date);
-      const button = make('button', { type: 'button', className: 'day' + (date.getMonth() % 2 ? ' alt' : '') + (key === today ? ' today' : ''), disabled: key < today }, String(date.getDate()));
+      const button = make('button', { type: 'button', className: 'day' + (date.getMonth() % 2 ? ' alt' : '') + (i % 7 > 4 ? ' weekend' : '') + (key === today ? ' today' : ''), disabled: key < today }, String(date.getDate()));
       button.dataset.day = key;
       button.setAttribute('aria-label', fmt.format(date));
       if (date.getDate() === 1 || i === 0) button.append(make('small', {}, copy.shortMonths[date.getMonth()]));
