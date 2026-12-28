@@ -82,7 +82,9 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .day[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:750;border-radius:9px}
 .day.net[aria-pressed="true"]{background:var(--online-ink);color:var(--surface)}
 .day.join-left{border-top-left-radius:0;border-bottom-left-radius:0}.day.join-right{border-top-right-radius:0;border-bottom-right-radius:0}
-.day small{position:absolute;left:0;right:0;bottom:1px;font-size:.56rem;font-weight:700;text-transform:uppercase;line-height:1;opacity:.75}
+/* The month name is only an anchor for the eye: small and upright at the edge, so the number stays put. */
+.day small{position:absolute;left:3px;top:0;bottom:0;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-size:.5rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;opacity:.6}
+.day.weekend:not([aria-pressed="true"]){border-radius:0;background-image:linear-gradient(color-mix(in srgb,var(--text) 2.5%,transparent),color-mix(in srgb,var(--text) 2.5%,transparent))}
 .tip{font-size:.75rem;color:var(--muted);margin:6px 0 0}
 .picked{margin-top:8px;border-top:1px solid var(--border);padding-top:6px}.picked .tip{margin:0}
 .month-row{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
@@ -254,7 +256,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .cal-head{margin-bottom:2px}
 .weekday{min-height:22px}
 .day{min-height:30px}
-.day small{bottom:0}
+
 .create .tip{font-size:.72rem;margin-top:4px;line-height:1.35}
 .picked{margin-top:5px;padding-top:4px}
 .chip button{min-height:24px}
@@ -278,7 +280,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .poll-title-row .meta{margin-left:0;flex-basis:100%}
 }
 @media(pointer:coarse){.cal-nav{width:44px;height:44px}.copy-link summary{min-height:44px}.manage-state .secondary,.delete-poll .secondary,.manage-panel .share-row button{min-height:44px}.delete-poll summary{min-height:44px}}
-.day:has(small){padding-bottom:9px;line-height:1}
+
 .answer-head>div span{font-size:.6rem;letter-spacing:-.02em}
 .board.is-closed{grid-template-columns:minmax(0,1fr)}
 @media(max-width:560px){.answer-head>div span{font-size:.5rem;letter-spacing:-.03em}}
