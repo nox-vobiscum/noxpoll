@@ -2,9 +2,13 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## Menu pilot production update (2026-12-25)
+
+The shared menu, in-place language switching and the visually hidden success status are live on staging and production at `e73cd68`. [The release record](DEPLOYMENT.md#menu-status-release--2026-12-25) owns CI, FTPS and live verification. The iPhone and VoiceOver acceptance applies to the earlier staging build `3b3c1c3`. Approval of the public scheduling pilot remains separate.
+
 ## STAGING-001 — live staging verification (2026-12-23)
 
-The verified 12-file JSON candidate is live on staging. The scoped STG-07 PHP isolation test and the live STG-08 synthetic JSON smoke passed. [DEPLOYMENT.md](DEPLOYMENT.md#staging-001--target-host-verification-2026-12-23) owns the evidence and [production promotion review](DEPLOYMENT.md#production-promotion-review--2026-12-23). Production and public-pilot approvals remain separate.
+The first verified 12-file JSON candidate was deployed to staging on 2026-12-23. The scoped STG-07 PHP isolation test and the live STG-08 synthetic JSON smoke passed. [DEPLOYMENT.md](DEPLOYMENT.md#staging-001--target-host-verification-2026-12-23) owns the evidence and [production promotion review](DEPLOYMENT.md#production-promotion-review--2026-12-23). Production and public-pilot approvals remain separate.
 
 ## STAGING-001 — historical concept acceptance (2026-12-09)
 

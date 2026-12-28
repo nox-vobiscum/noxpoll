@@ -1,6 +1,13 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-23):** Staging serves the reviewed JSON candidate `bb7add81db4c3dbe161cb6695f634081449e04e8`. The current evidence and the remaining production approvals are recorded below.
+**Current checkpoint (2026-12-25).** Staging and production serve `e73cd68698d24fce05538825e792b66742114f69`. This updates the deployed scheduling prototype. Public-pilot release gates remain open.
+
+## Menu status release — 2026-12-25
+
+- [PR #27](https://github.com/nox-vobiscum/noxpoll/pull/27) changes one runtime file, `public/assets/styles.css`. A successful in-place language change leaves a visually hidden polite live-region message. Errors remain visible in the menu.
+- [Develop verification #51691909994](https://github.com/nox-vobiscum/noxpoll/actions/runs/51691909994) passed. The first upload stopped before transfer because its baseline was older than the installed CSS. [Staging upload #51770701854](https://github.com/nox-vobiscum/noxpoll/actions/runs/51770701854) passed with the exact installed baseline `ff2f208`, a full runtime baseline check and a CSS-only transfer verified over strict FTPS.
+- [Production release #51770954507](https://github.com/nox-vobiscum/noxpoll/actions/runs/51770954507) passed SHA authorization, regressions, package verification steps and the FTPS transfer. The production gate was confirmed `false` afterwards. The retired gate was already `false`. Previous production code was `b85d6f5` from [run #51679738420](https://github.com/nox-vobiscum/noxpoll/actions/runs/51679738420).
+- Live smoke passed on [staging](https://np.rbsnet.at/) and [production](https://noxpoll.at/) in Chromium at 1440 px and at 390 px with emulated touch. CSS and JavaScript matched the release bytes. The desktop and mobile menus opened and closed. The DE-to-EN switch updated the page without navigation, populated the polite status region and kept that status visually hidden. Physical-device screen-reader evidence remains scoped to the earlier pilot acceptance.
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
