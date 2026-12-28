@@ -547,7 +547,7 @@ if (picker) {
   const counted = (n, forms) => n + ' ' + forms[n === 1 ? 0 : 1];
   addEventListener('pointerup', () => { paint = null; });
   function choose(key, on) {
-    if (on && !selected.has(key) && selected.size >= 24) return;
+    if (on && (key < today || (!selected.has(key) && selected.size >= 24))) return;
     if (on) selected.add(key); else { selected.delete(key); onlineDays.delete(key); }
     update();
   }
