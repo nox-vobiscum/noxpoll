@@ -4,6 +4,8 @@ declare(strict_types=1);
 const NOXPOLL_MAX_STORED_POLLS = 200;
 const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
 const NOXPOLL_MAX_STORAGE_BYTES = 16 * 1024 * 1024;
+const NOXPOLL_MAX_LOCATION_LENGTH = 160;
+const NOXPOLL_MAX_COMMENT_LENGTH = 200;
 /** Provisional per-client fixed windows: attempts per window length in seconds. */
 const NOXPOLL_RATE_LIMITS = [
     'create' => ['limit' => 6, 'window' => 3600],
@@ -330,9 +332,89 @@ function consume_rate_limit(string $action, string $remoteAddr, ?int $now = null
     } finally { flock($lock, LOCK_UN); fclose($lock); }
 }
 
+/** One line of user text, limited by characters (never cuts inside a UTF-8 sequence). Invalid UTF-8 becomes empty. */
+function clean_line(mixed $value, int $maxCharacters): string {
+    if (!is_string($value)) return '';
+    $line = preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', $value);
+    if ($line === null) return '';
+    preg_match('/^.{0,'.$maxCharacters.'}/u', trim($line), $match);
+    return trim($match[0] ?? '');
+}
+
+/**
+ * Host settings with the defaults for polls stored before the settings existed.
+ * "Prefer on site" only means something while participants may answer "online only".
+ */
+function poll_settings(array $poll): array {
+    $allowOnline = ($poll['allowOnline'] ?? false) === true;
+    return [
+        'location' => is_string($poll['location'] ?? null) ? $poll['location'] : '',
+        'allowMaybe' => ($poll['allowMaybe'] ?? true) !== false,
+        'allowOnline' => $allowOnline,
+        'preferOnsite' => $allowOnline && ($poll['preferOnsite'] ?? false) === true,
+        'onlineDays' => array_values(array_intersect($poll['dates'] ?? [], is_array($poll['onlineDays'] ?? null) ? $poll['onlineDays'] : [])),
+    ];
+}
+
+/** How one stored answer is shown: yes, yes-online, maybe, maybe-online, no or '' (open). */
+function answer_kind(array $voter, string $date, array $settings): string {
+    $choice = $voter['votes'][$date] ?? '';
+    if ($choice !== 'yes' && $choice !== 'maybe') return $choice === 'no' ? 'no' : '';
+    $online = in_array($date, $settings['onlineDays'], true)
+        || ($settings['allowOnline'] && in_array($date, is_array($voter['online'] ?? null) ? $voter['online'] : [], true));
+    return $online ? $choice.'-online' : $choice;
+}
+
+/**
+ * Ranking rule of docs/UI_DESIGN.md. public/assets/rank.js mirrors it for the live preview;
+ * tests/test_ranking.py keeps both identical.
+ *
+ * @param list<int> $required indexes into $poll['voters'] of people who have to attend
+ * @return array{ranked: list<array>, winners: list<string>}
+ */
+function rank_dates(array $poll, array $required = []): array {
+    $settings = poll_settings($poll);
+    $days = [];
+    foreach ($poll['dates'] as $index => $date) {
+        $day = ['date'=>$date,'index'=>$index,'yes'=>0,'yesOnline'=>0,'maybe'=>0,'no'=>0,'online'=>0,'missing'=>0,
+            'net'=>in_array($date, $settings['onlineDays'], true)];
+        foreach ($poll['voters'] as $voterIndex => $voter) {
+            $kind = answer_kind($voter, $date, $settings);
+            if ($kind === 'yes') ++$day['yes'];
+            elseif ($kind === 'yes-online') { ++$day['yesOnline']; ++$day['online']; }
+            elseif ($kind === 'maybe' || $kind === 'maybe-online') { ++$day['maybe']; if ($kind === 'maybe-online') ++$day['online']; }
+            elseif ($kind === 'no') { ++$day['no']; if (in_array($voterIndex, $required, true)) ++$day['missing']; }
+        }
+        $day['can'] = $day['yes'] + $day['yesOnline'] + $day['maybe'];
+        $day['total'] = $day['can'] + $day['no'];
+        // Doubled so that "two online only answers weigh as much as one No" stays in integers.
+        $day['weight'] = 2 * $day['no'] + ($settings['preferOnsite'] && !$day['net'] ? $day['online'] : 0);
+        $days[] = $day;
+    }
+    if ($settings['preferOnsite']) {
+        // An online-only day goes behind every on-site day that at least as many can attend.
+        // Done through the weight, not pairwise, so the order cannot contradict itself.
+        $onsite = array_filter($days, static fn(array $day): bool => !$day['net']);
+        foreach ($days as &$day) {
+            if (!$day['net']) continue;
+            foreach ($onsite as $other) {
+                if ($other['missing'] === $day['missing'] && $other['no'] <= $day['no']) $day['weight'] = max($day['weight'], $other['weight']);
+            }
+        }
+        unset($day);
+    }
+    $key = static fn(array $day): array => [$day['missing'], $day['weight'], $settings['preferOnsite'] && $day['net'] ? 1 : 0, $day['no'], -$day['yes'], -$day['yesOnline']];
+    usort($days, static fn(array $a, array $b): int => ($key($a) <=> $key($b)) ?: ($a['index'] <=> $b['index']));
+    $winners = [];
+    foreach ($days as $day) {
+        if ($key($day) === $key($days[0])) $winners[] = $day['date'];
+    }
+    return ['ranked'=>$days,'winners'=>$winners];
+}
+
 /** The optional lower storage limit is a deterministic boundary-test seam. */
-function create_poll(string $title, string $description, array $dates, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): array {
-    return with_polls(function (&$polls) use ($title, $description, $dates): array {
+function create_poll(string $title, string $description, array $dates, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES, array $options = []): array {
+    return with_polls(function (&$polls) use ($title, $description, $dates, $options): array {
         if (count($polls) >= NOXPOLL_MAX_STORED_POLLS) throw new CapacityLimitException('polls');
         $id = null;
         for ($attempt = 0; $attempt < 10; ++$attempt) {
@@ -341,8 +423,10 @@ function create_poll(string $title, string $description, array $dates, int $maxS
         }
         if ($id === null) throw new RuntimeException('Cannot generate a unique poll ID.');
         $manage = new_token(24);
+        $settings = poll_settings($options + ['dates'=>$dates]);
+        $settings['location'] = clean_line($settings['location'], NOXPOLL_MAX_LOCATION_LENGTH);
         $polls[$id] = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
-            'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]];
+            'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]] + $settings;
         return [$id, $manage];
     }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
 }
@@ -354,8 +438,8 @@ function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
     });
 }
 /** The optional lower storage limit is a deterministic boundary-test seam. */
-function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): string {
-    return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now) {
+function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES, array $online = [], string $comment = ''): string {
+    return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now, $online, $comment) {
         if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
         $poll = &$polls[$pollId];
         if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
@@ -365,11 +449,22 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
         sort($submittedDates);
         sort($expectedDates);
         if ($submittedDates !== $expectedDates) throw new DomainException('Invalid vote set.');
+        $settings = poll_settings($poll);
+        $choices = $settings['allowMaybe'] ? ['yes','maybe','no'] : ['yes','no'];
         foreach ($poll['dates'] as $date) {
-            if (!isset($votes[$date]) || !in_array($votes[$date], ['yes','maybe','no'], true)) {
+            if (!isset($votes[$date]) || !in_array($votes[$date], $choices, true)) {
                 throw new DomainException('Invalid vote set.');
             }
         }
+        // "Online only" is stored only where the participant could choose it.
+        $extras = [];
+        if ($settings['allowOnline']) {
+            $chosen = array_values(array_filter($poll['dates'], static fn(string $date): bool =>
+                in_array($date, $online, true) && $votes[$date] !== 'no' && !in_array($date, $settings['onlineDays'], true)));
+            if ($chosen) $extras['online'] = $chosen;
+        }
+        $comment = clean_line($comment, NOXPOLL_MAX_COMMENT_LENGTH);
+        if ($comment !== '') $extras['comment'] = $comment;
         $found = null;
         if ($proof) foreach ($poll['voters'] as $i=>$voter) {
             if (hash_equals($voter['proofHash'], token_hash($proof))) { $found=$i; break; }
@@ -377,11 +472,13 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
         if ($found === null) {
             if (count($poll['voters']) >= NOXPOLL_MAX_PARTICIPANTS_PER_POLL) throw new CapacityLimitException('participants');
             $proof = new_token(24);
-            $poll['voters'][] = ['name'=>$name,'votes'=>$votes,'proofHash'=>token_hash($proof),'updatedAt'=>gmdate('c')];
+            $poll['voters'][] = ['name'=>$name,'votes'=>$votes,'proofHash'=>token_hash($proof),'updatedAt'=>gmdate('c')] + $extras;
         } else {
             $poll['voters'][$found]['name']=$name;
             $poll['voters'][$found]['votes']=$votes;
             $poll['voters'][$found]['updatedAt']=gmdate('c');
+            unset($poll['voters'][$found]['online'], $poll['voters'][$found]['comment']);
+            $poll['voters'][$found] += $extras;
         }
         return $proof;
     }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
