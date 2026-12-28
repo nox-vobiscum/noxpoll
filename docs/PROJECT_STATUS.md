@@ -15,7 +15,7 @@
 
 **Acceptance:** the Product Owner tested functionally on a local machine and was very satisfied, then requested visual corrections and approved the host drawer. No release acceptance and no independent review.
 
-**Desktop fit (headless, 10-date test poll):** an earlier measurement without comments fit 1366×650 and was 25px over at 1343×620; with location, description, 12 responses and 2 comments the save button is cut off at the lower edge of 1366×650 (mockup sample); the failed-delete state is much taller. The create page scrolls slightly with 10 dates.
+**Desktop fit (headless Chromium, 2026-12-28; 10 dates, location, one-line description, 12 responses, 2 comments):** at 1366×650 the save button ends at 614px in DE and EN, light and dark, for participant and host, with the "× N open" button showing and after saving. A two-line description still fits (637px), as do 1366×625 and 1343×620. Does not fit: a title wrapping to two lines (672px), an 800-character description (748px), 1366×600 (14px over), 1000 and 1024px wide at 650px height (DE 694px, EN 668px). Not measured with real Windows fonts, browser zoom, Firefox or Safari. The page itself is 711px tall in the target case, so the footer still needs scrolling. The failed-delete state and, with 10 dates, the create page still scroll.
 
 Open follow-ups: [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
 

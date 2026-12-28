@@ -27,7 +27,7 @@ The two current mockups are static, self-contained snapshots generated from the 
 
 ## Desktop target
 
-With up to 10 dates the poll page fits a 1366×650 viewport without page scrolling; the hero may push the create page further. More than 10 dates may scroll. No horizontal page scrolling from 320 px upwards.
+With up to 10 dates, a location, a one-line description, 12 responses and 2 comments, the whole voting card including the save button is visible in a 1366×650 viewport without scrolling; only the page footer lies below. Longer titles or descriptions may need scrolling; the hero may push the create page further. More than 10 dates may scroll. No horizontal page scrolling from 320 px upwards.
 
 ## Create page
 
@@ -78,7 +78,7 @@ Both are secondary, also for the host, and must not push result or board down.
 - Without JavaScript the same controls are rendered below the board. The delete page of an expired poll is unchanged.
 - No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
 - The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
-- At 1366x650 the board fits for host and participant alike (10 dates, 12 responses).
+- The 1366x650 target applies to host and participant alike, in both languages and themes, also with the "× N open" button showing. Measured results are in [PROJECT_STATUS.md](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28).
 
 ### Desktop spacing
 
