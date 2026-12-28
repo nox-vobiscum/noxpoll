@@ -545,6 +545,11 @@ try {
     await key('Enter', 'Enter', 13, '\r');
     assert.equal(await evaluate("document.querySelector('#cal-prev').disabled"), false, 'the focused control works by keyboard');
     pass('Calendar paging by keyboard never leaves the focus on a disabled button');
+    assert.equal(await evaluate("document.querySelector('#cal-today').disabled"), false);
+    await evaluate("document.querySelector('#cal-next').click(); document.querySelector('#cal-today').focus()");
+    await key('Enter', 'Enter', 13, '\r');
+    assert.deepEqual(await evaluate("[document.querySelector('#cal-today').disabled, document.querySelector('#cal-prev').disabled, document.activeElement.classList.contains('today')]"), [true, true, true]);
+    pass('"Today" jumps back to the current weeks and focuses today');
 
     assert.deepEqual(exceptions, [], 'no uncaught page exceptions');
     pass('No uncaught page exceptions');

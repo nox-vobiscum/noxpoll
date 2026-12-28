@@ -357,6 +357,8 @@ $copy['en'] += [
 ];
 $copy['de'] += ['draftFound'=>'Es gibt nicht gespeicherte Eingaben zu einem anderen Stand dieser Antwort.','draftRestore'=>'Übernehmen','draftDiscard'=>'Verwerfen'];
 $copy['en'] += ['draftFound'=>'There is unsaved input that belongs to a different state of this answer.','draftRestore'=>'Use it','draftDiscard'=>'Discard'];
+$copy['de'] += ['todayButton'=>'Heute'];
+$copy['en'] += ['todayButton'=>'Today'];
 $copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'];
 $copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
 $copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',
@@ -705,7 +707,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <p class="help" id="prefer-help" hidden<?=ti('preferHelp')?>><?=h($t['preferHelp'])?></p>
 <p class="retention-note"><span<?=ti('retentionNote')?>><?=h($t['retentionNote'])?></span> <a<?=ti('learnMore')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['learnMore'])?></a></p></section>
 <section class="create-col" aria-labelledby="create-when"><h2 id="create-when"><span class="num" id="step-when" data-number="2">2</span><span<?=ti('dates')?>><?=h($t['dates'])?></span></h2>
-<div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>" data-i18n-attr="aria-label:prev">‹</button><h3 id="cal-month" aria-live="polite"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>" data-i18n-attr="aria-label:next">›</button></div>
+<div class="cal-head"><button type="button" class="cal-nav" id="cal-prev" aria-label="<?=h($t['prev'])?>" data-i18n-attr="aria-label:prev">‹</button><h3 id="cal-month" aria-live="polite"></h3><button type="button" class="cal-nav" id="cal-next" aria-label="<?=h($t['next'])?>" data-i18n-attr="aria-label:next">›</button><button type="button" class="cal-today" id="cal-today" disabled<?=ti('todayButton')?>><?=h($t['todayButton'])?></button></div>
 <div class="calendar-grid" id="calendar-grid" role="group" aria-label="<?=h($t['dates'])?>" data-i18n-attr="aria-label:dates"></div>
 <p class="tip"><span<?=ti('pickHint')?>><?=h($t['pickHint'])?></span> <span<?=ti('netHint')?>><?=h($t['netHint'])?></span></p>
 <div class="picked"><h3 class="sr-only"><span<?=ti('picked')?>><?=h($t['picked'])?></span> <span id="selected-count">0</span></h3><p id="empty-dates" class="tip"<?=ti('noDates')?>><?=h($t['noDates'])?></p><div id="selected-dates"></div></div></section>
