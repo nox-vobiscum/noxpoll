@@ -20,7 +20,7 @@ NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
-- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). Logo and public tagline remain open.
+- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). The current logo (calendar sheet, three bars, tick) is accepted (2026-12-28); the public tagline remains open.
 - Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the application's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
@@ -258,7 +258,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Responsive UI, accessible controls and coherent light/dark/system behavior.
 - A **subtle green-leaning accent** is under consideration, not a final palette.
 - Shared design **principles** are desirable; a shared runtime UI library or single codebase is not required.
-- Product name **NoxPoll** is selected. Domain `noxpoll.at` serves an experimental POC since 2026-11-25; release configuration, logo, color tokens and public tagline remain undecided (tagline candidates: NP-214).
+- Product name **NoxPoll** is selected. Domain `noxpoll.at` serves an experimental POC since 2026-11-25; release configuration, color tokens and public tagline remain undecided; the current logo is accepted (2026-12-28) (tagline candidates: NP-214).
 
 ## 12. Architecture and operational constraints — guardrails, not stack decisions
 
@@ -303,7 +303,7 @@ These are **not** quietly resolved by the examples or by competitor behavior:
 12. **Authentication/integration:** When does optional sign-in pass the Pareto benefit threshold? What data, if any, belongs in Google AppData, and what integration is worth maintaining?
 13. **Accessibility and UI:** Final design tokens, color palette, locale defaults, focus behavior and informed handling of disabled questions.
 14. **Technical operations:** Server persistence, data protection, quotas/abuse control, backup, environments, CI/CD, tests and deployment path.
-15. **Brand:** Domain, logo, public tagline and final design identity (product name: NoxPoll).
+15. **Brand:** Domain, public tagline and final design identity (logo accepted 2026-12-28) (product name: NoxPoll).
 
 ## 15. Decision register — current conversation baseline
 
@@ -373,3 +373,6 @@ Update this file when product decisions are explicitly accepted or changed. Do n
 - The host may edit title, description and location. Editing dates is not decided and awaits a design discussion.
 - Login-free basic use remains unrestricted. Optional Google sign-in with Drive is a much later possibility that only makes handling easier.
 - Deferred follow-ups (shared footer, contact address, legal review) are tracked in [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
+- The current logo (calendar sheet, three bars, tick) is current and accepted. This supersedes earlier statements that the logo is open.
+- Public use of the name "Facilitator Toolbox" is undecided; the NoxPoll footer on `feature/ui-redesign` does not show it.
+- Past dates: the 2026-12-08 decision has not been implemented or withdrawn; the Product Owner is researching the original reason.

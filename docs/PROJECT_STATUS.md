@@ -6,7 +6,7 @@
 
 **State:** implemented and pushed; not merged into `main` or `develop`, not deployed. Staging and production still serve `e73cd68`. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
 
-- Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording removed.
+- Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording and the "Facilitator Toolbox" name removed from the pages.
 - Poll settings (location, "If needed" on/off, "online only", "prefer on site", online-only days), per-answer online flags and comments, ranking rule.
 - Host editing of title, description and location; DE/EN imprint and privacy pages; "back to poll" button on information pages; text limits counted in characters.
 - **Stored fields added, all optional:** poll `location`, `allowMaybe`, `allowOnline`, `preferOnsite`, `onlineDays`; answer `online`, `comment`. Older polls work without conversion.
@@ -15,7 +15,7 @@
 
 **Acceptance:** the Product Owner tested functionally on a local machine and was very satisfied, then requested visual corrections and approved the host drawer. No release acceptance and no independent review.
 
-**Desktop fit (headless, 10-date test poll):** fits 1366×650; 25px over at 1343×620; the failed-delete state is much taller. The create page scrolls slightly with 10 dates.
+**Desktop fit (headless, 10-date test poll):** an earlier measurement without comments fit 1366×650 and was 25px over at 1343×620; with location, description, 12 responses and 2 comments the save button is cut off at the lower edge of 1366×650 (mockup sample); the failed-delete state is much taller. The create page scrolls slightly with 10 dates.
 
 Open follow-ups: [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
 

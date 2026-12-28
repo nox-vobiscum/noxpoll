@@ -4,25 +4,23 @@
 
 ## Reference mockups
 
-Static, self-contained previews with sample data. Open them from a checkout in a browser; they do not talk to the application.
+The repository keeps mockups of the **current implementation** only. All other previews and concepts are ephemeral: after implementation the Product Owner is asked for each one whether to persist it, outside the repository in the dedicated archive folder (shared preview rule P-017). PO decision of 2026-12-28.
+
+**Deviation from P-017:** the shared rule (not yet released) keeps all previews outside project repositories. NoxPoll keeps the mockups of the current implementation in the repository on the Product Owner's instruction.
 
 | File | Role |
 | --- | --- |
-| [mockups/experiment/results.html](mockups/experiment/results.html) | **Accepted design** of the poll page. `?draft=1`, `?prefer=1`, `?theme=dark` |
-| [mockups/experiment/create.html](mockups/experiment/create.html) | **Accepted design** of the create page. `?fill=1`, `?theme=dark` |
-| [mockups/results.html](mockups/results.html), [mockups/create.html](mockups/create.html) | Earlier fallback design. Keep unchanged |
-| [mockups/preview.html](mockups/preview.html) | Viewport switcher (390 / 820 / 1280 / 1720 px) |
+| [mockups/experiment/results.html](mockups/experiment/results.html) | Current poll page, host view with drawer. `?theme=dark` |
+| [mockups/experiment/create.html](mockups/experiment/create.html) | Current create page. `?theme=dark` |
+| [mockups/results.html](mockups/results.html), [mockups/create.html](mockups/create.html), `mockups/base.css` | Earlier fallback design. **Awaiting the PO's answer: archive or discard.** Unchanged until then |
+| [mockups/preview.html](mockups/preview.html) | Viewport switcher (390 / 820 / 1280 / 1720 px). **Awaiting the PO's answer: archive or discard** |
 
-`mockups/base.css` is a frozen copy of the application stylesheet, so later application changes do not alter the previews. The mockups use inline styles and scripts; the application must not (CSP).
-
-The mockups are versioned here on the Product Owner's instruction of 2026-12-28. This deviates from the preview rule (P-017) of the unreleased shared standard, which keeps previews outside project repositories.
-
-The mockups do not show everything. The demo controls in the intro line of the poll page stand in for host settings.
+The two current mockups are static, self-contained snapshots generated from the application with sample data (stylesheet and scripts inline, German, light or dark). Interaction in the browser works as in the application; saving, navigation, language switching and everything else that needs the server does not. They show one state each: an open poll with responses, and an empty create form. Regenerate them when the pages change. Their inline styles and scripts are not allowed in the application (CSP).
 
 ## Frame (keep as live on noxpoll.at)
 
 - Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
-- Footer "NoxPoll · Facilitator Toolbox" with the FAQ and About links.
+- Footer "NoxPoll" with the FAQ and About links. The name "Facilitator Toolbox" is not shown while the question of using it publicly is undecided.
 - Inviting hero on the create page: headline and lead as they are, no eyebrow line above them.
 - No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
@@ -37,7 +35,7 @@ With up to 10 dates the poll page fits a 1366×650 viewport without page scrolli
    - "Allow 'If needed' as an answer" (default on)
    - "Participants may answer 'online only'" (default off)
      - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
-2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past (current behaviour; the 2026-12-08 [date decision](PRODUCT_VISION.md#16-po-decisions--2026-12-08-public-pilot-review) allows past dates and is still open, NP-009).
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past (current behaviour, still open: the Product Owner is researching the reason; the 2026-12-08 [date decision](PRODUCT_VISION.md#16-po-decisions--2026-12-08-public-pilot-review) allows past dates, NP-009).
    - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
 - Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
 

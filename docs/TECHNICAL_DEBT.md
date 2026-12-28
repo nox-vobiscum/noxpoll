@@ -10,7 +10,7 @@ Applies to `feature/ui-redesign`; the rows below keep their history.
 
 - **TD-002:** DE/EN imprint and privacy pages now exist in the code. Not covered or unverified: legal basis beyond hosting and email, PHP error-log location and retention, host-internal logs, backup retention, data-processing agreement, the staging site (its session cookie is named differently from the one in the privacy text) and self-service deletion of one's own answer. The Product Owner accepts smaller gaps for now (BACKLOG NP-003a).
 - **TD-009:** two browser checks (`tests/menu_browser.mjs`, `tests/language_browser.mjs`) exist but are not part of CI and are no accessibility suite. Real devices, touch, screen readers, Firefox and Safari are unverified for the new pages.
-- **TD-011:** unchanged. The server and calendar still reject past dates, contrary to the 2026-12-08 date decision.
+- **TD-011:** unchanged. The server and calendar still reject past dates, contrary to the 2026-12-08 date decision. The Product Owner is researching the original reason (2026-12-28).
 - **TD-014 (new, maintenance):** the ranking rule exists twice, in `src/store.php` and `public/assets/rank.js`; `tests/test_ranking.py` guards agreement. Change both together.
 - **Review:** no independent review of the redesign, host editing or legal pages is recorded; decide before release.
 
