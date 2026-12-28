@@ -282,7 +282,7 @@ $copy['de'] += [
  'privacyControllerHead'=>'Verantwortlicher und Kontakt',
  'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Österreich.',
  'privacyPollHead'=>'Umfragen und Antworten',
- 'privacyPollData'=>'Beim Erstellen einer Umfrage werden auf dem Server gespeichert: Titel, optionale Beschreibung und Ort, die Termine, die Einstellungen der Umfrage, der Zeitpunkt des Erstellens und Schließens sowie ein Hashwert des privaten Verwaltungslinks.',
+ 'privacyPollData'=>'Beim Erstellen einer Umfrage werden auf dem Server gespeichert: Titel, optionale Beschreibung und Ort, die Termine, die Einstellungen der Umfrage, der Zeitpunkt des Erstellens und Schließens sowie ein Hashwert des privaten Verwaltungslinks. Titel, Beschreibung und Ort kann nachträglich ändern, wer den Verwaltungslink hat; frühere Fassungen werden im aktiven Speicher nicht aufbewahrt.',
  'privacyVoteData'=>'Beim Abstimmen werden gespeichert: der angegebene Name, die Antworten je Termin einschließlich „nur online“, ein optionaler Kommentar, der Zeitpunkt der letzten Änderung sowie ein Hashwert, mit dem dein Browser die Antwort später ändern kann.',
  'privacyVisibility'=>'Titel, Beschreibung, Ort, Namen, Antworten und Kommentare sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden. Trage keine vertraulichen oder unnötigen persönlichen Angaben ein.',
  'privacyPollPurpose'=>'Die Daten werden verarbeitet, um die von dir genutzte Termin-Umfrage durchzuführen und die Ergebnisse anzuzeigen.',
@@ -328,7 +328,7 @@ $copy['en'] += [
  'privacyControllerHead'=>'Controller and contact',
  'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Austria.',
  'privacyPollHead'=>'Polls and answers',
- 'privacyPollData'=>'Creating a poll stores on the server: title, optional description and location, the dates, the poll settings, the time of creation and closing, and a hash of the private host link.',
+ 'privacyPollData'=>'Creating a poll stores on the server: title, optional description and location, the dates, the poll settings, the time of creation and closing, and a hash of the private host link. Whoever has the host link can change title, description and location later; earlier versions are not kept in active storage.',
  'privacyVoteData'=>'Voting stores: the name you enter, your answer for each date including “online only”, an optional comment, the time of the last change and a hash that lets your browser change the answer later.',
  'privacyVisibility'=>'Title, description, location, names, answers and comments are visible to anyone who has the participant link. The link can be forwarded. Do not enter confidential or unnecessary personal information.',
  'privacyPollPurpose'=>'The data is processed to run the scheduling poll you use and to show its results.',
@@ -359,6 +359,10 @@ $copy['en'] += [
  'privacyRights'=>'Subject to the applicable legal conditions, you may request access, rectification, erasure, restriction, data portability and object to processing. Where processing relies on consent, you may withdraw it. Contact the controller using the email address above. You may also lodge a complaint with the supervisory authority.',
  'privacyAuthorityLink'=>'Austrian Data Protection Authority',
 ];
+$copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',
+ 'faqEdit'=>'Wer die Umfrage verwaltet, kann Titel, Beschreibung und Ort ändern. Das verlängert die Frist nicht.'];
+$copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',
+ 'faqEdit'=>'The host can change title, description and location. This does not extend the deadline.'];
 if (isset($_GET['i18n'])) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['lang'=>$language,'dict'=>$copy[$language]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -449,6 +453,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             set_closed($pollId,$manage,($_POST['closed']??'')==='1');
             move(poll_url($pollId,array_diff_key(route_query(),['saved'=>true])));
         }
+        if ($action==='edit') {
+            if (!$isHost) throw new DomainException('Not authorized.');
+            $title=cleaned_text($_POST['title']??'',110);
+            if ($title==='') throw new DomainException($t['titleMissing']);
+            update_poll_info($pollId,$manage,$title,cleaned_text($_POST['description']??'',800),is_string($_POST['location']??null)?$_POST['location']:'');
+            move(poll_url($pollId,array_diff_key(route_query(['edited'=>'1']),['saved'=>true,'created'=>true])));
+        }
         if ($action==='delete') {
             if (!$isHost) throw new DomainException('Not authorized.');
             if (!is_string($_POST['confirmation']??null) || $_POST['confirmation']!=='DELETE') {
@@ -482,7 +493,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     } catch (Throwable $e) {
         $error=$e instanceof DomainException?$e->getMessage():$t['error'];
         // Only messages that come from the dictionary can follow a language switch; store errors stay as rendered.
-        $errorKey=$error===$t['error']?'error':($error===$t['deleteInvalid']?'deleteInvalid':'');
+        $errorKey=$error===$t['error']?'error':($error===$t['deleteInvalid']?'deleteInvalid':($error===$t['titleMissing']?'titleMissing':''));
     }
     if ($pollId && !$storageUnavailable) {
         try { $poll=find_poll($pollId); } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
@@ -644,7 +655,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <p class="back-row"><a class="primary link-btn" id="back-link" href="<?=h(($back['url']??'/').'?lang='.$language)?>" data-lang-href<?=ti($backKey)?><?=$back?'':' hidden'?>><?=h($t[$backKey])?></a></p>
 <?php endif; ?>
 <?php if($infoPage==='faq'): ?>
-<article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
+<article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqEdit')?>><?=h($t['faqEdit'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
 <?php elseif($infoPage==='about'): ?>
 <article class="surface info-page"><h1<?=ti('aboutTitle')?>><?=h($t['aboutTitle'])?></h1><p<?=ti('aboutIntro')?>><?=h($t['aboutIntro'])?></p><p<?=ti('aboutWorkflow')?>><?=h($t['aboutWorkflow'])?></p><p<?=ti('aboutVisibility')?>><?=h($t['aboutVisibility'])?></p><p><span<?=ti('aboutRetention')?>><?=h($t['aboutRetention'])?></span> <a<?=ti('aboutFaqLink')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['aboutFaqLink'])?></a></p></article>
 <?php elseif($infoPage==='imprint'): ?>
@@ -694,7 +705,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <?php else: ?>
 <div class="poll-heading"><div class="poll-intro"><div class="poll-title-row"><h1><?=h($poll['title'])?></h1><a class="retention-info-link" href="<?=h($faqUrl.'#retention')?>" data-lang-href aria-label="<?=h($t['retentionLink'])?>" data-i18n-attr="aria-label:retentionLink">i</a><div class="meta"><?php if($settings['location']!==''): ?><span>⌖ <?=h($settings['location'])?></span><?php endif; ?><span>▦ <span data-count="<?=count($poll['dates'])?>" data-forms="daysCount"><?=h(counted(count($poll['dates']),$t['daysCount']))?></span></span><span>◎ <span data-count="<?=count($poll['voters'])?>" data-forms="people"><?=h(counted(count($poll['voters']),$t['people']))?></span></span></div></div><?php if($poll['description']): ?><p><?=nl2br(h($poll['description']))?></p><?php endif; ?></div>
 <?php $participantUrl=rtrim(current_url($staging),'/').poll_path($pollId); $hostUrl=$isHost?rtrim(current_url($staging),'/').poll_url($pollId,['manage'=>$manage]):''; ?>
-<div class="poll-tools"><?php if(isset($_GET['created']) && $isHost): ?><a class="created-hint" href="#manage-drawer" data-open-manage><span>✓ <span<?=ti('createdState')?>><?=h($t['createdState'])?></span></span> <strong><span<?=ti('saveHostHint')?>><?=h($t['saveHostHint'])?></span> →</strong></a><?php endif; ?>
+<div class="poll-tools"><?php if(isset($_GET['edited']) && $isHost && $error==='' && $_SERVER['REQUEST_METHOD']==='GET'): ?><p class="saved-note edited-note" role="status">✓ <span<?=ti('changesSaved')?>><?=h($t['changesSaved'])?></span></p><?php endif; ?><?php if(isset($_GET['created']) && $isHost): ?><a class="created-hint" href="#manage-drawer" data-open-manage><span>✓ <span<?=ti('createdState')?>><?=h($t['createdState'])?></span></span> <strong><span<?=ti('saveHostHint')?>><?=h($t['saveHostHint'])?></span> →</strong></a><?php endif; ?>
 <details class="copy-link main-action"><summary><span<?=ti('copyLink')?>><?=h($t['copyLink'])?></span></summary><input readonly value="<?=h($participantUrl)?>" aria-label="<?=h($t['participant'])?>" data-i18n-attr="aria-label:participant"></details>
 </div></div>
 <?php render_verdict($poll,$settings,$ranking??['ranked'=>[],'winners'=>[]],$t); ?>
@@ -727,10 +738,17 @@ foreach($poll['dates'] as $date): $day=$days[$date]; $net=$day['net']; $own=$exi
 </div>
 <?php if($isHost): $icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'; ?>
 <button type="button" class="manage-tab" data-open-manage aria-haspopup="dialog" aria-expanded="false" aria-controls="manage-drawer" hidden><?=$icon?><span<?=ti('manageShort')?>><?=h($t['manageShort'])?></span></button>
-<div class="manage-drawer" id="manage-drawer"<?=$_SERVER['REQUEST_METHOD']==='POST'&&$error!==''&&in_array($_POST['action']??'',['close','delete'],true)?' data-open="1"':''?>><div class="manage-scrim"></div><section class="manage-panel" aria-labelledby="manage-heading">
+<div class="manage-drawer" id="manage-drawer"<?=$_SERVER['REQUEST_METHOD']==='POST'&&$error!==''&&in_array($_POST['action']??'',['close','delete','edit'],true)?' data-open="1"':''?>><div class="manage-scrim"></div><section class="manage-panel" aria-labelledby="manage-heading">
 <div class="manage-head"><h2 id="manage-heading"><?=$icon?> <span<?=ti('manageLabel')?>><?=h($t['manageLabel'])?></span></h2><button type="button" class="manage-close" aria-label="<?=h($t['closeDrawer'])?>" data-i18n-attr="aria-label:closeDrawer" hidden>×</button></div>
 <?php if($error!==''): ?><p class="alert manage-error" role="alert"<?=$errorKey!==''?ti($errorKey):''?>><?=h($error)?></p><?php endif; ?>
 <section class="host-links"><label<?=ti('manage')?> for="host-url"><?=h($t['manage'])?></label><p class="keep-safe"<?=ti('saveLinks')?>><?=h($t['saveLinks'])?></p><div class="share-row"><input readonly value="<?=h($hostUrl)?>" id="host-url" data-copy-source><button type="button" class="copy-btn"><span class="copy-icon" aria-hidden="true">⧉</span> <span<?=ti('copy')?>><?=h($t['copy'])?></span></button></div><a class="minor-link" href="<?=h(poll_url($pollId))?>"><span<?=ti('openPoll')?>><?=h($t['openPoll'])?></span> →</a></section>
+<?php $editFailed=$_SERVER['REQUEST_METHOD']==='POST'&&$error!==''&&($_POST['action']??'')==='edit';
+$field=static fn(string $name, string $stored): string => $editFailed&&is_string($_POST[$name]??null)?$_POST[$name]:$stored; ?>
+<details class="edit-poll"<?=$editFailed?' open':''?>><summary<?=ti('editDetails')?>><?=h($t['editDetails'])?></summary><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="edit">
+<div class="fields"><label for="edit-title"<?=ti('title')?>><?=h($t['title'])?></label><input id="edit-title" name="title" required maxlength="110" value="<?=h($field('title',$poll['title']))?>">
+<label for="edit-description"<?=ti('description')?>><?=h($t['description'])?></label><textarea id="edit-description" name="description" rows="3" maxlength="800"><?=h($field('description',$poll['description']))?></textarea>
+<label for="edit-location"<?=ti('location')?>><?=h($t['location'])?></label><input id="edit-location" name="location" maxlength="160" value="<?=h($field('location',$settings['location']))?>"></div>
+<button type="submit" class="secondary"<?=ti('saveChanges')?>><?=h($t['saveChanges'])?></button></form></details>
 <form method="post" class="manage-state"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="close"><input type="hidden" name="closed" value="<?=$poll['closed']?'0':'1'?>"><button type="submit" class="secondary"<?=ti($poll['closed']?'reopen':'close')?>><?=h($poll['closed']?$t['reopen']:$t['close'])?></button></form>
 <details class="delete-poll"<?=$_SERVER['REQUEST_METHOD']==='POST'&&($_POST['action']??'')==='delete'?' open':''?>><summary<?=ti('delete')?>><?=h($t['delete'])?></summary><p class="alert"<?=ti('deleteWarning')?>><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"<?=ti('deleteType')?>><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"<?=ti('deleteConfirm')?>><?=h($t['deleteConfirm'])?></button></form></details>
 </section></div>

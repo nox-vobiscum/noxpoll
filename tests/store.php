@@ -91,6 +91,18 @@ try {
     $proof2 = record_vote($id, 'Julia', ['2030-06-05'=>'maybe','2030-06-07'=>'yes'], $proof);
     verify($proof2 === $proof, 'Edit preserves identity');
     verify(count(find_poll($id)['voters']) === 1, 'Edit never duplicates participant');
+    rejects(fn() => update_poll_info($id, 'not-a-real-secret', 'Taken over', '', ''), 'editing with an invalid host token');
+    rejects(fn() => update_poll_info('notfound', $manage, 'Taken over', '', ''), 'editing a missing poll');
+    rejects(fn() => update_poll_info($id, $manage, '', 'x', 'y'), 'editing without a title');
+    $beforeEdit = json_decode(file_get_contents($path), true)[$id];
+    rejects_capacity(fn() => update_poll_info($id, $manage, 'Larger', str_repeat('x', 500), '', null, strlen(file_get_contents($path))), 'storage', 'an edit beyond the storage limit');
+    verify(json_decode(file_get_contents($path), true)[$id] === $beforeEdit, 'Rejected edits change nothing');
+    update_poll_info($id, $manage, 'New title', "Line one\nLine two", "  Room\n4  ");
+    $afterEdit = json_decode(file_get_contents($path), true)[$id];
+    verify($afterEdit['title'] === 'New title' && $afterEdit['description'] === "Line one\nLine two" && $afterEdit['location'] === 'Room 4', 'Host edit stores title, description and the one-line location');
+    $untouched = static fn(array $poll): array => array_diff_key($poll, ['title'=>1, 'description'=>1, 'location'=>1]);
+    verify($untouched($afterEdit) === $untouched($beforeEdit), 'Host edit keeps dates, settings, votes and retention timestamps');
+    update_poll_info($id, $manage, $beforeEdit['title'], $beforeEdit['description'], $beforeEdit['location'] ?? '');
     rejects(fn() => set_closed($id, 'not-a-real-secret', true), 'invalid host token');
     set_closed($id, $manage, true);
     rejects(fn() => record_vote($id, 'Max', $vote, null), 'write to closed poll');

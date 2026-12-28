@@ -508,6 +508,19 @@ function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable
         }
     },true);
 }
+/** Host edit of title, description and location. Dates, answer settings, votes and retention timestamps stay as they are. */
+function update_poll_info(string $id, string $manage, string $title, string $description, string $location, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): void {
+    with_polls(function (&$polls) use ($id,$manage,$title,$description,$location,$now): void {
+        if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
+            throw new DomainException('Not authorized.');
+        }
+        if (poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
+        if ($title === '') throw new DomainException('Please enter a title.');
+        $polls[$id]['title'] = $title;
+        $polls[$id]['description'] = $description;
+        $polls[$id]['location'] = clean_line($location, NOXPOLL_MAX_LOCATION_LENGTH);
+    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
+}
 function delete_poll(string $id, string $manage): void {
     with_polls(function (&$polls) use ($id,$manage): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {

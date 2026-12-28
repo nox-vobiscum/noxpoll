@@ -97,6 +97,13 @@ Both are secondary, also for the host, and must not push result or board down.
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 
+### Editing the poll details
+
+- The host drawer has "Edit details": title (mandatory), description and location, with the limits of the create form. It also works while the poll is closed and without JavaScript.
+- Dates, online-only days and answer switches cannot be edited; dates are to be discussed separately.
+- Votes and retention timestamps stay untouched, earlier versions are not kept.
+- A failed save reopens the drawer with the typed values; success shows "Changes saved" next to the title.
+
 ## Ranking
 
 Compare dates in this order; dates equal in all of them share first place.

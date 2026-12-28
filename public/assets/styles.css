@@ -339,3 +339,10 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 }
 .back-row{margin:0 0 16px}.back-row a[hidden]{display:none}
 .info-page p{line-height:1.55}.info-page h2{margin:24px 0 8px}.info-page{overflow-wrap:anywhere}
+.edit-poll{border-top:1px solid var(--border);margin-top:10px;font-size:.8rem}
+.edit-poll summary{min-height:36px;padding-block:8px;cursor:pointer;font-weight:650}
+.edit-poll .fields{margin-bottom:8px;gap:4px}.edit-poll .fields input,.edit-poll .fields textarea{width:100%;min-width:0;min-height:34px;padding:4px 10px}
+.edit-poll .secondary{min-height:34px;padding:4px 14px;font-size:.8rem}
+.edited-note{align-self:center;margin:0}
+@media(pointer:coarse){.edit-poll summary,.edit-poll .secondary,.edit-poll .fields input{min-height:44px}}
+.manage-panel .fields label{border:0;padding:0;min-height:0;background:none;margin:4px 0 0}

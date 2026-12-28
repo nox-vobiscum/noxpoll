@@ -562,8 +562,36 @@ if __name__ == '__main__':
         assert_contains(page,'Poll not found.')
         assert storage.read_bytes()==storage_before_rejected_deletes
 
+        # Host edit of title, description and location.
+        edit={'action':'edit','title':'Renamed meeting','description':'New <b>text</b>','location':'Room 4'}
+        before_edit=storage.read_bytes()
+        page,_=post(guest2,poll_path(pid),dict(edit,csrf=csrf(participant_page)))
+        assert_contains(page,'Not authorized.')
+        page,_=post(host,poll_url(pid,manage='0'*48,lang='en'),dict(edit,csrf=csrf(get(host,host_poll_url)[0])))
+        assert_contains(page,'Not authorized.')
+        page,_=post(host,host_poll_url,dict(edit,csrf='invalid'))
+        assert_contains(page,'Session expired; reload the page.')
+        assert_contains(page,'value="Renamed meeting"')
+        page,_=get(host,host_poll_url)
+        page,_=post(host,host_poll_url,dict(edit,csrf=csrf(page),title='   '))
+        assert_contains(page,'Bitte gib einen Titel ein.')
+        assert_contains(page,'data-open="1"')
+        assert_contains(page,'<details class="edit-poll" open>')
+        assert_contains(page,'New &lt;b&gt;text&lt;/b&gt;</textarea>')
+        assert storage.read_bytes()==before_edit
+        page,edited_url=post(host,host_poll_url,dict(edit,csrf=csrf(page)))
+        assert urllib.parse.parse_qs(urllib.parse.urlsplit(edited_url).query)['edited']==['1']
+        assert_contains(page,'Änderungen gespeichert')
+        assert_contains(page,'<h1>Renamed meeting</h1>')
+        assert 'New <b>text</b>' not in page
+        stored=json.loads(storage.read_bytes())[pid]; original=json.loads(before_edit)[pid]
+        assert stored['location']=='Room 4' and {k:v for k,v in stored.items() if k not in ('title','description','location')}=={k:v for k,v in original.items() if k not in ('title','description','location')}
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'edit','title':original['title'],'description':original['description'],'location':original.get('location','')})
+
         page,_=get(host,host_poll_url)
         page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'close','closed':'1'})
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'edit','title':original['title'],'description':'Edited while closed','location':''})
+        assert_contains(page,'Edited while closed')
         host_poll_en=poll_url(pid,manage=token,lang='en')
         page,_=get(host,host_poll_en)
         assert_contains(page,'Delete poll')

@@ -64,7 +64,7 @@ const viewing = document.querySelector('.poll-heading') ? 'poll' : document.getE
 if (viewing) {
   const url = new URL(location.href);
   if (url.searchParams.has('created')) session.remove('noxpoll-draft'); // the poll exists now
-  url.searchParams.delete('created'); url.searchParams.delete('saved');
+  ['created', 'saved', 'edited'].forEach(key => url.searchParams.delete(key));
   session.set('noxpoll-back', { kind: viewing, url: url.pathname + url.search });
 }
 const backLink = document.getElementById('back-link');
