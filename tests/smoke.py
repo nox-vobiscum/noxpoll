@@ -562,6 +562,31 @@ if __name__ == '__main__':
         assert_contains(page,'Poll not found.')
         assert storage.read_bytes()==storage_before_rejected_deletes
 
+        # User text is cut by characters, like maxlength, and never inside a UTF-8 sequence.
+        reset_rate_limits()
+        writer=client()
+        long_texts={'title':'a'+'ö'*109,'description':'Zeile\r\n'+'é'*794,'location':'x'+'ü'*159}
+        home,_=get(writer,'/')
+        page,long_url=post(writer,'/',dict(long_texts,csrf=csrf(home),action='create',dates='["2030-06-05"]',settings='1'))
+        long_id=urllib.parse.urlsplit(long_url).path.split('/')[-1]
+        saved=json.loads(storage.read_bytes()).get(long_id)
+        assert saved, 'A title at the limit with multibyte characters creates the poll'
+        assert saved['title']==long_texts['title'] and saved['location']==long_texts['location']
+        assert saved['description']=='Zeile\n'+'é'*794, 'A line break counts as one character'
+        voter=client()
+        ballot,_=get(voter,poll_path(long_id))
+        page,_=post(voter,poll_path(long_id),{'csrf':csrf(ballot),'action':'vote','name':'N'+'ß'*70,'comment':'c'+'😀'*250,'vote[2030-06-05]':'yes'})
+        one=json.loads(storage.read_bytes())[long_id]['voters'][0]
+        assert one['name']=='N'+'ß'*59 and one['comment']=='c'+'😀'*199
+        ballot,_=get(voter,poll_path(long_id))
+        post(voter,poll_path(long_id),{'csrf':csrf(ballot),'action':'vote','name':b'Bad \xff\xc3 name','comment':b'\xc3(','vote[2030-06-05]':'yes'})
+        one=json.loads(storage.read_bytes())[long_id]['voters'][0]
+        assert one['name']=='Bad \ufffd\ufffd name' and one['comment']=='\ufffd(', 'Invalid bytes are replaced, the rest is kept'
+        manage_long=urllib.parse.parse_qs(urllib.parse.urlsplit(long_url).query)['manage'][0]
+        page,_=get(writer,poll_url(long_id,manage=manage_long))
+        post(writer,poll_url(long_id,manage=manage_long),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        reset_rate_limits()
+
         # Host edit of title, description and location.
         edit={'action':'edit','title':'Renamed meeting','description':'New <b>text</b>','location':'Room 4'}
         before_edit=storage.read_bytes()

@@ -36,6 +36,14 @@ try {
     verify(NOXPOLL_MAX_STORED_POLLS === 200, 'Configured poll limit is 200 stored polls');
     verify(NOXPOLL_MAX_PARTICIPANTS_PER_POLL === 100, 'Configured participant limit is 100 per poll');
     verify(NOXPOLL_MAX_STORAGE_BYTES === 16 * 1024 * 1024, 'Configured active storage limit is 16 MiB');
+    verify(clean_text(str_repeat('ö', 120), 110) === str_repeat('ö', 110), 'Text is cut by characters, not bytes');
+    verify(clean_text('a'.str_repeat('😀', 5), 3) === 'a😀😀', 'A multibyte character is never split');
+    verify(clean_text("  one\r\ntwo\rthree  ", 800) === "one\ntwo\nthree" && clean_text("ab\r\ncd", 5) === "ab\ncd", 'A line break counts as one character');
+    verify(clean_text("a\xff b\xc3", 10) === "a\u{FFFD} b\u{FFFD}" && clean_line("a\xff  b", 10) === "a\u{FFFD} b", 'Invalid UTF-8 is replaced');
+    verify(clean_text(['x'], 10) === '' && clean_text('', 10) === '', 'Non-text and empty input stay empty');
+    $emptyStorage = file_get_contents($path);
+    rejects_capacity(fn() => create_poll(str_repeat('€', 110), str_repeat('😀', 800), ['2030-06-05'], 2000), 'storage', 'a multibyte poll beyond the byte limit');
+    verify(file_get_contents($path) === $emptyStorage, 'The storage limit counts bytes, not characters');
     [$id, $manage] = create_poll('Review test', '', ['2030-06-05', '2030-06-07']);
     verify(valid_poll_id($id), 'Generated poll ID matches the URL-safe format');
     verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');

@@ -333,8 +333,22 @@ function consume_rate_limit(string $action, string $remoteAddr, ?int $now = null
 }
 
 /** One line of user text, limited by characters (never cuts inside a UTF-8 sequence). Invalid UTF-8 becomes empty. */
+/** Replaces invalid UTF-8 with U+FFFD, so that user input can always be cut and stored. */
+function valid_utf8(string $value): string {
+    return (string)json_decode((string)json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
+}
+
+/** Multi-line user text cut by characters (like maxlength, a line break counts once). Needs no mbstring. */
+function clean_text(mixed $value, int $maxCharacters): string {
+    if (!is_string($value)) return '';
+    $text = trim(str_replace(["\r\n", "\r"], "\n", valid_utf8($value)));
+    preg_match('/^.{0,'.$maxCharacters.'}/su', $text, $match);
+    return trim($match[0] ?? '');
+}
+
 function clean_line(mixed $value, int $maxCharacters): string {
     if (!is_string($value)) return '';
+    $value = valid_utf8($value);
     $line = preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', $value);
     if ($line === null) return '';
     preg_match('/^.{0,'.$maxCharacters.'}/u', trim($line), $match);

@@ -134,8 +134,6 @@ function enforce_rate_limit(string $action): void {
     }
     if ($retryAfter>0) throw new RateLimitExceededException($retryAfter);
 }
-function cleaned_text(mixed $v, int $max): string { return is_string($v) ? mb_trim_safe(substr(trim($v),0,$max)) : ''; }
-function mb_trim_safe(string $s): string { return trim($s); }
 function valid_dates(mixed $submitted): array {
     if (!is_string($submitted)) throw new DomainException('No dates supplied.');
     $dates = json_decode($submitted,true);
@@ -415,8 +413,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         $action=$_POST['action']??'';
         if ($action==='create' || $action==='vote') enforce_rate_limit($action);
         if ($action==='create') {
-            $title=cleaned_text($_POST['title']??'',110);
-            $description=cleaned_text($_POST['description']??'',800);
+            $title=clean_text($_POST['title']??'',110);
+            $description=clean_text($_POST['description']??'',800);
             if ($title==='') throw new DomainException('Please enter a title.');
             $dates=valid_dates($_POST['dates']??null);
             // A form without the settings marker (older open tab) keeps the defaults.
@@ -432,7 +430,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         }
         if (!$poll && !($action==='delete' && $expiredHost)) throw new DomainException('Poll not found.');
         if ($action==='vote') {
-            $name=cleaned_text($_POST['name']??'',60);
+            $name=clean_text($_POST['name']??'',60);
             if ($name==='') throw new DomainException('Please enter your name.');
             $votes=$_POST['vote']??[];
             if (!is_array($votes) || count($votes)!==count($poll['dates'])) throw new DomainException('Please answer each date.');
@@ -455,9 +453,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         }
         if ($action==='edit') {
             if (!$isHost) throw new DomainException('Not authorized.');
-            $title=cleaned_text($_POST['title']??'',110);
+            $title=clean_text($_POST['title']??'',110);
             if ($title==='') throw new DomainException($t['titleMissing']);
-            update_poll_info($pollId,$manage,$title,cleaned_text($_POST['description']??'',800),is_string($_POST['location']??null)?$_POST['location']:'');
+            update_poll_info($pollId,$manage,$title,clean_text($_POST['description']??'',800),is_string($_POST['location']??null)?$_POST['location']:'');
             move(poll_url($pollId,array_diff_key(route_query(['edited'=>'1']),['saved'=>true,'created'=>true])));
         }
         if ($action==='delete') {
