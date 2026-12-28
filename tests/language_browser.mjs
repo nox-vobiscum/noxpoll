@@ -115,7 +115,7 @@ try {
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node; (node = walker.nextNode());) {
             const parent = node.parentElement;
-            if (parent.closest('script,style,#menu-status,#selected-dates,#calendar-grid,#cal-month') || !node.textContent.trim()) continue;
+            if (parent.closest('script,style,#menu-status,#selected-dates,#calendar-grid,#cal-month,#create-status,.num') || !node.textContent.trim()) continue;
             out.push('T:' + node.textContent.trim().replace(/\\s+/g, ' '));
         }
         document.querySelectorAll('[aria-label],[title],[placeholder],[aria-current],[data-lang-href],[data-language-option],[lang]').forEach(el => {
@@ -162,8 +162,8 @@ try {
     const pollPath = await evaluate('location.pathname');
     const vote = async name => {
         await open(`${pollPath}?lang=de`);
-        await evaluate(`(() => { document.querySelector('#name').value = ${JSON.stringify(name)}; document.querySelectorAll('.vote-row').forEach((row, i) => row.querySelector(i ? '.vote-choice.no input' : '.vote-choice.yes input').click()); })()`);
-        await evaluate("document.querySelector('form .primary').click()");
+        await evaluate(`(() => { document.querySelector('#name').value = ${JSON.stringify(name)}; document.querySelectorAll('.vote-row').forEach((row, i) => row.querySelector(i ? '.answer.no input' : '.answer.yes input').click()); })()`);
+        await evaluate("document.querySelector('#vote-form .primary').click()");
         await wait("location.search.includes('saved=1')");
         await cdp('Network.clearBrowserCookies');
     };
@@ -176,6 +176,8 @@ try {
     await switchEquals('/?lang=LANG', 'en', 'de', 'home');
     await switchEquals('/?page=faq&lang=LANG', 'de', 'en', 'FAQ');
     await switchEquals('/?page=about&lang=LANG', 'en', 'de', 'About');
+    await switchEquals('/?page=imprint&lang=LANG', 'de', 'en', 'Imprint');
+    await switchEquals('/?page=privacy&lang=LANG', 'en', 'de', 'Privacy');
     await switchEquals(`${pollPath}?lang=LANG`, 'de', 'en', 'poll (guest, one voter)');
     await switchEquals(`${pollPath}?lang=LANG`, 'en', 'de', 'poll (guest, one voter)');
     await switchEquals(`${hostUrl}&lang=LANG`.replace(/lang=[a-z]{2}&/, ''), 'de', 'en', 'poll (host)');
@@ -197,22 +199,22 @@ try {
     await key('Enter', 'Enter', 13, '\r');
     await settle('en');
     const kept = await evaluate(`({ title: document.querySelector('#title').value, description: document.querySelector('#description').value, count: document.querySelector('#selected-count').textContent,
-        chips: [...document.querySelectorAll('#selected-dates .chip span:first-child')].map(e => e.textContent), removeLabels: [...document.querySelectorAll('#selected-dates button')].map(e => e.getAttribute('aria-label')),
+        chips: [...document.querySelectorAll('#selected-dates .chip-remove')].map(e => e.textContent), removeLabels: [...document.querySelectorAll('#selected-dates .chip-remove')].map(e => e.getAttribute('aria-label')),
         pressed: document.querySelectorAll('#calendar-grid button[aria-pressed=true]').length, menuOpen: !document.querySelector('#menu').hidden,
         focus: document.activeElement.dataset.languageOption, current: document.querySelector('[data-language-option=en]').getAttribute('aria-current'), url: location.pathname + location.search + location.hash,
         disabled: document.querySelector('#create-button').disabled, month: document.querySelector('#cal-month').textContent })`);
     assert.equal(kept.title, 'Halbfertig'); assert.equal(kept.description, 'Notiz'); assert.equal(kept.count, '2'); assert.equal(kept.pressed, 2);
     assert.equal(kept.menuOpen, true, 'menu stays open'); assert.equal(kept.focus, 'en', 'focus stays on the chosen language'); assert.equal(kept.current, 'true');
     assert.equal(kept.url, '/?lang=en#kalender', 'lang changes after success only; hash kept'); assert.equal(kept.disabled, false);
-    assert.ok(kept.chips.every(text => /^[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2,8} \d{4}$/.test(text)), `chips use English dates (${kept.chips})`);
+    assert.ok(kept.chips.every(text => /^[A-Z][a-z]{2} \d{1,2}$/.test(text)), `chips use English dates (${kept.chips})`);
     assert.ok(kept.removeLabels.every(text => text.startsWith('Remove ')), 'remove buttons are announced in English');
-    assert.match(kept.month, /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/);
+    assert.match(kept.month, /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}( – (January|February|March|April|May|June|July|August|September|October|November|December) \d{4})?$/);
     assert.equal(await status(), 'Language: English', 'a short localized status is announced');
     pass('A switch by keyboard keeps typed text, selected dates, the open menu and the focus; chips, labels and month follow; ?lang= and the hash are updated afterwards');
     await openMenu(); await clickLanguage('de'); await settle('de');
     assert.equal(await status(), 'Sprache: Deutsch');
     assert.equal(await evaluate("document.querySelector('#title').value"), 'Halbfertig');
-    assert.ok((await evaluate("document.querySelector('#selected-dates button').getAttribute('aria-label')")).startsWith('Entfernen '));
+    assert.ok((await evaluate("document.querySelector('#selected-dates .chip-remove').getAttribute('aria-label')")).startsWith('Entfernen '));
     // Host route: the other parameters stay.
     await open(hostUrl);
     await openMenu(); await clickLanguage('en'); await settle('en');

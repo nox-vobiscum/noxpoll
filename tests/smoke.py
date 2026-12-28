@@ -91,12 +91,18 @@ def assert_http_cookie(headers, name):
     assert not cookie['secure'], f'{name}: Secure must be absent on local HTTP'
     assert cookie['path']=='/', f'{name}: expected cookie path /'
 
+def share_fields_of(page):
+    """Participant link from the title row, private host link from the host drawer."""
+    participant=re.findall(r'<details class="copy-link main-action">.*?<input readonly value="([^"]+)"',page,re.DOTALL)
+    section=re.search(r'<section class="host-links">(.*?)</section>',page,re.DOTALL)
+    assert section and len(participant)==1, 'Expected participant link and host share section'
+    host_link=re.findall(r'<input readonly value="([^"]+)"',section.group(1))
+    assert len(host_link)==1, 'Expected one private host link field'
+    return [html.unescape(participant[0]),html.unescape(host_link[0])]
+
 def assert_share_origin(page, origin, poll_id, token):
     """Check the actual two absolute share fields, not relative navigation links."""
-    section=re.search(r'<section class="surface host-links">(.*?)</section>',page,re.DOTALL)
-    assert section, 'Expected host share section'
-    fields=[html.unescape(value) for value in re.findall(r'<input readonly value="([^"]+)"',section.group(1))]
-    assert len(fields)==2, 'Expected participant and management share fields'
+    fields=share_fields_of(page)
     expected=origin+poll_path(poll_id)
     assert fields[0]==expected, 'Participant share URL must have the exact expected origin and path'
     assert fields[1]==expected+'?'+urllib.parse.urlencode({'manage':token}), 'Management share URL must have the exact expected origin, path and token'
@@ -175,11 +181,20 @@ def assert_contains(text, term):
     assert term in text, f'Expected {term!r}'
 
 def assert_matrix_row(page, name, choices):
+    cells = {'Ja': ('yes', '✓'), 'Yes': ('yes', '✓'), 'Wenn nötig': ('maybe', '?'), 'If needed': ('maybe', '?'), 'Nein': ('no', '×'), 'No': ('no', '×')}
     row = f'<tr><th scope="row">{html.escape(name, quote=True)}</th>'
-    keys = {'Ja': 'yes', 'Yes': 'yes', 'Wenn nötig': 'maybe', 'If needed': 'maybe', 'Nein': 'no', 'No': 'no'}
-    row += ''.join(f'<td data-i18n="{keys[choice]}">{choice}</td>' if choice in keys else f'<td>{choice}</td>' for choice in choices)
-    row += '</tr>'
-    assert_contains(page, row)
+    pattern = re.escape(row) + ''.join(
+        r'<td(?: class="win")?><span class="tile ' + cells[c][0] + '"><span aria-hidden="true">' + re.escape(cells[c][1]) +
+        r'</span><span class="sr-only" data-i18n="' + cells[c][0] + '">' + re.escape(c) + '</span></span></td>' for c in choices) + '</tr>'
+    assert re.search(pattern, page), f'Expected matrix row {name!r} {choices!r}'
+
+def assert_counts(page, *expected):
+    """Result counts per date ("can attend/answered"); the rows are rendered chronologically."""
+    pairs = re.findall(r'<span class="count" data-count-for="([^"]+)">([^<]+)</span>', page)
+    assert [date for date, _ in pairs] == sorted(date for date, _ in pairs), pairs
+    assert re.findall(r'data-view="(\w+)" aria-pressed="(\w+)"', page) in ([], [('date', 'true'), ('best', 'false'), ('cal', 'false')])
+    found = dict(pairs)
+    assert [found[date] for date in sorted(found)] == list(expected), found
 
 if __name__ == '__main__':
     directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
@@ -220,6 +235,7 @@ if __name__ == '__main__':
         assert 'href="/?page=faq&amp;lang=en#retention"' in home_en
         faq_de,_=get(client(),'/?page=faq&lang=de')
         assert_contains(faq_de,'Häufige Fragen')
+        assert re.search(r'<a [^>]*id="back-link"[^>]* hidden>',faq_de), 'Nothing viewed yet, so there is nothing to go back to'
         for phrase in ('180 Tage nach ihrer Erstellung','30 Tage nach dem Schließen','Mehrfaches Schließen verlängert die Frist nicht','Wiederöffnen setzt die ursprüngliche Frist nicht zurück','vertraulichen Verwaltungslink','sofort unzugänglich','UTC (Weltzeit)','nicht garantiert genau um Mitternacht','Sicherungskopien'):
             assert_contains(faq_de,phrase)
         faq_en,_=get(client(),'/?page=faq&lang=en')
@@ -248,6 +264,22 @@ if __name__ == '__main__':
         faq_switch_de=html.unescape(re.search(r'href="([^"]+)" lang="de"',faq_en).group(1))
         faq_switch_page,_=get(client(),faq_switch_de)
         assert_contains(faq_switch_page,'Häufige Fragen')
+        for page_name,lang,terms in [
+            ('imprint','de',['Impressum','Betreiber und Medieninhaber','Bruckneudorf, Österreich','NoxPoll']),
+            ('imprint','en',['Imprint','Operator and media owner','Bruckneudorf, Austria','scheduling polls']),
+            ('privacy','de',['Datenschutz','180 Tage','30 Tage','noxpoll_lang','sessionStorage','IP-Adresse','ALL-INKL']),
+            ('privacy','en',['Privacy Policy','180 days','30 days','PHPSESSID','localStorage','IPv6','ALL-INKL'])]:
+            legal,_=get(client(),f'/?page={page_name}&lang={lang}')
+            for term in terms: assert_contains(legal,term)
+            assert '<meta name="robots" content="noindex">' in legal
+            assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
+            assert 'id="back-link"' in legal
+            fallback=re.search(r'<nav class="legal-fallback".*?</nav>',legal,re.S).group(0)
+            assert f'href="/?page=imprint&amp;lang={lang}"' in fallback and f'href="/?page=privacy&amp;lang={lang}"' in fallback
+            if page_name=='privacy':
+                assert_contains(legal,'auch ein gewöhnlicher Aufruf' if lang=='de' else 'including ordinary navigation')
+            assert 'easyTimer' not in legal
+            assert 'page=imprint' not in re.search(r'<footer>.*?</footer>',legal,re.S).group(0), 'Legal pages are linked in the menu only for now'
         about_de,_=get(client(),'/?page=about&lang=de')
         assert_contains(about_de,'kostenloses, leichtes Werkzeug')
         assert_contains(about_de,'Erstelle eine Umfrage, teile den Link, stimme ab')
@@ -287,8 +319,35 @@ if __name__ == '__main__':
         assert_contains(page, 'Invalid calendar date.')
         assert urllib.parse.urlsplit(url).path == '/'
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
-        assert_contains(page, 'Dates must be in the future.')
+        assert_contains(page, 'Termine dürfen nicht in der Vergangenheit liegen.')
         assert urllib.parse.urlsplit(url).path == '/'
+        # The creator's device date counts, but only within one day of the server's UTC date.
+        utc_today = datetime.now(timezone.utc).date()
+        yesterday, two_days_ago = str(utc_today-timedelta(days=1)), str(utc_today-timedelta(days=2))
+        reset_rate_limits()
+        for device, day in [(None, yesterday), (two_days_ago, two_days_ago), ('not-a-date', yesterday)]:
+            fields = {'csrf':csrf(page),'action':'create','title':'Past day','dates':json.dumps([day])}
+            if device: fields['today'] = device
+            page, url = post(host, '/?lang=en', fields)
+            assert_contains(page, 'Dates must not be in the past.')
+            assert urllib.parse.urlsplit(url).path == '/'
+        page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'West of UTC','today':yesterday,'dates':json.dumps([yesterday])})
+        assert urllib.parse.urlsplit(url).path.startswith('/p/'), 'device date one day behind UTC is accepted'
+        # A "No" is an answer: a fully answered poll reports no open answers in the server-rendered result.
+        reset_rate_limits()
+        author=client(); form,_=get(author,'/')
+        _,answered_url=post(author,'/',{'csrf':csrf(form),'action':'create','title':'Vollständig','dates':'["2030-06-05","2030-06-07"]'})
+        answered_path=urllib.parse.urlsplit(answered_url).path
+        for voter_name,first in [('Ada','yes'),('Bob','no')]:
+            guest=client(); form,_=get(guest,answered_path)
+            post(guest,answered_path,{'csrf':csrf(form),'action':'vote','name':voter_name,'vote[2030-06-05]':first,'vote[2030-06-07]':'no'})
+        for code,expected,open_word in [('de','1 von 2 können.','offen'),('en','1 of 2 can.','open')]:
+            result_page,_=get(client(),f'{answered_path}?lang={code}')
+            verdict=re.search(r'<section class="surface verdict".*?</section>',result_page,re.S).group(0)
+            assert_contains(verdict,expected)
+            assert open_word not in re.sub(r'<[^>]*>','',verdict), verdict
+        page, _ = get(host)
+        reset_rate_limits()
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Empty dates','dates':'[]'})
         assert_contains(page, 'Please choose 1–24 dates.')
         assert urllib.parse.urlsplit(url).path == '/'
@@ -300,10 +359,7 @@ if __name__ == '__main__':
         assert re.fullmatch(r'[A-Za-z0-9_-]{8}',pid)
         assert urllib.parse.urlsplit(url).path==poll_path(pid)
         assert query['created']==['1'] and len(token)==48 and re.fullmatch(r'[a-f0-9]{48}',token)
-        share_section=re.search(r'<section class="surface host-links">(.*?)</section>',page,re.DOTALL)
-        assert share_section
-        share_fields=re.findall(r'<input readonly value="([^"]+)"',share_section.group(1))
-        share_urls=[html.unescape(field) for field in share_fields]
+        share_urls=share_fields_of(page)
         assert len(share_urls)==2
         participant_share=urllib.parse.urlsplit(share_urls[0])
         management_share=urllib.parse.urlsplit(share_urls[1])
@@ -314,6 +370,9 @@ if __name__ == '__main__':
         assert f'href="{poll_url(pid)}"' in page
         assert f'href="{poll_path(pid)}?manage={token}&amp;created=1&amp;lang=en"' in page
         assert 'class="retention-info-link"' in page
+        # Info pages lead back to the last viewed poll; the server-side fallback never carries the manage token.
+        back_page,_=get(host,'/?page=faq&lang=de')
+        assert f'id="back-link" href="{poll_path(pid)}?lang=de"' in back_page and token not in back_page
         assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
         info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
         assert info_destinations
@@ -343,14 +402,14 @@ if __name__ == '__main__':
         assert_contains(page,'Deine Antworten wurden gespeichert.')
         assert f'href="{poll_path(pid)}?saved=1&amp;lang=en"' in page
         assert_contains(page, '<p class="visibility-notice" data-i18n="visibilityNotice">')
-        assert_contains(page, 'Dein Name und deine Antworten sind für alle sichtbar')
-        assert page.index('visibility-notice') < page.index('<form method="post">', page.index('visibility-notice'))
+        assert_contains(page, 'Name, Antworten und Kommentar sehen alle mit dem (weiterleitbaren) Teilnahme-Link.</p>')
+        assert page.index('visibility-notice') < page.index('<form method="post" id="vote-form">', page.index('visibility-notice'))
         assert_contains(page, '<th scope="col" data-i18n="participants">Teilnehmende</th>')
-        first_date_header = '<th scope="col" data-date="2030-06-05">Mi, 5. Jun 2030</th>'
-        second_date_header = '<th scope="col" data-date="2030-06-07">Fr, 7. Jun 2030</th>'
-        assert page.index(first_date_header) < page.index(second_date_header)
+        first_date_header = re.search(r'<th scope="col" data-short-date="2030-06-05"(?: class="win")?>Mi, 5\. Jun</th>', page)
+        second_date_header = re.search(r'<th scope="col" data-short-date="2030-06-07"(?: class="win")?>Fr, 7\. Jun</th>', page)
+        assert first_date_header.start() < second_date_header.start()
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
+        assert_counts(page, '1/1', '0/1')
         guest2=client(); page,_=get(guest2,poll_path(pid))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert token not in page
@@ -361,8 +420,7 @@ if __name__ == '__main__':
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
         assert_contains(page, 'Max &lt;script&gt;alert(1)&lt;/script&gt;')
         assert '<script>alert(1)</script>' not in page
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 0</span>')
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 1</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 1</span>')
+        assert_counts(page, '2/2', '1/2')
         page,_=get(host,poll_url(pid,manage=token))
         assert_matrix_row(page, 'Julia', ['Ja', 'Nein'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
@@ -376,8 +434,10 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?lang=de"' in page
         assert f'href="{poll_path(pid)}?lang=en"' in page
         assert_contains(page, 'If needed')
-        assert 'Maybe' not in page
-        assert_contains(page, 'Your name and answers will be visible to anyone with the participant link')
+        assert 'Maybe' not in re.sub(r'<script.*?</script>','',page,flags=re.DOTALL)  # visible wording; data keys may say maybe
+        assert_contains(page, 'Your name, answers and comment are visible to anyone with the (forwardable) participant link.</p>')
+        fallback=re.search(r'<nav class="legal-fallback".*?</nav>',page,re.S).group(0)
+        assert 'manage' not in fallback and token not in fallback
         assert_matrix_row(page, 'Julia', ['Yes', 'No'])
         page,_=get(guest1,poll_path(pid))
         assert_contains(page,'value="Julia"')
@@ -385,8 +445,7 @@ if __name__ == '__main__':
         assert_contains(page,'2 Personen')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert_matrix_row(page, unsafe_name, ['Wenn nötig', 'Ja'])
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 0</span> <span><span data-i18n="maybe">Wenn nötig</span>: 1</span> <span><span data-i18n="no">Nein</span>: 1</span>')
-        assert_contains(page, '<span><span data-i18n="yes">Ja</span>: 2</span> <span><span data-i18n="maybe">Wenn nötig</span>: 0</span> <span><span data-i18n="no">Nein</span>: 0</span>')
+        assert_counts(page, '1/2', '2/2')
         # Invalid choices must not change saved votes.
         page,_=get(guest2,poll_path(pid))
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'invalid','vote[2030-06-07]':'yes'})
@@ -441,6 +500,29 @@ if __name__ == '__main__':
         assert_contains(page,'◎ <span data-count="2" data-forms="people">2 Personen</span></span>')
         assert_matrix_row(page, 'Julia', ['Nein', 'Ja'])
         assert len(json.loads(storage.read_text(encoding='utf-8'))[pid]['voters'])==2
+        reset_rate_limits()
+        page,_=get(host,'/')
+        page,hybrid_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Hybrid','settings':'1','location':'Office <b>','allow_online':'on',
+            'prefer_onsite':'on','online_days':'["2030-06-07","2031-01-01"]','dates':'["2030-06-05","2030-06-07"]'})
+        hybrid_id=urllib.parse.urlsplit(hybrid_url).path.split('/')[-1]
+        stored=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]
+        assert (stored['location'],stored['allowMaybe'],stored['allowOnline'],stored['preferOnsite'],stored['onlineDays'])==('Office <b>',False,True,True,['2030-06-07'])
+        member=client(); page,_=get(member,poll_path(hybrid_id))
+        assert 'Office &lt;b&gt;' in page and 'value="maybe"' not in page and 'name="online[2030-06-05]"' in page and 'name="online[2030-06-07]"' not in page
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'maybe','vote[2030-06-07]':'yes'})
+        assert_contains(page,'Please answer each date.')
+        page,_=get(member,poll_path(hybrid_id))
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes',
+            'online[2030-06-05]':'1','online[2030-06-07]':'1','comment':'Late </script> '+'ä'*300})
+        voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
+        assert voter['online']==['2030-06-05'] and len(voter['comment'])==200 and voter['comment'].startswith('Late </script> ää')
+        assert '</script> ä' not in page and 'class="tile yes-online"' in page and 'Ja, nur online' in page
+        blob=re.search(r'<script type="application/json" id="poll-data">(.*?)</script>',page,re.DOTALL).group(1)
+        assert 'proofHash' not in blob and 'ownerHash' not in blob and json.loads(blob)['voters'][0]['own'] is True
+        page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'no','vote[2030-06-07]':'no','online[2030-06-05]':'1'})
+        voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
+        assert 'online' not in voter and 'comment' not in voter
+
         conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
         assert_contains(conflict_page,'Die Umfrage wurde nicht gefunden.')
         assert_contains(conflict_page,'Neue Umfrage erstellen')
@@ -451,7 +533,7 @@ if __name__ == '__main__':
         assert empty_id!=pid
         empty_guest=client(); empty_page,_=get(empty_guest,poll_path(empty_id))
         assert_contains(empty_page, 'Noch keine Stimmen')
-        assert 'results-matrix' not in empty_page
+        assert '<table class="results-matrix"' not in empty_page
         assert_contains(empty_page, 'Wenn nötig')
         # NP-011: singular/plural counts for 0 participants and 1 date in both languages.
         assert_contains(empty_page, '▦ <span data-count="1" data-forms="daysCount">1 Termin</span></span>')
@@ -479,10 +561,8 @@ if __name__ == '__main__':
         survivor_page,_=post(survivor_guest,poll_path(survivor_id),{'csrf':csrf(survivor_page),'action':'vote','name':'Casey','vote[2030-06-05]':'yes'})
         # NP-011: exactly one participant uses the singular form in both languages.
         assert_contains(survivor_page, '◎ <span data-count="1" data-forms="people">1 Person</span></span>')
-        assert_contains(survivor_page, '<p data-count="1" data-forms="people">1 Person</p>')
         survivor_page_en,_=get(client(),poll_url(survivor_id,lang='en'))
         assert_contains(survivor_page_en, '◎ <span data-count="1" data-forms="people">1 person</span></span>')
-        assert_contains(survivor_page_en, '<p data-count="1" data-forms="people">1 person</p>')
         assert '1 people' not in survivor_page_en and '1 Personen' not in survivor_page
 
         host_poll_url=poll_url(pid,manage=token,lang='de')
@@ -515,8 +595,61 @@ if __name__ == '__main__':
         assert_contains(page,'Poll not found.')
         assert storage.read_bytes()==storage_before_rejected_deletes
 
+        # User text is cut by characters, like maxlength, and never inside a UTF-8 sequence.
+        reset_rate_limits()
+        writer=client()
+        long_texts={'title':'a'+'ö'*109,'description':'Zeile\r\n'+'é'*794,'location':'x'+'ü'*159}
+        home,_=get(writer,'/')
+        page,long_url=post(writer,'/',dict(long_texts,csrf=csrf(home),action='create',dates='["2030-06-05"]',settings='1'))
+        long_id=urllib.parse.urlsplit(long_url).path.split('/')[-1]
+        saved=json.loads(storage.read_bytes()).get(long_id)
+        assert saved, 'A title at the limit with multibyte characters creates the poll'
+        assert saved['title']==long_texts['title'] and saved['location']==long_texts['location']
+        assert saved['description']=='Zeile\n'+'é'*794, 'A line break counts as one character'
+        voter=client()
+        ballot,_=get(voter,poll_path(long_id))
+        page,_=post(voter,poll_path(long_id),{'csrf':csrf(ballot),'action':'vote','name':'N'+'ß'*70,'comment':'c'+'😀'*250,'vote[2030-06-05]':'yes'})
+        one=json.loads(storage.read_bytes())[long_id]['voters'][0]
+        assert one['name']=='N'+'ß'*59 and one['comment']=='c'+'😀'*199
+        ballot,_=get(voter,poll_path(long_id))
+        post(voter,poll_path(long_id),{'csrf':csrf(ballot),'action':'vote','name':b'Bad \xff\xc3 name','comment':b'\xc3(','vote[2030-06-05]':'yes'})
+        one=json.loads(storage.read_bytes())[long_id]['voters'][0]
+        assert one['name']=='Bad \ufffd\ufffd name' and one['comment']=='\ufffd(', 'Invalid bytes are replaced, the rest is kept'
+        manage_long=urllib.parse.parse_qs(urllib.parse.urlsplit(long_url).query)['manage'][0]
+        page,_=get(writer,poll_url(long_id,manage=manage_long))
+        post(writer,poll_url(long_id,manage=manage_long),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        reset_rate_limits()
+
+        # Host edit of title, description and location.
+        edit={'action':'edit','title':'Renamed meeting','description':'New <b>text</b>','location':'Room 4'}
+        before_edit=storage.read_bytes()
+        page,_=post(guest2,poll_path(pid),dict(edit,csrf=csrf(participant_page)))
+        assert_contains(page,'Not authorized.')
+        page,_=post(host,poll_url(pid,manage='0'*48,lang='en'),dict(edit,csrf=csrf(get(host,host_poll_url)[0])))
+        assert_contains(page,'Not authorized.')
+        page,_=post(host,host_poll_url,dict(edit,csrf='invalid'))
+        assert_contains(page,'Session expired; reload the page.')
+        assert_contains(page,'value="Renamed meeting"')
+        page,_=get(host,host_poll_url)
+        page,_=post(host,host_poll_url,dict(edit,csrf=csrf(page),title='   '))
+        assert_contains(page,'Bitte gib einen Titel ein.')
+        assert_contains(page,'data-open="1"')
+        assert_contains(page,'<details class="edit-poll" open>')
+        assert_contains(page,'New &lt;b&gt;text&lt;/b&gt;</textarea>')
+        assert storage.read_bytes()==before_edit
+        page,edited_url=post(host,host_poll_url,dict(edit,csrf=csrf(page)))
+        assert urllib.parse.parse_qs(urllib.parse.urlsplit(edited_url).query)['edited']==['1']
+        assert_contains(page,'Änderungen gespeichert')
+        assert_contains(page,'<h1>Renamed meeting</h1>')
+        assert 'New <b>text</b>' not in page
+        stored=json.loads(storage.read_bytes())[pid]; original=json.loads(before_edit)[pid]
+        assert stored['location']=='Room 4' and {k:v for k,v in stored.items() if k not in ('title','description','location')}=={k:v for k,v in original.items() if k not in ('title','description','location')}
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'edit','title':original['title'],'description':original['description'],'location':original.get('location','')})
+
         page,_=get(host,host_poll_url)
         page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'close','closed':'1'})
+        page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'edit','title':original['title'],'description':'Edited while closed','location':''})
+        assert_contains(page,'Edited while closed')
         host_poll_en=poll_url(pid,manage=token,lang='en')
         page,_=get(host,host_poll_en)
         assert_contains(page,'Delete poll')
@@ -1117,7 +1250,7 @@ if __name__ == '__main__':
         def assert_no_leak(body):
             for term in leak_terms:
                 assert term not in body, f'Storage failure response must not leak {term!r}'
-        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en']:
+        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en','/?page=imprint&lang=de','/?page=privacy&lang=en']:
             status,body=get_response(client(),path)
             assert status==200, f'Informational page {path} remains available without poll storage'
             assert unavailable['de'] not in body and unavailable['en'] not in body

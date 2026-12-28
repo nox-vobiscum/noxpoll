@@ -15,6 +15,20 @@ function rejects(callable $action, string $message): void {
     try { $action(); } catch (DomainException|JsonException|RuntimeException $e) { return; }
     throw new RuntimeException('FAILED: expected rejection of '.$message);
 }
+function verify_earliest_poll_date(): void {
+    foreach (['2026-12-31 23:30:00 UTC', '2027-01-01 00:30:00 UTC', '2027-01-01 01:30:00 +02:00'] as $moment) {
+        $now = new DateTimeImmutable($moment);
+        $today = $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d');
+        $shift = static fn(string $change): string => (new DateTimeImmutable($today))->modify($change)->format('Y-m-d');
+        foreach ([$shift('-1 day'), $today, $shift('+1 day')] as $device) {
+            verify(earliest_poll_date($device, $now) === $device, 'device date within one day of UTC at '.$moment);
+        }
+        foreach ([$shift('-2 days'), $shift('+2 days'), '2000-01-01', '', 'today', null, [$today], 20270101] as $device) {
+            verify(earliest_poll_date($device, $now) === $today, 'implausible device date falls back to UTC at '.$moment);
+        }
+    }
+}
+verify_earliest_poll_date();
 function rejects_capacity(callable $action, string $limit, string $message): void {
     try { $action(); } catch (CapacityLimitException $e) {
         verify($e->limit === $limit, 'Correct capacity limit rejects '.$message);
@@ -36,6 +50,14 @@ try {
     verify(NOXPOLL_MAX_STORED_POLLS === 200, 'Configured poll limit is 200 stored polls');
     verify(NOXPOLL_MAX_PARTICIPANTS_PER_POLL === 100, 'Configured participant limit is 100 per poll');
     verify(NOXPOLL_MAX_STORAGE_BYTES === 16 * 1024 * 1024, 'Configured active storage limit is 16 MiB');
+    verify(clean_text(str_repeat('ö', 120), 110) === str_repeat('ö', 110), 'Text is cut by characters, not bytes');
+    verify(clean_text('a'.str_repeat('😀', 5), 3) === 'a😀😀', 'A multibyte character is never split');
+    verify(clean_text("  one\r\ntwo\rthree  ", 800) === "one\ntwo\nthree" && clean_text("ab\r\ncd", 5) === "ab\ncd", 'A line break counts as one character');
+    verify(clean_text("a\xff b\xc3", 10) === "a\u{FFFD} b\u{FFFD}" && clean_line("a\xff  b", 10) === "a\u{FFFD} b", 'Invalid UTF-8 is replaced');
+    verify(clean_text(['x'], 10) === '' && clean_text('', 10) === '', 'Non-text and empty input stay empty');
+    $emptyStorage = file_get_contents($path);
+    rejects_capacity(fn() => create_poll(str_repeat('€', 110), str_repeat('😀', 800), ['2030-06-05'], 2000), 'storage', 'a multibyte poll beyond the byte limit');
+    verify(file_get_contents($path) === $emptyStorage, 'The storage limit counts bytes, not characters');
     [$id, $manage] = create_poll('Review test', '', ['2030-06-05', '2030-06-07']);
     verify(valid_poll_id($id), 'Generated poll ID matches the URL-safe format');
     verify(preg_match('/^[A-Za-z0-9_-]{8}$/D', $id) === 1, 'Generated poll ID has eight URL-safe characters');
@@ -91,6 +113,18 @@ try {
     $proof2 = record_vote($id, 'Julia', ['2030-06-05'=>'maybe','2030-06-07'=>'yes'], $proof);
     verify($proof2 === $proof, 'Edit preserves identity');
     verify(count(find_poll($id)['voters']) === 1, 'Edit never duplicates participant');
+    rejects(fn() => update_poll_info($id, 'not-a-real-secret', 'Taken over', '', ''), 'editing with an invalid host token');
+    rejects(fn() => update_poll_info('notfound', $manage, 'Taken over', '', ''), 'editing a missing poll');
+    rejects(fn() => update_poll_info($id, $manage, '', 'x', 'y'), 'editing without a title');
+    $beforeEdit = json_decode(file_get_contents($path), true)[$id];
+    rejects_capacity(fn() => update_poll_info($id, $manage, 'Larger', str_repeat('x', 500), '', null, strlen(file_get_contents($path))), 'storage', 'an edit beyond the storage limit');
+    verify(json_decode(file_get_contents($path), true)[$id] === $beforeEdit, 'Rejected edits change nothing');
+    update_poll_info($id, $manage, 'New title', "Line one\nLine two", "  Room\n4  ");
+    $afterEdit = json_decode(file_get_contents($path), true)[$id];
+    verify($afterEdit['title'] === 'New title' && $afterEdit['description'] === "Line one\nLine two" && $afterEdit['location'] === 'Room 4', 'Host edit stores title, description and the one-line location');
+    $untouched = static fn(array $poll): array => array_diff_key($poll, ['title'=>1, 'description'=>1, 'location'=>1]);
+    verify($untouched($afterEdit) === $untouched($beforeEdit), 'Host edit keeps dates, settings, votes and retention timestamps');
+    update_poll_info($id, $manage, $beforeEdit['title'], $beforeEdit['description'], $beforeEdit['location'] ?? '');
     rejects(fn() => set_closed($id, 'not-a-real-secret', true), 'invalid host token');
     set_closed($id, $manage, true);
     rejects(fn() => record_vote($id, 'Max', $vote, null), 'write to closed poll');

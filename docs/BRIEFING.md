@@ -1,6 +1,6 @@
 # NoxPoll — Developer Briefing
 
-> **Current status (2026-11-30):** Experimental PHP scheduling POC deployed, not MVP-released. DEVENV-001 is complete; the reviewed MVP-001F package is integrated, deployed and target-host accepted with explicit PO exceptions, formally PO-closed on 2026-11-30. See [current state and authoritative evidence](PROJECT_STATUS.md#mvp-001f-final-acceptance-consolidation-2026-11-30).
+> **Current state:** see [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is built, deployed and accepted. No MVP release is approved.
 
 ## 1. Purpose and authority
 
@@ -92,7 +92,11 @@ php -l public/index.php
 php -l public/router.php
 php -l src/store.php
 node --check public/assets/app.js
+node --check public/assets/poll.js
+node --check public/assets/rank.js
 php tests/store.php
+python3 tests/test_ranking.py
+python3 tests/test_staging.py
 python3 tests/test_parallel_writes.py
 python3 tests/smoke.py
 python3 tests/test_deploy_package.py
@@ -100,6 +104,8 @@ python3 tests/test_release_workflow.py
 git diff --check
 git status --short --branch
 ```
+
+Two optional browser checks need a local Chromium-based browser: `NOXPOLL_BROWSER=<path> node tests/menu_browser.mjs` and `... node tests/language_browser.mjs`. They are not part of CI.
 
 Choose checks proportionate to the approved change and applicable gates. A documentation-only correction needs factual/reference/scope review and `git diff --check`, not repetition of an already successful runtime regression suite solely because prose changed. Report checks actually run separately from historical or PO-provided results.
 
@@ -116,7 +122,7 @@ The former Windows PHP verification exception is no longer needed. Keep `tests/r
 - **Separate concerns.** Keep presentation and styling, domain rules, persistence, identity/permissions and transport appropriately distinct without premature abstraction.
 - **Centralized styling.** Avoid inline CSS and ad hoc styling logic; use shared styles/tokens once the frontend structure is approved.
 - **Security and privacy by design.** Never equate a participant's display name with authorization. Protect host administration and response editing appropriately; validate untrusted inputs server-side when a backend exists, and never expose secrets in repositories, URLs unintentionally, logs or reports.
-- **Free-first operation.** Reuse existing hosting where sensible and avoid unnecessary recurring infrastructure cost. The exact technology and operational architecture remain open.
+- **Free-first operation.** Reuse existing hosting where sensible and avoid unnecessary recurring infrastructure cost. Architecture decisions are recorded in [PRODUCT_VISION.md](PRODUCT_VISION.md).
 - **Independent tools.** NoxPoll must work without EasyTimer or Planning Poker. Shared visual principles and future interoperable data contracts are desirable; shared runtime dependencies are not presumed.
 
 ## 6. UX, accessibility and localization
@@ -129,7 +135,7 @@ The former Windows PHP verification exception is no longer needed. Keep `tests/r
 - Clearly distinguish available, disabled and conditionally unavailable controls. Where a condition disables an option, keep it visible with a human-readable explanation and allow earlier answers to be revised.
 - Avoid unneeded motion, UI noise and complex navigation. Favor functional clarity over visual novelty.
 
-Detailed product-specific UX behavior belongs in the future product specification, not as implied implemented functionality here.
+Detailed behaviour of the create and poll pages belongs in [UI_DESIGN.md](UI_DESIGN.md).
 
 ## 7. Testing, evidence and definition of done
 
@@ -138,7 +144,7 @@ Testing should be proportional to risk, but never purely ceremonial.
 - New or changed domain logic requires focused automated tests where practicable; critical vote counting, eligibility, permissions and identity rules deserve explicit positive, negative and regression coverage.
 - UI changes require appropriate keyboard, focus, responsive, mobile, theme and language checks.
 - Persistence, migration, authentication and deployment changes require dedicated safety and recovery checks.
-- Run syntax/static checks appropriate to the actual chosen stack. Do not prescribe inherited Maven, Spring, WordPress or PWA commands before that stack is selected.
+- Run syntax/static checks appropriate to the actual chosen stack. The current stack is PHP and vanilla JavaScript without Composer or npm dependencies; do not introduce inherited tooling of other projects.
 - Review diffs and whitespace. Record commands, results, unexecuted checks and residual risks.
 - Automated tests do not replace Product Owner acceptance or verification of the real deployed app.
 
@@ -174,11 +180,8 @@ Documentation is part of the product and its definition of done, not optional cl
 
 ## 9. Boundaries and current unknowns
 
-As of 2026-11-25, with the experimental date-only POC deployed to `noxpoll.at` but not released as MVP:
-
 - **Confirmed product direction:** scheduling poll as MVP; longer-term mixed question types, cumulative point voting, personal conditional rules, optional live presentation and loose linking into the Facilitator Toolbox.
-- **Implemented on `main` and deployed experimentally, not release-approved:** PHP/vanilla-JS scheduling, NoxPoll branding, named results matrix, short URLs, deletion, retention, capacity and rate limits, fail-closed storage, local tests, and a gated deployment workflow. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
-- **Still open:** privacy/legal information, backup lifecycle and target-host recovery, hosting hardening and target-host concurrency, mobile/keyboard acceptance and the remaining release gates. See [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), and [BACKLOG.md](BACKLOG.md).
+- **Implemented and open items:** [PROJECT_STATUS.md](PROJECT_STATUS.md) owns the implementation and deployment state; [MVP_001.md](MVP_001.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) and [BACKLOG.md](BACKLOG.md) own what remains open.
 - **Historical POC evidence:** [POC_001.md](POC_001.md) keeps older Windows test and review notes; old easyPoll identifiers have been replaced without a production legacy migration.
 - **External references:** Doodle, EasyPoll.eu and Mentimeter are functional research references, not sources for copying proprietary code, branding, copy or distinctive design.
 

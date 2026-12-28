@@ -3,6 +3,8 @@ const root = document.documentElement;
 const dictionaryElement = document.getElementById('ui-dictionary');
 let copy = dictionaryElement ? JSON.parse(dictionaryElement.textContent) : {};
 let lang = document.body.dataset.lang === 'en' ? 'en' : 'de';
+// The legal links under the page are for visitors without JavaScript; with it the menu carries them.
+document.querySelector('.legal-fallback')?.remove();
 const menuButton = document.getElementById('menu-button');
 const menu = document.getElementById('menu');
 function setMenu(open) { menu.hidden = !open; menuButton.setAttribute('aria-expanded', String(open)); if (!open && menu.contains(document.activeElement)) menuButton.focus(); }
@@ -15,62 +17,200 @@ setTheme(allowedThemes.includes(localStorage.getItem('noxpoll-theme')) ? localSt
 document.querySelectorAll('[data-theme-option]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeOption)));
 document.querySelectorAll('.copy-btn').forEach(button => button.addEventListener('click', async () => {
   const input = button.parentElement.querySelector('input'); const icon = button.querySelector('.copy-icon'); const label = button.querySelector('[data-i18n]');
-  try { await navigator.clipboard.writeText(input.value); icon.textContent = '✓'; label.textContent = copy.copied; setTimeout(() => { icon.textContent = '⧉'; label.textContent = copy.copy; }, 2000); } catch { input.select(); }
+  try { await navigator.clipboard.writeText(input.value); icon.textContent = '✓'; label.textContent = copy.copied; setTimeout(() => { icon.textContent = '⧉'; label.textContent = copy[label.dataset.i18n]; }, 2000); } catch { input.select(); }
 }));
+
+// Small "copy link" actions: with JavaScript one click copies; without it, or if the clipboard
+// refuses, the disclosure opens and shows the link.
+document.querySelectorAll('details.copy-link').forEach(box => box.querySelector('summary').addEventListener('click', async event => {
+  if (box.open) return;
+  event.preventDefault();
+  const input = box.querySelector('input'); const label = box.querySelector('[data-i18n]');
+  try { await navigator.clipboard.writeText(input.value); label.textContent = '✓ ' + copy.copied; setTimeout(() => { label.textContent = copy[label.dataset.i18n]; }, 2000); }
+  catch { box.open = true; input.select(); }
+}));
+// Host drawer. Without JavaScript the same controls sit in the page below the board.
+const drawer = document.getElementById('manage-drawer');
+if (drawer) {
+  const panel = drawer.querySelector('.manage-panel'), closer = drawer.querySelector('.manage-close');
+  const openers = [...document.querySelectorAll('[data-open-manage]')];
+  const rest = () => [...document.body.children].filter(node => node !== drawer && node.tagName !== 'SCRIPT');
+  let origin = null;
+  const setOpen = (open, from) => {
+    drawer.hidden = !open;
+    rest().forEach(node => { node.inert = open; });
+    openers.forEach(opener => opener.hasAttribute('aria-expanded') && opener.setAttribute('aria-expanded', String(open)));
+    if (open) { origin = from || null; closer.focus(); return; }
+    const back = origin && origin.getClientRects().length ? origin : openers.find(opener => opener.getClientRects().length);
+    back?.focus();
+  };
+  document.body.append(drawer);
+  drawer.classList.add('is-drawer'); drawer.hidden = true;
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
+  closer.hidden = false;
+  openers.forEach(opener => { opener.hidden = false; opener.addEventListener('click', event => { event.preventDefault(); setOpen(true, opener); }); });
+  closer.addEventListener('click', () => setOpen(false));
+  drawer.querySelector('.manage-scrim').addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) setOpen(false); });
+  if (drawer.dataset.open) setOpen(true);
+}
+
+// Back from the info pages. sessionStorage keeps the full address (a host keeps host rights) in this
+// tab only, so a manage link never appears in server-rendered info pages.
+const session = {
+  get(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch {} },
+  remove(key) { try { sessionStorage.removeItem(key); } catch {} }
+};
+const viewing = document.querySelector('.poll-heading') ? 'poll' : document.getElementById('create-form') ? 'create' : null;
+if (viewing) {
+  const url = new URL(location.href);
+  if (url.searchParams.has('created')) session.remove('noxpoll-draft'); // the poll exists now
+  ['created', 'saved', 'edited'].forEach(key => url.searchParams.delete(key));
+  session.set('noxpoll-back', { kind: viewing, url: url.pathname + url.search });
+}
+const backLink = document.getElementById('back-link');
+const back = backLink && session.get('noxpoll-back');
+if (back && typeof back.url === 'string' && /^\/(?!\/)/.test(back.url)) {
+  backLink.dataset.i18n = back.kind === 'create' ? 'backToCreate' : 'backToPoll';
+  backLink.textContent = copy[backLink.dataset.i18n];
+  backLink.setAttribute('href', withLanguage(back.url, lang));
+  backLink.hidden = false;
+}
 
 const picker = document.getElementById('calendar-grid');
 if (picker) {
-  const selected = new Set();
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  let year = now.getFullYear(), month = now.getMonth();
-  const selectedDates = document.getElementById('selected-dates');
-  const input = document.getElementById('date-values');
-  const create = document.getElementById('create-button');
-  const previous = document.getElementById('cal-prev');
-  const label = document.getElementById('cal-month');
+  const byId = id => document.getElementById(id);
+  const selected = new Set(), onlineDays = new Set();
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+  const toKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const fromKey = key => new Date(key + 'T12:00:00');
+  const today = toKey(now);
+  let page = 0, paint = null; // paint: the state set while dragging with mouse or pen
   const makeFormat = () => new Intl.DateTimeFormat(lang === 'de' ? 'de-AT' : 'en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
   let fmt = makeFormat();
-  function toKey(y,m,d) { return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
-  function updateSelected() {
-    const sorted = [...selected].sort(); input.value = JSON.stringify(sorted); create.disabled = sorted.length === 0;
-    document.getElementById('selected-count').textContent = String(sorted.length);
-    document.getElementById('empty-dates').hidden = sorted.length !== 0;
-    selectedDates.replaceChildren();
-    sorted.forEach(key => { const chip = document.createElement('span'); chip.className='chip';
-      const txt = document.createElement('span'); const [y,m,d] = key.split('-').map(Number); txt.textContent = fmt.format(new Date(y,m-1,d));
-      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×'; remove.setAttribute('aria-label', `${copy.remove} ${txt.textContent}`);
-      remove.addEventListener('click', () => { selected.delete(key); updateSelected(); render(); }); chip.append(txt,remove); selectedDates.append(chip);
-    });
+  const create = byId('create-button'), previous = byId('cal-prev'), title = byId('title');
+  const make = (tag, props = {}, ...kids) => { const node = document.createElement(tag); for (const [key, value] of Object.entries(props)) key in node ? node[key] = value : node.setAttribute(key, value); node.append(...kids); return node; };
+  const sprintf = (text, ...values) => values.reduce((out, value) => out.replace('%s', () => value), text);
+  const counted = (n, forms) => n + ' ' + forms[n === 1 ? 0 : 1];
+  addEventListener('pointerup', () => { paint = null; });
+  function choose(key, on) {
+    if (on && (key < today || (!selected.has(key) && selected.size >= 24))) return;
+    if (on) selected.add(key); else { selected.delete(key); onlineDays.delete(key); }
+    update();
   }
   function render() {
-    label.textContent = `${copy.months[month]} ${year}`;
-    previous.disabled = year === now.getFullYear() && month === now.getMonth();
+    const start = new Date(now); start.setDate(start.getDate() - (start.getDay() + 6) % 7 + page * 35);
+    const last = new Date(start); last.setDate(last.getDate() + 34);
+    const monthName = d => copy.months[d.getMonth()] + ' ' + d.getFullYear();
+    byId('cal-month').textContent = monthName(start) === monthName(last) ? monthName(start) : `${monthName(start)} – ${monthName(last)}`;
+    previous.disabled = page === 0;
     picker.replaceChildren();
-    copy.weekdays.forEach(day => { const span = document.createElement('span'); span.className='weekday'; span.textContent=day; picker.append(span); });
-    const first = (new Date(year,month,1).getDay() + 6) % 7;
-    for(let i=0;i<first;i++) picker.append(document.createElement('span'));
-    const days = new Date(year,month+1,0).getDate();
-    for(let day=1;day<=days;day++) {
-      const key = toKey(year,month,day);
-      const button = document.createElement('button'); button.type='button'; button.className='day'+(key===today?' today':''); button.textContent=String(day); button.disabled=key<today;
-      button.setAttribute('aria-pressed',String(selected.has(key)));
-      button.setAttribute('aria-label',fmt.format(new Date(year,month,day)));
-      button.addEventListener('click',()=>{ if(selected.has(key)) selected.delete(key); else if(selected.size<24) selected.add(key); updateSelected(); render(); });
+    copy.weekdays.forEach((name, column) => {
+      const head = make('button', { type: 'button', className: 'weekday' }, name);
+      head.addEventListener('click', () => {
+        const days = [...picker.querySelectorAll('.day:not(:disabled)')].filter(button => (fromKey(button.dataset.day).getDay() + 6) % 7 === column).map(button => button.dataset.day);
+        const on = !days.every(day => selected.has(day));
+        days.forEach(day => choose(day, on));
+      });
+      picker.append(head);
+    });
+    for (let i = 0; i < 35; i++) {
+      const date = new Date(start); date.setDate(date.getDate() + i);
+      const key = toKey(date);
+      const button = make('button', { type: 'button', className: 'day' + (date.getMonth() % 2 ? ' alt' : '') + (key === today ? ' today' : ''), disabled: key < today }, String(date.getDate()));
+      button.dataset.day = key;
+      button.setAttribute('aria-label', fmt.format(date));
+      if (date.getDate() === 1 || i === 0) button.append(make('small', {}, copy.shortMonths[date.getMonth()]));
+      let dragged = false;
+      button.addEventListener('pointerdown', event => { if (event.pointerType === 'touch' || event.button) return; event.preventDefault(); button.focus(); dragged = true; paint = !selected.has(key); choose(key, paint); });
+      button.addEventListener('pointerenter', () => { if (paint !== null) choose(key, paint); });
+      button.addEventListener('click', event => { const handled = dragged && event.detail; dragged = false; if (!handled) choose(key, !selected.has(key)); });
       picker.append(button);
     }
+    mark();
   }
-  previous.addEventListener('click', () => { month--; if(month<0){month=11;year--;} render(); });
-  document.getElementById('cal-next').addEventListener('click', () => { month++; if(month>11){month=0;year++;} render(); });
-  document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); updateSelected(); render(); });
-  updateSelected(); render();
+  function mark() {
+    const cells = [...picker.querySelectorAll('.day')];
+    cells.forEach((button, i) => {
+      const on = selected.has(button.dataset.day);
+      button.setAttribute('aria-pressed', String(on));
+      button.classList.toggle('net', onlineDays.has(button.dataset.day));
+      button.classList.toggle('join-left', on && i % 7 > 0 && selected.has(cells[i-1].dataset.day));
+      button.classList.toggle('join-right', on && i % 7 < 6 && !!cells[i+1] && selected.has(cells[i+1].dataset.day));
+    });
+  }
+  function chip(key) {
+    const date = fromKey(key), full = fmt.format(date), net = onlineDays.has(key);
+    const name = make('button', { type: 'button', className: 'chip-remove' }, `${copy.shortDays[date.getDay()]} ${date.getDate()}`);
+    name.setAttribute('aria-label', `${copy.remove} ${full}`);
+    name.addEventListener('click', () => choose(key, false));
+    const ring = make('button', { type: 'button', className: 'chip-ring', title: copy.netDay }, '○');
+    ring.dataset.net = key; ring.setAttribute('aria-pressed', String(net)); ring.setAttribute('aria-label', `${full}: ${copy.netDay}`);
+    ring.addEventListener('click', () => { net ? onlineDays.delete(key) : onlineDays.add(key); update(); document.querySelector(`[data-net="${key}"]`).focus(); });
+    return make('span', { className: 'chip' + (net ? ' net' : '') }, name, ring);
+  }
+  function status() {
+    const n = selected.size;
+    const missing = [title.value.trim() ? '' : copy.missingTitle, n ? '' : copy.missingDate].filter(Boolean);
+    const head = missing.length ? sprintf(copy.stillOpen, missing.join(` ${copy.and} `)) : copy.allSet;
+    const dates = counted(n, copy.daysCount) + (onlineDays.size ? ', ' + sprintf(copy.netCount, String(onlineDays.size)) : '');
+    byId('create-status').replaceChildren(head, make('small', {}, n ? sprintf(copy.costDates, dates, counted(n, copy.answersCount)) : copy.noDates));
+    [[byId('step-what'), !!title.value.trim()], [byId('step-when'), n > 0]].forEach(([step, done]) => { step.classList.toggle('done', done); step.textContent = done ? '✓' : step.dataset.number; });
+  }
+  function update() {
+    const sorted = [...selected].sort();
+    byId('date-values').value = JSON.stringify(sorted);
+    byId('online-values').value = JSON.stringify(sorted.filter(key => onlineDays.has(key)));
+    create.disabled = sorted.length === 0;
+    byId('selected-count').textContent = String(sorted.length);
+    byId('empty-dates').hidden = sorted.length !== 0;
+    const months = sorted.reduce((map, key) => map.set(key.slice(0, 7), [...(map.get(key.slice(0, 7)) || []), key]), new Map());
+    byId('selected-dates').replaceChildren(...[...months.values()].map(keys => make('div', { className: 'month-row' },
+      make('b', {}, copy.shortMonths[fromKey(keys[0]).getMonth()]), make('div', {}, ...keys.map(chip)))));
+    mark(); status(); saveDraft();
+  }
+  const form = byId('create-form');
+  const TEXTS = ['title', 'description', 'location'], SWITCHES = ['allow_maybe', 'allow_online', 'prefer_onsite'];
+  function saveDraft() {
+    session.set('noxpoll-draft', {
+      texts: Object.fromEntries(TEXTS.map(name => [name, form.elements[name].value])),
+      switches: Object.fromEntries(SWITCHES.map(name => [name, form.elements[name].checked])),
+      dates: [...selected], online: [...onlineDays], page
+    });
+  }
+  function restoreDraft() {
+    const draft = session.get('noxpoll-draft');
+    if (!draft) return;
+    TEXTS.forEach(name => { if (typeof draft.texts?.[name] === 'string') form.elements[name].value = draft.texts[name]; });
+    SWITCHES.forEach(name => { if (typeof draft.switches?.[name] === 'boolean') form.elements[name].checked = draft.switches[name]; });
+    (Array.isArray(draft.dates) ? draft.dates : []).filter(key => key >= today).slice(0, 24).forEach(key => selected.add(key));
+    (Array.isArray(draft.online) ? draft.online : []).filter(key => selected.has(key)).forEach(key => onlineDays.add(key));
+    if (Number.isInteger(draft.page) && draft.page > 0) page = draft.page;
+  }
+  // The server accepts days from this device's current date on; read at submit time, the page may be open for days.
+  form.addEventListener('submit', () => { form.elements.today.value = toKey(new Date()); });
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
+  const online = byId('allow-online'), preferRow = byId('prefer-row'), info = byId('prefer-info'), help = byId('prefer-help');
+  const showPrefer = () => { preferRow.hidden = !online.checked; if (!online.checked) { help.hidden = true; info.setAttribute('aria-expanded', 'false'); } };
+  online.addEventListener('change', showPrefer);
+  info.addEventListener('click', () => { help.hidden = !help.hidden; info.setAttribute('aria-expanded', String(!help.hidden)); });
+  title.addEventListener('input', status);
+  previous.addEventListener('click', () => { page--; render(); if (previous.disabled) byId('cal-next').focus(); saveDraft(); });
+  byId('cal-next').addEventListener('click', () => { page++; render(); saveDraft(); });
+  document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); update(); });
+  restoreDraft(); showPrefer(); render(); update();
 }
 
 // Language switch without reload. All texts come from the PHP dictionary through explicit targets.
 const menuStatus = document.getElementById('menu-status');
 const languageLinks = [...document.querySelectorAll('[data-language-option]')];
-const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, people: 2, daysCount: 2 };
-const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError'];
+const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2 };
+const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError',
+  'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tie', 'closedShort', 'previewNote',
+  'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'confirmedMin', 'openShort', 'openMax', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
+  'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update'];
 const isText = value => typeof value === 'string' && value !== '';
 function targetKeys() {
   const keys = new Set(REQUIRED_STRINGS);

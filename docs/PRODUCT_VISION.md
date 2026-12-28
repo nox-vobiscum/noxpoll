@@ -15,13 +15,13 @@ Internal product direction: **“Best of all worlds, sharply consolidated.”** 
 
 ### Product identity
 
-NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/noxpoll`. The local development directory remains `D:\dev\noxpoll`.
+NoxPoll is the chosen independent brand; the GitHub repository is `nox-vobiscum/noxpoll`. Development runs in a Linux (WSL) checkout; see the [contributor workflow](BRIEFING.md#current-development-workflow).
 
 - NoxPoll must provide full value **independently** of other Facilitator Toolbox tools.
 - Comparable products such as Doodle, EasyPoll.eu and Mentimeter are **functional reference points**, never implementation templates or sources for copying protected code, branding, wording or distinctive design.
 - The project is a personally controlled hobby/learning product, not a feature-for-feature clone or an ad-supported commercial platform.
-- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). Logo and public tagline remain open.
-- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the current POC's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
+- **NoxPoll** is the selected standalone English-language product name. A visible “Easy” or “RBS” umbrella prefix is not required. The Product Owner registered `noxpoll.at`; since 2026-11-25 it serves an experimental POC deployment, not a released product (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). The current logo (calendar sheet, three bars, tick) is accepted (2026-12-28); the public tagline remains open.
+- Application languages remain DE/EN with equivalent functionality; **English fallback is the desired long-term target**, but the application's default locale is German. Do not silently claim the fallback is already implemented; decide and test any locale-default change separately.
 
 ## 2. Intended users and usage contexts
 
@@ -134,7 +134,7 @@ The three proposal modes are a **confirmed product decision**. The default mode 
 
 The items above establish **product intent**, not a complete acceptance test or a signed-off implementation backlog. Exact poll lifecycle states, default settings, scheduling UX, duplicate participation behavior, edit-link handling, retention, deadlines and the treatment of changes after votes exist require further decisions.
 
-A local date-only scheduling POC now exists as an experimental implementation proposed for integration (2026-11-20). It is not the full MVP, a production backend or a public application; see [`POC_001.md`](POC_001.md) and [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
+**Historical snapshot (2026-11-20):** a local date-only scheduling POC existed as an experimental implementation proposed for integration. It was not the full MVP, a production backend or a public application. For today's state see [PROJECT_STATUS.md](PROJECT_STATUS.md); for the original record see [`POC_001.md`](POC_001.md) and [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
 
 ## 6. Multi-question and answer-type expansion — confirmed direction
 
@@ -258,7 +258,7 @@ The poll application should feel like a **sibling** of EasyTimer:
 - Responsive UI, accessible controls and coherent light/dark/system behavior.
 - A **subtle green-leaning accent** is under consideration, not a final palette.
 - Shared design **principles** are desirable; a shared runtime UI library or single codebase is not required.
-- Product name **NoxPoll** is selected. Domain `noxpoll.at` serves an experimental POC since 2026-11-25; release configuration, logo, color tokens and public tagline remain undecided (tagline candidates: NP-214).
+- Product name **NoxPoll** is selected. Domain `noxpoll.at` serves an experimental POC since 2026-11-25; release configuration, color tokens and public tagline remain undecided; the current logo is accepted (2026-12-28) (tagline candidates: NP-214).
 
 ## 12. Architecture and operational constraints — guardrails, not stack decisions
 
@@ -303,7 +303,7 @@ These are **not** quietly resolved by the examples or by competitor behavior:
 12. **Authentication/integration:** When does optional sign-in pass the Pareto benefit threshold? What data, if any, belongs in Google AppData, and what integration is worth maintaining?
 13. **Accessibility and UI:** Final design tokens, color palette, locale defaults, focus behavior and informed handling of disabled questions.
 14. **Technical operations:** Server persistence, data protection, quotas/abuse control, backup, environments, CI/CD, tests and deployment path.
-15. **Brand:** Domain, logo, public tagline and final design identity (product name: NoxPoll).
+15. **Brand:** Domain, public tagline and final design identity (logo accepted 2026-12-28) (product name: NoxPoll).
 
 ## 15. Decision register — current conversation baseline
 
@@ -335,7 +335,7 @@ The following separates **confirmed intent** from **deliberately open design det
 - Target: public pilot (de facto production), personally operated, free and noncommercial, real users and data without an SLA or guaranteed support. Currently the PO is the only user. Public reachability is not formal release approval.
 - Follow the [cross-project product strategy](https://github.com/nox-vobiscum/nox-playbook/blob/af952b8d79f6223c4bb62996f916265d03f326db/PRODUCT_STRATEGY.md) for All-Inkl-first, lifecycle simplicity, free/login-free baseline, optional Google authentication and personal AppData where suitable, and shared design/operations. Shared polls and responses remain server-side; optional identity must not be required for baseline creation or participation. No free/premium distinction. Distinguish identity, authentication and visibility.
 - Scheduling normally involves up to roughly 50 participants; anticipated future all-hands live surveys involve 200+ potential respondents, concentrated submissions and several simultaneous polls. These are use cases, not limits or benchmarks. Keep future live polling feasible without implementing it in MVP.
-- DATE-01–07: calendar dates are timezone-independent; past dates are valid. Default selection starts today and permits today/future dates; prefer an optional creation-calendar toggle to enable past dates if lean. The toggle is an input aid rather than persistent poll semantics; existing dates never become invalid merely through passage of time. Validate calendar dates on the server without a UTC past-date prohibition. Operational timestamps remain UTC; decide explicit timezone semantics when time slots are introduced. See NP-009 for implementation/verification.
+- DATE-01–07 (**past-date parts superseded on 2026-12-28, see section 18**): calendar dates are timezone-independent; past dates are valid. Default selection starts today and permits today/future dates; prefer an optional creation-calendar toggle to enable past dates if lean. The toggle is an input aid rather than persistent poll semantics; existing dates never become invalid merely through passage of time. Validate calendar dates on the server without a UTC past-date prohibition. Operational timestamps remain UTC; decide explicit timezone semantics when time slots are introduced. See NP-009 for implementation/verification.
 - Preserve current pilot named results, disclosure, retention and login-free management/participation model. No new recovery/account features authorized.
 - UI-DNA-001 evolves alongside functional development; see backlog and shared strategy. No requirement to wait for MVP acceptance before starting shared design work.
 
@@ -365,3 +365,17 @@ Design remains open: schema and transaction boundaries, limiter backend and scop
 **As of 2026-12-08:** Experimental scheduling deployment is live; DEVENV-001 and MVP-001F are closed, and PR #19 integrated closure documentation. General pilot release remains open. See [project status](PROJECT_STATUS.md), [MVP contract](MVP_001.md) and [backlog](BACKLOG.md).
 
 Update this file when product decisions are explicitly accepted or changed. Do not reinterpret proposals as commitments, and do not duplicate the same specification in the README or developer briefing.
+
+## 18. PO decisions — 2026-12-28 UI redesign
+
+- The create and poll page design is accepted as the first implementation step. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour, answer settings, "online only", comments and the ranking rule; implementation state is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- The application no longer calls itself a POC. A later live-poll feature may be labelled as a proof of concept again.
+- The host may edit title, description and location. Editing dates is not decided and awaits a design discussion.
+- Login-free basic use remains unrestricted. Optional Google sign-in with Drive is a much later possibility that only makes handling easier.
+- Deferred follow-ups (shared footer, contact address, legal review) are tracked in [BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups).
+- The current logo (calendar sheet, three bars, tick) is current and accepted. This supersedes earlier statements that the logo is open.
+- Public use of the name "Facilitator Toolbox" is undecided; the NoxPoll footer on `feature/ui-redesign` does not show it.
+- **Past dates:** scheduling polls have no past dates; the current day is the first selectable one. This supersedes the past-date parts of the 2026-12-08 DATE decision. Its reason was retrospective queries (for example office attendance days, or who played at the skat club when).
+- Retrospective queries become a later, separate tool inside NoxPoll, the "open date query" (NP-217): the creator asks for dates instead of offering them. It belongs with the other future poll types.
+- "Today" is taken from the creator's device where possible.
+- Selectable times in addition to dates are a medium-priority expansion (NP-218) and need a separate design discussion first.

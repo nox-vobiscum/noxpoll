@@ -1,0 +1,134 @@
+# NoxPoll — UI design: create, vote and results
+
+**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. Implemented on `feature/ui-redesign`, not deployed ([status](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28)). This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
+
+## Reference mockups
+
+The repository keeps mockups of the **current implementation** only. All other previews and concepts are ephemeral: after implementation the Product Owner is asked for each one whether to persist it, outside the repository in the dedicated archive folder (shared preview rule P-017). PO decision of 2026-12-28.
+
+**Deviation from P-017:** the shared rule (not yet released) keeps all previews outside project repositories. NoxPoll keeps the mockups of the current implementation in the repository on the Product Owner's instruction.
+
+| File | Role |
+| --- | --- |
+| [mockups/experiment/results.html](mockups/experiment/results.html) | Current poll page, host view with drawer. `?theme=dark` |
+| [mockups/experiment/create.html](mockups/experiment/create.html) | Current create page. `?theme=dark` |
+
+The earlier fallback design and its viewport switcher were discarded on 2026-12-28 (not archived; Git history keeps them).
+
+The two current mockups are static, self-contained snapshots generated from the application with sample data (stylesheet and scripts inline, German, light or dark). Interaction in the browser works as in the application; saving, navigation, language switching and everything else that needs the server does not. They show one state each: an open poll with responses, and an empty create form. Regenerate them when the pages change. Their inline styles and scripts are not allowed in the application (CSP).
+
+## Frame (keep as live on noxpoll.at)
+
+- Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
+- Footer "NoxPoll" with the FAQ and About links. The name "Facilitator Toolbox" is not shown while the question of using it publicly is undecided.
+- Inviting hero on the create page: headline and lead as they are, no eyebrow line above them.
+- No "POC" or "Proof of concept" wording anywhere in the application.
+- DE and EN in full parity. Light, dark and system theme.
+
+## Desktop target
+
+With up to 10 dates, a location, a one-line description, 12 responses and 2 comments, the whole voting card including the save button is visible in a 1366×650 viewport without scrolling; only the page footer lies below. Longer titles or descriptions may need scrolling; the hero may push the create page further. More than 10 dates may scroll. No horizontal page scrolling from 320 px upwards.
+
+## Create page
+
+1. **What is it about?** Title, description (optional), location (optional free text, max 160), then switches:
+   - "Allow 'If needed' as an answer" (default on)
+   - "Participants may answer 'online only'" (default off)
+     - "Prefer on site" (only shown while the previous switch is on, default off), with an **i** button that opens the explanation on click: two "online only" answers weigh as much as one "No"; an online-only day comes first only when more people would be missing on site.
+2. **Which dates work?** Five-week calendar starting with the current week, paged by five weeks, month labels, alternating month tint. Drag to select with mouse or pen, click for touch and keyboard. A weekday header selects the visible column. Neighbouring days join visually. 1–24 dates, none in the past: the current day on the creator's device is the first selectable one. The server accepts that device date if it is at most one day away from its UTC date, otherwise UTC counts; it is sent with the form and not stored.
+   - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
+- Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
+
+## Poll page
+
+### Result field (top)
+
+Tinted field, no coloured side bar. Green if a favourite has no "No", very soft amber otherwise. Shows the favourite date(s), "All N can" or "N of M can", how many of them online only, one dot per person, the next best dates, and "N comments to consider". Equal favourites are all named, never silently picked.
+
+Open answers are shown apart from "No": while anyone included has not answered, the field says "N of M confirmed" and "K open" instead of "All N can". The next best dates count all included people and name their open answers. Equal favourites with different numbers say "At least N of M confirmed, up to K open".
+
+The field follows the visitor's selection **immediately**. While unsaved it has a dashed border and says so.
+
+### "Vote now" card (left)
+
+- The name field sits at the top, prefilled when this browser already voted (editable). Next to it: "Who has to attend?" (chips, with chevron).
+- Views in this order: **Chronological** (default, also without JavaScript), **Best first**, **Calendar**.
+- One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
+- The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
+- A second click on the chosen answer takes it back.
+- "Online" says *how*, "If needed" says *whether*: they combine. Choosing online on an open or declined date also sets Yes. "No" switches online off. On a host's online-only day the ring is fixed.
+- Rows keep their place while answering. Only Best first re-sorts, when the attendance filter changes, with a visible movement. Saving reloads the page in the default view.
+- Keyboard: J = yes, W = if needed, N = no, O = online.
+- Below the list: comment (optional, max 200, visible to everyone), "× N open to 'No'" (only while some are answered and some open), save button.
+
+### "Who can when" card (right)
+
+- Own row "Du / You" is there from the start, so nothing shifts while answering.
+- One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
+- The favourite column(s) get a closed frame with a filled head, the same favourite(s) as in the result field.
+- Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
+- Clicking a name means "has to attend"; keyboard focus stays on that person. Comments are listed below the table with the name.
+
+### Sharing and administration
+
+Both are secondary, also for the host, and must not push result or board down.
+
+- Only sharing stays on the page: **Copy participant link** as a small action in the poll title row, for everyone. There is no share block below the board.
+- All host administration lives in a side drawer, the Facilitator Toolbox pattern (Planning Poker round history, EasyTimer Facilitator Panel): private host link with its keep-it-safe warning and copy, close/reopen, delete with `DELETE` confirmation.
+- From 1000 px wide the drawer opens from an edge tab on the right ("Manage"), which does not cover content; below that from a header button. Scrim, rounded left corners, heading, close button; Escape and scrim close it; focus moves in and back; modal dialog.
+- Right after creation a small filled hint in the title row says "Poll created — save your host link now" and opens the drawer. A failed host action reopens the drawer with its message.
+- Without JavaScript the same controls are rendered below the board. The delete page of an expired poll is unchanged.
+- No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
+- The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
+- The 1366x650 target applies to host and participant alike, in both languages and themes, also with the "× N open" button showing. Measured results are in [PROJECT_STATUS.md](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28).
+
+### Desktop spacing
+
+- On the desktop the page gets room below the header and the result field (verdict) is the most generous element: large headline and dots, clear distance to the board.
+- Spacing follows the window height: up to 700px compact enough that a 10-date board still fits a 650px window, above 700px more air, above 960px generous. Widths below the desktop breakpoints are unaffected.
+
+### Back from the info pages
+
+- FAQ, About and later info pages (imprint and so on) show a clearly visible button at the top: back to the last viewed poll, or back to the new poll when the visitor came from the create page. It stays while moving between info pages and follows the language switch.
+- The create page keeps everything entered (title, description, location, switches, dates, online days) in sessionStorage and restores it. The draft is dropped once the poll is created.
+- The button target lives in sessionStorage of the tab, so a host returns with host rights. The manage token never appears in server-rendered info pages. Without JavaScript the server session offers the way back without the token.
+
+### Imprint and privacy
+
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. For now they are linked in the menu only; without JavaScript, where the menu does not open, a fallback line above the footer carries them. A shared footer that also carries them is planned, not built ([BACKLOG.md](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)).
+- The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
+- The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
+
+### Editing the poll details
+
+- The host drawer has "Edit details": title (mandatory), description and location, with the limits of the create form. It also works while the poll is closed and without JavaScript.
+- Dates, online-only days and answer switches cannot be edited; dates are to be discussed separately.
+- Votes and retention timestamps stay untouched, earlier versions are not kept.
+- A failed save reopens the drawer with the typed values; success shows "Changes saved" next to the title.
+
+## Ranking
+
+Compare dates in this order; dates equal in all of them share first place.
+
+1. Fewest **required** people answering "No".
+2. Lowest weight. Weight = number of "No". With "prefer on site", add half the number of "online only" answers, except on online-only days.
+3. With "prefer on site": on-site days before online-only days. To keep the order consistent, an online-only day gets the largest weight of any on-site day that at least as many can attend (open answers do not count as attending).
+4. Fewest "No".
+5. Most on-site "Yes".
+6. Most online "Yes".
+
+An open answer is not a "No". "Online only" is an acceptance. There are no other scores.
+
+## Host settings and existing data
+
+- Settings are chosen when the poll is created.
+- Polls stored before this design have no settings: "If needed" allowed, online off, no online-only days, no location, no comments.
+- Stored answers are never converted.
+
+## Kept from the current application
+
+Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice above the voting form (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
+
+## Not part of this step
+
+Visual fine-tuning; editing settings after creation; several locations with per-date availability (considered and dropped in favour of the comment field and "online only").
