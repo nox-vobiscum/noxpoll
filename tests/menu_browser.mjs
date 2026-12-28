@@ -301,7 +301,7 @@ try {
             let reached = false;
             for (let step = 0; step < 80 && !reached; step++) { await tab(); reached = await evaluate(`document.activeElement.getAttribute('href') === ${JSON.stringify(target)}`); }
             assert.ok(reached, `${language}: ${page} is reachable by Tab from ${start} without scripts`);
-            assert.equal(await visible('.legal-fallback'), true);
+            assert.equal(await visible('.tbx-legal'), true);
             await key('Enter', 'Enter', 13, '\r');
             await delay(600);
             assert.equal(await evaluate('location.pathname + location.search'), target, `${language}: Enter opens ${page}`);
@@ -309,8 +309,8 @@ try {
         }
     }
     await open('/?lang=de');
-    assert.equal(await evaluate("document.querySelector('.legal-fallback')"), null, 'with scripts only the menu carries the legal links');
-    pass('Imprint and privacy are reachable by keyboard without JavaScript, in both languages, without a token; with JavaScript nothing changes');
+    assert.equal(await visible('.tbx-legal'), true, 'the footer carries the legal links with and without scripts');
+    pass('Imprint and privacy are reachable by keyboard without JavaScript, in both languages, without a token; they stay visible with JavaScript');
 
     // --- 7. Poll page: open answers, attendance filter focus, comment notice -------------------------------------------------------
     await open('/?lang=de');

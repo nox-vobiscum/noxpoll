@@ -202,12 +202,12 @@ $copy['en'] += [
  'languageDe'=>'German','languageEn'=>'English','themeLight'=>'Light','themeDark'=>'Dark','themeSystem'=>'System','menuAbout'=>'About','menuFaq'=>'FAQ',
 ];
 $copy['de'] += [
- 'skip'=>'Zum Inhalt springen','homeLabel'=>'NoxPoll Startseite','footerInfo'=>'Informationen','stagingNotice'=>'Testumgebung','remove'=>'Entfernen',
+ 'skip'=>'Zum Inhalt springen','homeLabel'=>'NoxPoll Startseite','stagingNotice'=>'Testumgebung','remove'=>'Entfernen',
  'shortDays'=>['So','Mo','Di','Mi','Do','Fr','Sa'],'shortMonths'=>['Jän','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'],
  'languageStatus'=>'Sprache: %s','languageError'=>'Die Sprache konnte nicht gewechselt werden. Bitte versuche es erneut.',
 ];
 $copy['en'] += [
- 'skip'=>'Skip to content','homeLabel'=>'NoxPoll home','footerInfo'=>'Information','stagingNotice'=>'Test environment','remove'=>'Remove',
+ 'skip'=>'Skip to content','homeLabel'=>'NoxPoll home','stagingNotice'=>'Test environment','remove'=>'Remove',
  'shortDays'=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],'shortMonths'=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
  'languageStatus'=>'Language: %s','languageError'=>'The language could not be changed. Please try again.',
 ];
@@ -769,6 +769,6 @@ $field=static fn(string $name, string $stored): string => $editFailed&&is_string
 </section></div>
 <?php endif; ?>
 <script type="application/json" id="poll-data"><?=poll_data($poll,$settings,$existing,(bool)$showSaved,(bool)$isHost)?></script>
-<?php endif; ?></main><nav class="legal-fallback" aria-label="<?=h($t['footerInfo'])?>"><a href="<?=h($imprintUrl)?>"><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>"><?=h($t['menuPrivacy'])?></a></nav><footer>NoxPoll <nav class="footer-links" aria-label="<?=h($t['footerInfo'])?>" data-i18n-attr="aria-label:footerInfo"><a href="<?=h($faqUrl)?>" data-lang-href<?=ti('faq')?>><?=h($t['faq'])?></a><a href="<?=h($aboutUrl)?>" data-lang-href<?=ti('about')?>><?=h($t['about'])?></a></nav></footer>
+<?php endif; ?></main><footer class="tbx"><nav class="tbx-tools" aria-label="Toolbox"><span class="tbx-label">Toolbox:</span><a class="tbx-app" href="https://easytimer.at/"><img src="/assets/toolbox-easytimer.ico" alt="" width="14" height="14">easyTimer</a><a class="tbx-app tbx-here" href="/"><img src="/assets/favicon.svg" alt="" width="14" height="14">NoxPoll</a><a class="tbx-app" href="https://planning-poker.at/"><img src="/assets/toolbox-planning-poker.png" alt="" width="14" height="14">Planning Poker</a></nav><div class="tbx-meta"><span>Crafted with <span class="footer-heart" role="img" aria-label="love">&#x2665;&#xFE0E;</span> by <a href="https://rolandseper.at" target="_blank" rel="noopener noreferrer">Roland B. Seper</a> | <a href="https://rbsnet.at" target="_blank" rel="noopener noreferrer">rbsnet.at</a> © 2026</span><span class="tbx-legal"><a href="<?=h($imprintUrl)?>" data-lang-href<?=ti('menuImprint')?>><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>" data-lang-href<?=ti('menuPrivacy')?>><?=h($t['menuPrivacy'])?></a></span></div></footer>
 <script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','confirmedMin','openShort','openMax','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

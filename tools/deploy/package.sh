@@ -19,6 +19,8 @@ files=(
   public/assets/poll.js
   public/assets/rank.js
   public/assets/styles.css
+  public/assets/toolbox-easytimer.ico
+  public/assets/toolbox-planning-poker.png
   src/store.php
 )
 
