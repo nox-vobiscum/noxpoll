@@ -39,6 +39,7 @@ final class RateLimitUnavailableException extends RuntimeException {
 final class PollStorageUnavailableException extends RuntimeException {}
 /** Language-neutral domain error; the HTTP layer maps it to localized copy. */
 final class PollClosedException extends DomainException {}
+final class PastDateException extends DomainException {}
 
 function data_path(): string {
     if (defined('NOXPOLL_STAGING_DATA_PATH')) return NOXPOLL_STAGING_DATA_PATH;
@@ -334,6 +335,16 @@ function consume_rate_limit(string $action, string $remoteAddr, ?int $now = null
 
 /** One line of user text, limited by characters (never cuts inside a UTF-8 sequence). Invalid UTF-8 becomes empty. */
 /** Replaces invalid UTF-8 with U+FFFD, so that user input can always be cut and stored. */
+/**
+ * Earliest selectable day of a new poll: the date on the creator's device if it is at most one day away from the
+ * server's UTC date (every time zone is), otherwise the UTC date. The value is only used for this check, never stored.
+ */
+function earliest_poll_date(mixed $deviceDate, DateTimeImmutable $now): string {
+    $utc = $now->setTimezone(new DateTimeZone('UTC'));
+    $today = $utc->format('Y-m-d');
+    $plausible = [$utc->modify('-1 day')->format('Y-m-d'), $today, $utc->modify('+1 day')->format('Y-m-d')];
+    return in_array($deviceDate, $plausible, true) ? $deviceDate : $today;
+}
 function valid_utf8(string $value): string {
     return (string)json_decode((string)json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
 }

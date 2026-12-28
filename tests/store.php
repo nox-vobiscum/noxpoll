@@ -15,6 +15,20 @@ function rejects(callable $action, string $message): void {
     try { $action(); } catch (DomainException|JsonException|RuntimeException $e) { return; }
     throw new RuntimeException('FAILED: expected rejection of '.$message);
 }
+function verify_earliest_poll_date(): void {
+    foreach (['2026-12-31 23:30:00 UTC', '2027-01-01 00:30:00 UTC', '2027-01-01 01:30:00 +02:00'] as $moment) {
+        $now = new DateTimeImmutable($moment);
+        $today = $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d');
+        $shift = static fn(string $change): string => (new DateTimeImmutable($today))->modify($change)->format('Y-m-d');
+        foreach ([$shift('-1 day'), $today, $shift('+1 day')] as $device) {
+            verify(earliest_poll_date($device, $now) === $device, 'device date within one day of UTC at '.$moment);
+        }
+        foreach ([$shift('-2 days'), $shift('+2 days'), '2000-01-01', '', 'today', null, [$today], 20270101] as $device) {
+            verify(earliest_poll_date($device, $now) === $today, 'implausible device date falls back to UTC at '.$moment);
+        }
+    }
+}
+verify_earliest_poll_date();
 function rejects_capacity(callable $action, string $limit, string $message): void {
     try { $action(); } catch (CapacityLimitException $e) {
         verify($e->limit === $limit, 'Correct capacity limit rejects '.$message);

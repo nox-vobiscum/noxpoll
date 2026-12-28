@@ -315,8 +315,22 @@ if __name__ == '__main__':
         assert_contains(page, 'Invalid calendar date.')
         assert urllib.parse.urlsplit(url).path == '/'
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
-        assert_contains(page, 'Dates must be in the future.')
+        assert_contains(page, 'Termine dürfen nicht in der Vergangenheit liegen.')
         assert urllib.parse.urlsplit(url).path == '/'
+        # The creator's device date counts, but only within one day of the server's UTC date.
+        utc_today = datetime.now(timezone.utc).date()
+        yesterday, two_days_ago = str(utc_today-timedelta(days=1)), str(utc_today-timedelta(days=2))
+        reset_rate_limits()
+        for device, day in [(None, yesterday), (two_days_ago, two_days_ago), ('not-a-date', yesterday)]:
+            fields = {'csrf':csrf(page),'action':'create','title':'Past day','dates':json.dumps([day])}
+            if device: fields['today'] = device
+            page, url = post(host, '/?lang=en', fields)
+            assert_contains(page, 'Dates must not be in the past.')
+            assert urllib.parse.urlsplit(url).path == '/'
+        page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'West of UTC','today':yesterday,'dates':json.dumps([yesterday])})
+        assert urllib.parse.urlsplit(url).path.startswith('/p/'), 'device date one day behind UTC is accepted'
+        page, _ = get(host)
+        reset_rate_limits()
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Empty dates','dates':'[]'})
         assert_contains(page, 'Please choose 1–24 dates.')
         assert urllib.parse.urlsplit(url).path == '/'

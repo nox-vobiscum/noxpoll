@@ -134,7 +134,7 @@ function enforce_rate_limit(string $action): void {
     }
     if ($retryAfter>0) throw new RateLimitExceededException($retryAfter);
 }
-function valid_dates(mixed $submitted): array {
+function valid_dates(mixed $submitted, string $earliest): array {
     if (!is_string($submitted)) throw new DomainException('No dates supplied.');
     $dates = json_decode($submitted,true);
     if (!is_array($dates) || count($dates)<1 || count($dates)>24) throw new DomainException('Please choose 1–24 dates.');
@@ -143,7 +143,7 @@ function valid_dates(mixed $submitted): array {
         if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) throw new DomainException('Invalid date.');
         [$y,$m,$d]=array_map('intval',explode('-',$date));
         if (!checkdate($m,$d,$y)) throw new DomainException('Invalid calendar date.');
-        if ($date < gmdate('Y-m-d')) throw new DomainException('Dates must be in the future.');
+        if ($date < $earliest) throw new PastDateException('Date in the past.');
         $unique[$date]=true;
     }
     $result=array_keys($unique); sort($result); return $result;
@@ -357,6 +357,8 @@ $copy['en'] += [
  'privacyRights'=>'Subject to the applicable legal conditions, you may request access, rectification, erasure, restriction, data portability and object to processing. Where processing relies on consent, you may withdraw it. Contact the controller using the email address above. You may also lodge a complaint with the supervisory authority.',
  'privacyAuthorityLink'=>'Austrian Data Protection Authority',
 ];
+$copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'];
+$copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
 $copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',
  'faqEdit'=>'Wer die Umfrage verwaltet, kann Titel, Beschreibung und Ort ändern. Das verlängert die Frist nicht.'];
 $copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',
@@ -416,7 +418,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $title=clean_text($_POST['title']??'',110);
             $description=clean_text($_POST['description']??'',800);
             if ($title==='') throw new DomainException('Please enter a title.');
-            $dates=valid_dates($_POST['dates']??null);
+            $dates=valid_dates($_POST['dates']??null,earliest_poll_date($_POST['today']??null,new DateTimeImmutable('now')));
             // A form without the settings marker (older open tab) keeps the defaults.
             $options=!isset($_POST['settings'])?[]:[
                 'location'=>is_string($_POST['location']??null)?$_POST['location']:'',
@@ -478,6 +480,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         $error=$t['error']; $errorKey='error';
     } catch (PollStorageUnavailableException $e) {
         if (!$storageUnavailable) $storageUnavailable=poll_storage_unavailable($e);
+    } catch (PastDateException $e) {
+        $error=$t['pastDate']; $errorKey='pastDate';
     } catch (PollClosedException $e) {
         $error=$t['closed']; $errorKey='closed';
     } catch (CapacityLimitException $e) {
@@ -681,7 +685,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='intro'?'NoxPoll — ':'');
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>
 <section class="hero"><h1<?=ti('intro')?>><?=h($t['intro'])?></h1><p<?=ti('lead')?>><?=h($t['lead'])?></p></section>
-<form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
+<form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="today" value=""><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
 <section class="create-col" aria-labelledby="create-what"><h2 id="create-what"><span class="num" id="step-what" data-number="1">1</span><span<?=ti('title')?>><?=h($t['title'])?></span></h2>
 <input class="quiet title-field" id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>" aria-labelledby="create-what" data-i18n-attr="placeholder:titlePlaceholder">
 <textarea class="quiet" id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['description'])?>" aria-label="<?=h($t['description'])?>" data-i18n-attr="placeholder:description;aria-label:description"></textarea>

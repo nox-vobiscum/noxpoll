@@ -186,6 +186,8 @@ if (picker) {
     (Array.isArray(draft.online) ? draft.online : []).filter(key => selected.has(key)).forEach(key => onlineDays.add(key));
     if (Number.isInteger(draft.page) && draft.page > 0) page = draft.page;
   }
+  // The server accepts days from this device's current date on; read at submit time, the page may be open for days.
+  form.addEventListener('submit', () => { form.elements.today.value = toKey(new Date()); });
   form.addEventListener('input', saveDraft);
   form.addEventListener('change', saveDraft);
   const online = byId('allow-online'), preferRow = byId('prefer-row'), info = byId('prefer-info'), help = byId('prefer-help');
