@@ -119,6 +119,7 @@ if (picker) {
     const monthName = d => copy.months[d.getMonth()] + ' ' + d.getFullYear();
     byId('cal-month').textContent = monthName(start) === monthName(last) ? monthName(start) : `${monthName(start)} – ${monthName(last)}`;
     previous.disabled = page === 0;
+    byId('cal-today').disabled = page === 0; // the first page is the one with today
     picker.replaceChildren();
     copy.weekdays.forEach((name, column) => {
       const head = make('button', { type: 'button', className: 'weekday' }, name);
@@ -132,7 +133,7 @@ if (picker) {
     for (let i = 0; i < 35; i++) {
       const date = new Date(start); date.setDate(date.getDate() + i);
       const key = toKey(date);
-      const button = make('button', { type: 'button', className: 'day' + (date.getMonth() % 2 ? ' alt' : '') + (i % 7 > 4 ? ' weekend' : '') + (key === today ? ' today' : ''), disabled: key < today }, String(date.getDate()));
+      const button = make('button', { type: 'button', className: 'day' + (i % 7 > 4 ? ' weekend' : '') + (key === today ? ' today' : ''), disabled: key < today }, String(date.getDate()));
       button.dataset.day = key;
       button.setAttribute('aria-label', fmt.format(date));
       if (date.getDate() === 1 || i === 0) button.append(make('small', {}, copy.shortMonths[date.getMonth()]));
@@ -212,6 +213,7 @@ if (picker) {
   info.addEventListener('click', () => { help.hidden = !help.hidden; info.setAttribute('aria-expanded', String(!help.hidden)); });
   title.addEventListener('input', status);
   previous.addEventListener('click', () => { page--; render(); if (previous.disabled) byId('cal-next').focus(); saveDraft(); });
+  byId('cal-today').addEventListener('click', () => { page = 0; render(); picker.querySelector('.day.today').focus(); saveDraft(); });
   byId('cal-next').addEventListener('click', () => { page++; render(); saveDraft(); });
   document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); update(); });
   restoreDraft(); showPrefer(); render(); update();
