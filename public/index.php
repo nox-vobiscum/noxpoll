@@ -673,13 +673,13 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':
 <?php elseif($infoPage==='imprint'): ?>
 <article class="surface info-page"><h1<?=ti('imprintTitle')?>><?=h($t['imprintTitle'])?></h1>
 <h2<?=ti('imprintOperatorHead')?>><?=h($t['imprintOperatorHead'])?></h2><p<?=ti('imprintOperator')?>><?=h($t['imprintOperator'])?></p>
-<h2<?=ti('contactHead')?>><?=h($t['contactHead'])?></h2><p><a href="mailto:noxvobiscum@gmail.at">noxvobiscum@gmail.at</a></p>
+<h2<?=ti('contactHead')?>><?=h($t['contactHead'])?></h2><p><a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a></p>
 <h2<?=ti('purposeHead')?>><?=h($t['purposeHead'])?></h2><p<?=ti('imprintPurpose')?>><?=h($t['imprintPurpose'])?></p>
 <h2<?=ti('imprintUseHead')?>><?=h($t['imprintUseHead'])?></h2><p<?=ti('imprintUse')?>><?=h($t['imprintUse'])?></p>
 </article>
 <?php elseif($infoPage==='privacy'): ?>
 <article class="surface info-page"><h1<?=ti('privacyTitle')?>><?=h($t['privacyTitle'])?></h1>
-<h2<?=ti('privacyControllerHead')?>><?=h($t['privacyControllerHead'])?></h2><p<?=ti('privacyController')?>><?=h($t['privacyController'])?></p><p><a href="mailto:noxvobiscum@gmail.at">noxvobiscum@gmail.at</a></p>
+<h2<?=ti('privacyControllerHead')?>><?=h($t['privacyControllerHead'])?></h2><p<?=ti('privacyController')?>><?=h($t['privacyController'])?></p><p><a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a></p>
 <h2<?=ti('privacyPollHead')?>><?=h($t['privacyPollHead'])?></h2><p<?=ti('privacyPollData')?>><?=h($t['privacyPollData'])?></p><p<?=ti('privacyVoteData')?>><?=h($t['privacyVoteData'])?></p><p<?=ti('privacyVisibility')?>><?=h($t['privacyVisibility'])?></p><p<?=ti('privacyPollPurpose')?>><?=h($t['privacyPollPurpose'])?></p>
 <h2<?=ti('privacyRetentionHead')?>><?=h($t['privacyRetentionHead'])?></h2><p<?=ti('privacyRetention')?>><?=h($t['privacyRetention'])?></p><p<?=ti('privacyDeletion')?>><?=h($t['privacyDeletion'])?></p><p<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></p>
 <h2<?=ti('privacyCookiesHead')?>><?=h($t['privacyCookiesHead'])?></h2><p<?=ti('privacyCookiesIntro')?>><?=h($t['privacyCookiesIntro'])?></p><ul><li<?=ti('privacyCookieSession')?>><?=h($t['privacyCookieSession'])?></li><li<?=ti('privacyCookieLang')?>><?=h($t['privacyCookieLang'])?></li><li<?=ti('privacyCookieVote')?>><?=h($t['privacyCookieVote'])?></li></ul>
