@@ -4,9 +4,9 @@
 
 This register captures technical and operational risk without turning deferred product features into defects. A new increment must review affected entries and update status in the same reviewed change.
 
-## 2026-12-28 UI redesign (not deployed)
+## 2026-12-28 UI redesign
 
-Applies to `feature/ui-redesign`; the rows below keep their history.
+Released to production on 2026-12-28; the rows below keep their history.
 
 - **TD-002:** DE/EN imprint and privacy pages now exist in the code. Not covered or unverified: legal basis beyond hosting and email, PHP error-log location and retention, host-internal logs, backup retention, data-processing agreement, the staging site (its session cookie is named differently from the one in the privacy text) and self-service deletion of one's own answer. The Product Owner accepts smaller gaps for now (BACKLOG NP-003a).
 - **TD-009:** two browser checks (`tests/menu_browser.mjs`, `tests/language_browser.mjs`) exist but are not part of CI and are no accessibility suite. Real devices, touch, screen readers, Firefox and Safari are unverified for the new pages.

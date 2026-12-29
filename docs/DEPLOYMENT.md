@@ -1,8 +1,14 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-25).** Staging and production serve `e73cd68698d24fce05538825e792b66742114f69`. This updates the deployed scheduling prototype. Public-pilot release gates remain open.
+**Current checkpoint (2026-12-28).** Production serves `cf6e808d426dcf8e422ff542b06bb750036d7bce`; staging was updated to the same application revision. This includes the redesign, the shared Toolbox footer and the shared landing page top. Public-pilot release gates remain open.
 
-The redesign on `feature/ui-redesign` is not part of this revision. It needs no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## UI redesign, footer and landing page top — 2026-12-28
+
+- Merged with [PR #34](https://github.com/nox-vobiscum/noxpoll/pull/34) and its predecessors (#28 to #33). [Develop verification #52398842832](https://github.com/nox-vobiscum/noxpoll/actions/runs/52398842832), [staging upload #52399027913](https://github.com/nox-vobiscum/noxpoll/actions/runs/52399027913) and [production release #52399557165](https://github.com/nox-vobiscum/noxpoll/actions/runs/52399557165) passed.
+- The Product Owner confirmed the release on production and checked it on an iPhone. The small footer links are harder to tap on phones; accepted.
+- Not verified: Firefox, screen readers, and a byte comparison of the live assets for this documentation update.
 
 ## Menu status release — 2026-12-25
 

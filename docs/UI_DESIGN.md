@@ -1,6 +1,6 @@
 # NoxPoll — UI design: create, vote and results
 
-**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. Implemented on `feature/ui-redesign`, not deployed ([status](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28)). This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
+**Status:** accepted by the Product Owner on 2026-12-28 as the first implementation step. Fine-tuning follows after it. Released on 2026-12-28 ([status](PROJECT_STATUS.md#ui-redesign-2026-12-28)). This document owns the look and behaviour of the create page and the poll page. Product scope stays in [PRODUCT_VISION.md](PRODUCT_VISION.md), delivery rules in [BRIEFING.md](BRIEFING.md).
 
 ## Reference mockups
 
