@@ -2,6 +2,12 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## Localized error messages (2026-12-30)
+
+**State:** implemented locally on `fix/localized-errors`, not merged or released. Errors that could still appear in English in the German interface are now shown in the interface language ([NP-306](BACKLOG.md#small-engineering-and-process-follow-ups)). No storage or data change.
+
+**Verification (local):** `verify-staging.sh` passed as a whole; `tests/menu_browser.mjs` passed in headless Chromium. `tests/language_browser.mjs` stops at its second vote ("Bob") with a timeout; the same failure occurs on unchanged `main` (`6777119`), so it predates this change and is not fixed here. The switch of an error text in the browser is therefore only covered through the shared dictionary. NOT RUN: CI, staging, real devices.
+
 ## UI redesign (2026-12-28)
 
 **State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The answer-header fix and shared contact address were released on 2026-12-29 at `330b35d`; see [deployment evidence](DEPLOYMENT.md#contact-address-and-answer-headers--2026-12-29). The rewritten information pages followed on the same day at `210315f`; see [deployment evidence](DEPLOYMENT.md#information-pages--2026-12-29). [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
