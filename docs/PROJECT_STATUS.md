@@ -4,7 +4,7 @@
 
 ## UI redesign (2026-12-28)
 
-**State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The answer-header fix and shared contact address were released on 2026-12-29 at `330b35d`; see [deployment evidence](DEPLOYMENT.md#contact-address-and-answer-headers--2026-12-29). [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
+**State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The answer-header fix and shared contact address were released on 2026-12-29 at `330b35d`; see [deployment evidence](DEPLOYMENT.md#contact-address-and-answer-headers--2026-12-29). The rewritten information pages followed on the same day at `210315f`; see [deployment evidence](DEPLOYMENT.md#information-pages--2026-12-29). [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
 
 **After the release:** "Notfalls" and "If needed" above the answer buttons were cut off; fixed and deployed to staging and production on 2026-12-29.
 
