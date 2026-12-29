@@ -1,8 +1,17 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-29).** Production and staging serve application revision `330b35d0a16343d183c005816c93fe88feb74596`. This includes the redesign, the shared Toolbox footer and the shared landing page top. Public-pilot release gates remain open.
+**Current checkpoint (2026-12-29).** Production was released from `210315fc7fc1cca2b3b48b8d521a86b35775e136`; staging serves the same runtime files from candidate `1585e3f114707db57a47e5a74a1df256f6d5d70b`. This includes the redesign, the shared Toolbox footer and landing page top, and the rewritten information pages. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## Information pages — 2026-12-29
+
+- [PR #36](https://github.com/nox-vobiscum/noxpoll/pull/36) integrated the rewritten About, FAQ, Imprint and Privacy pages and the back button that scrolls along. The runtime inventory grew by one file, `src/info.php`, to 17 files.
+- Staging came first, from the one-time branch `ops/noxpoll-info-pages-staging` with baseline `330b35d`. The script allows four changed files: `public/index.php`, `public/assets/app.js`, `public/assets/styles.css` and the new `src/info.php`. The full staging preflight had passed locally on the same candidate.
+- The merge commit `210315f` has the same tree as the candidate. The Product Owner ran the production release and confirmed it live.
+- Read from outside: the new Privacy, Imprint and FAQ pages on staging and the new Privacy page on production.
+- Not checked for this record: the Actions run logs, the state of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` after the release, and a byte comparison of the live assets.
+- Rollback target, subject to separate Owner authorization: `330b35d0a16343d183c005816c93fe88feb74596`.
 
 ## Contact address and answer headers — 2026-12-29
 
