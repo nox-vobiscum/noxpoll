@@ -1,8 +1,13 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-28).** Production serves `cf6e808d426dcf8e422ff542b06bb750036d7bce`; staging was updated to the same application revision. This includes the redesign, the shared Toolbox footer and the shared landing page top. Public-pilot release gates remain open.
+**Current checkpoint (2026-12-29).** Production and staging serve application revision `330b35d0a16343d183c005816c93fe88feb74596`. This includes the redesign, the shared Toolbox footer and the shared landing page top. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## Contact address and answer headers — 2026-12-29
+
+- [PR #35](https://github.com/nox-vobiscum/noxpoll/pull/35) integrated the header CSS and contact address. [Develop verification](https://github.com/nox-vobiscum/noxpoll/actions/runs/52515963949), [staging upload](https://github.com/nox-vobiscum/noxpoll/actions/runs/52516107971), and [production release](https://github.com/nox-vobiscum/noxpoll/actions/runs/52516535248) passed. The production gate was reset to false.
+- Staging imprint and privacy text and mailto links passed in DE and EN. A synthetic poll verified all three answer headings and no horizontal page overflow at 320, 360, 390 and 1440 px in both languages, then was deleted. Production imprint and privacy text and mailto links passed in DE and EN. Both hosts served CSS matching the release SHA-256 `902a84c43989c0868fdb46b2cbca74af2f5a9f98a9f28d0ae71c62415bdccd99`.
 
 ## UI redesign, footer and landing page top — 2026-12-28
 
