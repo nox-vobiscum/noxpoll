@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__).'/src/store.php';
+require dirname(__DIR__).'/src/info.php';
 
 const NOXPOLL_STAGING_HOST = 'np.rbsnet.at';
 
@@ -181,17 +182,11 @@ $copy['en'] += [
  'rateLimited'=>'Too many attempts in a short time. Please wait a while and try again.',
  'storageUnavailable'=>'Poll data is currently unavailable. Please try again later.'
 ];
-$copy['de'] += [
- 'faq'=>'Häufige Fragen','about'=>'Über NoxPoll','retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
+$copy['de'] += ['retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
  'retentionLink'=>'Informationen zur Aufbewahrungsdauer','faqTitle'=>'Häufige Fragen','aboutTitle'=>'Über NoxPoll',
- 'faqRetentionTitle'=>'Wie lange ist meine Umfrage verfügbar?','faqExpiryOpen'=>'Neue anonyme Umfragen laufen 180 Tage nach ihrer Erstellung ab, solange sie geöffnet sind.','faqExpiryClosed'=>'Wird eine Umfrage geschlossen, läuft sie 30 Tage nach dem Schließen ab.','faqRepeatedClose'=>'Mehrfaches Schließen verlängert die Frist nicht.','faqReopen'=>'Vor Ablauf der ursprünglichen 180 Tage kannst du eine noch zugängliche Umfrage wieder öffnen. Das Wiederöffnen setzt die ursprüngliche Frist nicht zurück.','faqManualDelete'=>'Als Host kannst du deine Umfrage und alle abgegebenen Antworten schon vorher über deinen vertraulichen Verwaltungslink löschen.','faqInaccessible'=>'Mit Ablauf wird die Umfrage sofort unzugänglich.','faqPhysicalDelete'=>'Die Daten werden beim nächsten fälligen täglichen Aufräumen aus dem aktiven Speicher entfernt. Ein normaler Website-Aufruf nach Mitternacht nach UTC (Weltzeit) stößt es an.','faqNoMidnight'=>'Es läuft nicht garantiert genau um Mitternacht und ohne Besucher erfolgt kein Aufruf.','faqBackups'=>'Die Entfernung aus dem aktiven Speicher bedeutet nicht, dass vorhandene Sicherungskopien sofort gelöscht werden. Wie lange diese aufbewahrt werden, ist noch festzulegen.',
- 'aboutIntro'=>'NoxPoll ist ein kostenloses, leichtes Werkzeug für Termin-Umfragen.','aboutWorkflow'=>'Erstelle eine Umfrage, teile den Link, stimme ab und vergleiche die Ergebnisse mit Namen.','aboutVisibility'=>'Namen und Antworten sind für alle sichtbar, die den teilbaren Teilnahme-Link besitzen.','aboutRetention'=>'Neue anonyme Umfragen laufen nach 180 Tagen ab; geschlossene nach 30 Tagen.','aboutFaqLink'=>'Mehr zu Ablauf und Löschung in den häufigen Fragen.'
 ];
-$copy['en'] += [
- 'faq'=>'FAQ','about'=>'About','retentionNote'=>'Anonymous polls expire after 180 days; closed polls 30 days after closing.','learnMore'=>'Learn more.',
+$copy['en'] += ['retentionNote'=>'Anonymous polls expire after 180 days; closed polls 30 days after closing.','learnMore'=>'Learn more.',
  'retentionLink'=>'Retention information','faqTitle'=>'Frequently asked questions','aboutTitle'=>'About NoxPoll',
- 'faqRetentionTitle'=>'How long is my poll available?','faqExpiryOpen'=>'New anonymous polls expire 180 days after creation while they remain open.','faqExpiryClosed'=>'When a poll is closed, it expires 30 days after closing.','faqRepeatedClose'=>'Closing it repeatedly does not extend the deadline.','faqReopen'=>'You can reopen a poll that is still accessible before its original 180-day deadline. Reopening does not reset that original deadline.','faqManualDelete'=>'As the host, you can delete your poll and all submitted answers earlier using your confidential management link.','faqInaccessible'=>'When a poll expires, it becomes inaccessible immediately.','faqPhysicalDelete'=>'Its data is removed from active storage during the next due daily cleanup. A normal website request after midnight UTC triggers that cleanup.','faqNoMidnight'=>'It is not guaranteed to run exactly at midnight, and without visitors there is no request to trigger it.','faqBackups'=>'Removal from active storage does not mean existing backups are deleted immediately. How long backups are kept has not yet been decided.',
- 'aboutIntro'=>'NoxPoll is a free, lightweight tool for scheduling polls.','aboutWorkflow'=>'Create a poll, share its link, vote, and review the named results.','aboutVisibility'=>'Participant names and answers are visible to anyone who has the shareable participant link.','aboutRetention'=>'New anonymous polls expire after 180 days; closed polls after 30 days.','aboutFaqLink'=>'Read more about expiry and deletion in the FAQ.'
 ];
 $copy['de'] += [
  'menuToggle'=>'Menü','menuNew'=>'Neue Umfrage','menuLanguage'=>'Sprache','menuAppearance'=>'Darstellung','menuInformation'=>'Information',
@@ -254,12 +249,12 @@ $copy['en'] += [
  'longDays'=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
 ];
 $copy['de'] = array_replace($copy['de'], [
- 'laneIfNeeded'=>'Notfalls','copyLink'=>'Teilnahme-Link kopieren','saveHostHint'=>'Jetzt Host-Link sichern','closeDrawer'=>'Schließen','manageShort'=>'Verwalten','createdState'=>'Umfrage erstellt','backToPoll'=>'← Zurück zur Umfrage','backToCreate'=>'← Zurück zur neuen Umfrage',
+ 'laneIfNeeded'=>'Notfalls','copyLink'=>'Teilnahme-Link kopieren','saveHostHint'=>'Jetzt Host-Link sichern','closeDrawer'=>'Schließen','manageShort'=>'Verwalten','createdState'=>'Umfrage erstellt','backToPoll'=>'Zurück zur Umfrage','backToCreate'=>'Zurück zur neuen Umfrage','backToHome'=>'Zur Startseite',
  'saved'=>'Deine Antworten wurden gespeichert. In diesem Browser kannst du sie ändern.',
  'visibilityNotice'=>'Name, Antworten und Kommentar sehen alle mit dem (weiterleitbaren) Teilnahme-Link.',
 ]);
 $copy['en'] = array_replace($copy['en'], [
- 'laneIfNeeded'=>'If needed','copyLink'=>'Copy participant link','saveHostHint'=>'Save your host link now','closeDrawer'=>'Close','manageShort'=>'Manage','createdState'=>'Poll created','backToPoll'=>'← Back to the poll','backToCreate'=>'← Back to your new poll',
+ 'laneIfNeeded'=>'If needed','copyLink'=>'Copy participant link','saveHostHint'=>'Save your host link now','closeDrawer'=>'Close','manageShort'=>'Manage','createdState'=>'Poll created','backToPoll'=>'Back to the poll','backToCreate'=>'Back to your new poll','backToHome'=>'Go to the start page',
  'saved'=>'Your responses were saved. You can change them in this browser.',
  'visibilityNotice'=>'Your name, answers and comment are visible to anyone with the (forwardable) participant link.',
 ]);
@@ -268,92 +263,12 @@ $copy['de'] += [
  'menuPrivacy'=>'Datenschutz',
  'imprintTitle'=>'Impressum',
  'privacyTitle'=>'Datenschutz',
- 'imprintOperatorHead'=>'Betreiber und Medieninhaber',
- 'imprintOperator'=>'Roland B. Seper · 2460 Bruckneudorf, Österreich',
- 'contactHead'=>'Kontakt',
- 'purposeHead'=>'Zweck',
- 'imprintPurpose'=>'Entwicklung und kostenlose Bereitstellung von NoxPoll, einem nichtkommerziellen Browser-Werkzeug für Termin-Umfragen.',
- 'imprintUseHead'=>'Nutzung und Verfügbarkeit',
- 'imprintUse'=>'NoxPoll wird mit Sorgfalt entwickelt. Eine ununterbrochene Verfügbarkeit, fehlerfreie Ergebnisse oder dauerhafte Speicherung können jedoch nicht garantiert werden. Zwingende gesetzliche Rechte bleiben unberührt.',
- 'privacyControllerHead'=>'Verantwortlicher und Kontakt',
- 'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Österreich.',
- 'privacyPollHead'=>'Umfragen und Antworten',
- 'privacyPollData'=>'Beim Erstellen einer Umfrage werden auf dem Server gespeichert: Titel, optionale Beschreibung und Ort, die Termine, die Einstellungen der Umfrage, der Zeitpunkt des Erstellens und Schließens sowie ein Hashwert des privaten Verwaltungslinks. Titel, Beschreibung und Ort kann nachträglich ändern, wer den Verwaltungslink hat; frühere Fassungen werden im aktiven Speicher nicht aufbewahrt.',
- 'privacyVoteData'=>'Beim Abstimmen werden gespeichert: der angegebene Name, die Antworten je Termin einschließlich „nur online“, ein optionaler Kommentar, der Zeitpunkt der letzten Änderung sowie ein Hashwert, mit dem dein Browser die Antwort später ändern kann.',
- 'privacyVisibility'=>'Titel, Beschreibung, Ort, Namen, Antworten und Kommentare sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden. Trage keine vertraulichen oder unnötigen persönlichen Angaben ein.',
- 'privacyPollPurpose'=>'Die Daten werden verarbeitet, um die von dir genutzte Termin-Umfrage durchzuführen und die Ergebnisse anzuzeigen.',
- 'privacyRetentionHead'=>'Speicherdauer und Löschung',
- 'privacyRetention'=>'Neue anonyme Umfragen laufen 180 Tage nach dem Erstellen ab, geschlossene Umfragen 30 Tage nach dem Schließen. Abgelaufene Umfragen sind nicht mehr zugänglich und werden beim nächsten fälligen täglichen Aufräumen, angestoßen durch einen Website-Aufruf nach Mitternacht (UTC), aus dem aktiven Speicher entfernt.',
- 'privacyDeletion'=>'Wer den Verwaltungslink hat, kann die Umfrage mit allen Antworten jederzeit früher aus dem aktiven Speicher löschen. Deine eigene Antwort kannst du im selben Browser ändern, aber nicht selbst löschen; wende dich dafür an die Kontaktadresse.',
- 'privacyCookiesHead'=>'Cookies',
- 'privacyCookiesIntro'=>'NoxPoll setzt nur Cookies, die für die Funktion oder deine Sprachwahl gebraucht werden:',
- 'privacyCookieSession'=>'PHPSESSID: Sitzungscookie. Schützt Formulare und merkt sich serverseitig den Rückweg zur zuletzt angesehenen Umfrage.',
- 'privacyCookieLang'=>'noxpoll_lang: deine Sprachwahl, ein Jahr. Jede Anfrage mit Sprachangabe in der Adresse setzt oder verlängert es, auch ein gewöhnlicher Aufruf, etwa einer Informationsseite.',
- 'privacyCookieVote'=>'noxpoll_v_<Umfrage-Kennung>: nach dem Abstimmen, ein Jahr. Damit kannst du deine Antwort ändern.',
- 'privacyStorageHead'=>'Browserspeicherung',
- 'privacyStorageLocal'=>'localStorage enthält die gewählte Darstellung (hell, dunkel oder System).',
- 'privacyStorageSession'=>'sessionStorage enthält den Entwurf einer neuen Umfrage, bis sie erstellt ist, noch nicht gespeicherte Eingaben beim Abstimmen (Name, Antworten, Kommentar) und die Adresse der zuletzt angesehenen Umfrage für den Zurück-Knopf, beim Ersteller einschließlich des privaten Verwaltungslinks. Diese Daten gelten für den jeweiligen Tab. Du kannst alle Browserdaten über die Website-Dateneinstellungen löschen.',
- 'privacyLimitHead'=>'Schutz vor Missbrauch',
- 'privacyLimit'=>'Um das Erstellen und Abstimmen zu begrenzen, wird deine IP-Adresse verarbeitet. Gespeichert wird nicht die Adresse selbst, sondern ein mit einem geheimen Schlüssel gebildeter Hashwert aus Aktion und IPv4-Adresse beziehungsweise IPv6-/64-Netz, zusammen mit Zähler und Ablaufzeit. Das Zeitfenster beträgt eine Stunde beim Erstellen und zehn Minuten beim Abstimmen; abgelaufene Einträge werden bei einer späteren Anfrage dieser Art entfernt.',
- 'privacyHostingHead'=>'Website-Aufruf und Hosting',
- 'privacyHosting'=>'Diese Website wird bei ALL-INKL.COM – Neue Medien Münnich, Deutschland, gehostet. Zur Auslieferung und zum sicheren Betrieb werden technische Verbindungsdaten einschließlich IP-Adressen verarbeitet (Art. 6 Abs. 1 lit. f DSGVO; berechtigtes Interesse am zuverlässigen und sicheren Betrieb). Die Erstellung regulärer Zugriffslogdateien ist in den Hosting-Einstellungen deaktiviert. Das schließt technisch notwendige Verbindungs- oder sicherheitsbezogene Verarbeitung beim Hoster nicht aus. Technische Fehlermeldungen der Anwendung werden in das PHP-Fehlerprotokoll des Servers geschrieben.',
- 'privacyHosterLink'=>'Datenschutzinformationen des Hosters',
- 'privacyEmailHead'=>'Externe Dienste und E-Mail',
- 'privacyEmail'=>'Die Anwendung verwendet lokale Assets und Systemschriften. Eine Integration von Google Account, Google Drive oder Google Analytics findet nicht statt. Bei Kontaktaufnahme per E-Mail werden deine E-Mail-Adresse, Nachricht und zugehörige Kommunikationsdaten zur Bearbeitung und Beantwortung verarbeitet (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an Kommunikation). Das Kontaktpostfach wird über Google Gmail bereitgestellt. Google kann Kommunikationsdaten auch außerhalb des Europäischen Wirtschaftsraums unter den jeweils geltenden Schutzmechanismen verarbeiten.',
- 'privacyGoogleLink'=>'Datenschutzerklärung von Google',
- 'privacyLinksHead'=>'Externe Links und Nutzungsanalyse',
- 'privacyLinks'=>'Externe Links werden erst beim Anklicken aufgerufen; für die Zielseiten gelten deren eigene Datenschutzhinweise. NoxPoll setzt derzeit weder Google Analytics noch andere besucherbezogene Analysetools auf Anwendungsebene ein. Eine spätere Einführung würde eine Anpassung dieser Erklärung und gegebenenfalls eine vorherige Einwilligung erfordern.',
- 'privacyMailHead'=>'Speicherdauer von Kontaktanfragen',
- 'privacyMail'=>'Kontaktkorrespondenz wird so lange aufbewahrt, wie dies zur Bearbeitung der Anfrage und zur Erfüllung etwaiger rechtlicher Pflichten erforderlich ist.',
- 'privacyRightsHead'=>'Deine Rechte und Aufsicht',
- 'privacyRights'=>'Nach Maßgabe der gesetzlichen Voraussetzungen kannst du Auskunft, Berichtigung, Löschung, Einschränkung und Datenübertragbarkeit verlangen sowie der Verarbeitung widersprechen. Beruht eine Verarbeitung auf Einwilligung, kannst du diese widerrufen. Wende dich dazu an die oben genannte Kontaktadresse. Du kannst außerdem Beschwerde bei der Aufsichtsbehörde einlegen.',
- 'privacyAuthorityLink'=>'Österreichische Datenschutzbehörde',
 ];
 $copy['en'] += [
  'menuImprint'=>'Imprint',
  'menuPrivacy'=>'Privacy',
  'imprintTitle'=>'Imprint',
  'privacyTitle'=>'Privacy Policy',
- 'imprintOperatorHead'=>'Operator and media owner',
- 'imprintOperator'=>'Roland B. Seper · 2460 Bruckneudorf, Austria',
- 'contactHead'=>'Contact',
- 'purposeHead'=>'Purpose',
- 'imprintPurpose'=>'Development and free provision of NoxPoll, a noncommercial browser-based tool for scheduling polls.',
- 'imprintUseHead'=>'Use and availability',
- 'imprintUse'=>'NoxPoll is developed with care, but uninterrupted availability, error-free results and permanent storage cannot be guaranteed. Mandatory statutory rights remain unaffected.',
- 'privacyControllerHead'=>'Controller and contact',
- 'privacyController'=>'Roland B. Seper, 2460 Bruckneudorf, Austria.',
- 'privacyPollHead'=>'Polls and answers',
- 'privacyPollData'=>'Creating a poll stores on the server: title, optional description and location, the dates, the poll settings, the time of creation and closing, and a hash of the private host link. Whoever has the host link can change title, description and location later; earlier versions are not kept in active storage.',
- 'privacyVoteData'=>'Voting stores: the name you enter, your answer for each date including “online only”, an optional comment, the time of the last change and a hash that lets your browser change the answer later.',
- 'privacyVisibility'=>'Title, description, location, names, answers and comments are visible to anyone who has the participant link. The link can be forwarded. Do not enter confidential or unnecessary personal information.',
- 'privacyPollPurpose'=>'The data is processed to run the scheduling poll you use and to show its results.',
- 'privacyRetentionHead'=>'Retention and deletion',
- 'privacyRetention'=>'New anonymous polls expire 180 days after creation, closed polls 30 days after closing. Expired polls are no longer accessible and are removed from active storage during the next due daily cleanup, triggered by a website request after midnight UTC.',
- 'privacyDeletion'=>'Whoever has the host link can delete the poll with all answers from active storage at any time. You can change your own answer in the same browser but cannot delete it yourself; use the contact address for that.',
- 'privacyCookiesHead'=>'Cookies',
- 'privacyCookiesIntro'=>'NoxPoll only sets cookies needed to work or to remember your language:',
- 'privacyCookieSession'=>'PHPSESSID: session cookie. Protects forms and lets the server remember the way back to the last viewed poll.',
- 'privacyCookieLang'=>'noxpoll_lang: your language choice, one year. Any request with a language in its address sets or renews it, including ordinary navigation such as opening an information page.',
- 'privacyCookieVote'=>'noxpoll_v_<poll ID>: set after voting, one year. It lets you change your answer.',
- 'privacyStorageHead'=>'Browser storage',
- 'privacyStorageLocal'=>'localStorage holds the chosen appearance (light, dark or system).',
- 'privacyStorageSession'=>'sessionStorage holds the draft of a new poll until it is created, what you have entered in a poll but not saved yet (name, answers, comment), and the address of the last viewed poll for the back button, which for a host includes the private host link. This data belongs to the tab. You can remove all browser data through your browser’s site-data settings.',
- 'privacyLimitHead'=>'Abuse protection',
- 'privacyLimit'=>'To limit poll creation and voting, your IP address is processed. The address itself is not stored: a hash keyed with a secret is formed from the action and the IPv4 address or IPv6 /64 network and kept with a counter and expiry time. The window is one hour for creating and ten minutes for voting; expired entries are removed on a later request of this kind.',
- 'privacyHostingHead'=>'Website access and hosting',
- 'privacyHosting'=>'The website is hosted by ALL-INKL.COM – Neue Medien Münnich, Germany. Technical connection data, including IP addresses, are processed to deliver the website and help keep it secure (Art. 6(1)(f) GDPR, legitimate interest in reliable and secure operation). The hosting setting for regular access-log files is disabled; this does not rule out necessary connection processing or security-related processing by the host. Technical error messages of the application are written to the server’s PHP error log.',
- 'privacyHosterLink'=>'Hosting provider’s privacy information',
- 'privacyEmailHead'=>'External services and email',
- 'privacyEmail'=>'The application uses local assets and system fonts. It does not integrate Google Account, Google Drive or Google Analytics. If you contact the operator by email, your email address, message and associated communication data are processed to handle and respond to your request (Art. 6(1)(f) GDPR, legitimate interest in communication). The contact mailbox is provided through Google Gmail. Google may process the communication data, including outside the European Economic Area, under its applicable safeguards.',
- 'privacyGoogleLink'=>'Google’s privacy policy',
- 'privacyLinksHead'=>'External links and analytics',
- 'privacyLinks'=>'External links open only when selected and are subject to their destinations’ own privacy notices. NoxPoll does not currently deploy Google Analytics or other application-level visitor analytics. Any future analytics integration would require an updated privacy notice and, where necessary, prior consent.',
- 'privacyMailHead'=>'Retention of contact messages',
- 'privacyMail'=>'Contact correspondence is kept for as long as needed to handle the inquiry and for any applicable legal obligations.',
- 'privacyRightsHead'=>'Your rights and supervision',
- 'privacyRights'=>'Subject to the applicable legal conditions, you may request access, rectification, erasure, restriction, data portability and object to processing. Where processing relies on consent, you may withdraw it. Contact the controller using the email address above. You may also lodge a complaint with the supervisory authority.',
- 'privacyAuthorityLink'=>'Austrian Data Protection Authority',
 ];
 $copy['de'] += ['draftFound'=>'Es gibt nicht gespeicherte Eingaben zu einem anderen Stand dieser Antwort.','draftRestore'=>'Übernehmen','draftDiscard'=>'Verwerfen'];
 $copy['en'] += ['draftFound'=>'There is unsaved input that belongs to a different state of this answer.','draftRestore'=>'Use it','draftDiscard'=>'Discard'];
@@ -361,10 +276,8 @@ $copy['de'] += ['todayButton'=>'Heute'];
 $copy['en'] += ['todayButton'=>'Today'];
 $copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'];
 $copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
-$copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',
- 'faqEdit'=>'Wer die Umfrage verwaltet, kann Titel, Beschreibung und Ort ändern. Das verlängert die Frist nicht.'];
-$copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',
- 'faqEdit'=>'The host can change title, description and location. This does not extend the deadline.'];
+$copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',];
+$copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',];
 if (isset($_GET['i18n'])) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['lang'=>$language,'dict'=>$copy[$language]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -661,40 +574,17 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':
 </div>
 </header>
 <?php if($staging): ?><div class="staging-notice"><strong>STAGING</strong> · <span<?=ti('stagingNotice')?>><?=h($t['stagingNotice'])?></span></div><?php endif; ?>
-<main id="main" class="main<?=$wide?' wide':''?>">
+<?php $backArrow='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>'; ?>
+<main id="main" class="<?=$infoPage!==''?'info-main':'main'.($wide?' wide':'')?>">
 <?php if($error): ?><div role="alert" class="alert"<?=$errorKey!==''?ti($errorKey):''?>><?=h($error)?></div><?php endif; ?>
-<?php if($infoPage!==''): $back=is_array($_SESSION['back']??null)?$_SESSION['back']:null; $backKey=($back['kind']??'poll')==='create'?'backToCreate':'backToPoll'; ?>
-<p class="back-row"><a class="primary link-btn" id="back-link" href="<?=h(($back['url']??'/').'?lang='.$language)?>" data-lang-href<?=ti($backKey)?><?=$back?'':' hidden'?>><?=h($t[$backKey])?></a></p>
-<?php endif; ?>
-<?php if($infoPage==='faq'): ?>
-<article class="surface info-page"><h1<?=ti('faqTitle')?>><?=h($t['faqTitle'])?></h1><section id="retention"><h2<?=ti('faqRetentionTitle')?>><?=h($t['faqRetentionTitle'])?></h2><ul><li<?=ti('faqExpiryOpen')?>><?=h($t['faqExpiryOpen'])?></li><li<?=ti('faqExpiryClosed')?>><?=h($t['faqExpiryClosed'])?></li><li<?=ti('faqRepeatedClose')?>><?=h($t['faqRepeatedClose'])?></li><li<?=ti('faqEdit')?>><?=h($t['faqEdit'])?></li><li<?=ti('faqReopen')?>><?=h($t['faqReopen'])?></li><li<?=ti('faqManualDelete')?>><?=h($t['faqManualDelete'])?></li><li<?=ti('faqInaccessible')?>><?=h($t['faqInaccessible'])?></li><li<?=ti('faqPhysicalDelete')?>><?=h($t['faqPhysicalDelete'])?></li><li<?=ti('faqNoMidnight')?>><?=h($t['faqNoMidnight'])?></li><li<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></li></ul></section></article>
-<?php elseif($infoPage==='about'): ?>
-<article class="surface info-page"><h1<?=ti('aboutTitle')?>><?=h($t['aboutTitle'])?></h1><p<?=ti('aboutIntro')?>><?=h($t['aboutIntro'])?></p><p<?=ti('aboutWorkflow')?>><?=h($t['aboutWorkflow'])?></p><p<?=ti('aboutVisibility')?>><?=h($t['aboutVisibility'])?></p><p><span<?=ti('aboutRetention')?>><?=h($t['aboutRetention'])?></span> <a<?=ti('aboutFaqLink')?> href="<?=h($faqUrl.'#retention')?>" data-lang-href><?=h($t['aboutFaqLink'])?></a></p></article>
-<?php elseif($infoPage==='imprint'): ?>
-<article class="surface info-page"><h1<?=ti('imprintTitle')?>><?=h($t['imprintTitle'])?></h1>
-<h2<?=ti('imprintOperatorHead')?>><?=h($t['imprintOperatorHead'])?></h2><p<?=ti('imprintOperator')?>><?=h($t['imprintOperator'])?></p>
-<h2<?=ti('contactHead')?>><?=h($t['contactHead'])?></h2><p><a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a></p>
-<h2<?=ti('purposeHead')?>><?=h($t['purposeHead'])?></h2><p<?=ti('imprintPurpose')?>><?=h($t['imprintPurpose'])?></p>
-<h2<?=ti('imprintUseHead')?>><?=h($t['imprintUseHead'])?></h2><p<?=ti('imprintUse')?>><?=h($t['imprintUse'])?></p>
-</article>
-<?php elseif($infoPage==='privacy'): ?>
-<article class="surface info-page"><h1<?=ti('privacyTitle')?>><?=h($t['privacyTitle'])?></h1>
-<h2<?=ti('privacyControllerHead')?>><?=h($t['privacyControllerHead'])?></h2><p<?=ti('privacyController')?>><?=h($t['privacyController'])?></p><p><a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a></p>
-<h2<?=ti('privacyPollHead')?>><?=h($t['privacyPollHead'])?></h2><p<?=ti('privacyPollData')?>><?=h($t['privacyPollData'])?></p><p<?=ti('privacyVoteData')?>><?=h($t['privacyVoteData'])?></p><p<?=ti('privacyVisibility')?>><?=h($t['privacyVisibility'])?></p><p<?=ti('privacyPollPurpose')?>><?=h($t['privacyPollPurpose'])?></p>
-<h2<?=ti('privacyRetentionHead')?>><?=h($t['privacyRetentionHead'])?></h2><p<?=ti('privacyRetention')?>><?=h($t['privacyRetention'])?></p><p<?=ti('privacyDeletion')?>><?=h($t['privacyDeletion'])?></p><p<?=ti('faqBackups')?>><?=h($t['faqBackups'])?></p>
-<h2<?=ti('privacyCookiesHead')?>><?=h($t['privacyCookiesHead'])?></h2><p<?=ti('privacyCookiesIntro')?>><?=h($t['privacyCookiesIntro'])?></p><ul><li<?=ti('privacyCookieSession')?>><?=h($t['privacyCookieSession'])?></li><li<?=ti('privacyCookieLang')?>><?=h($t['privacyCookieLang'])?></li><li<?=ti('privacyCookieVote')?>><?=h($t['privacyCookieVote'])?></li></ul>
-<h2<?=ti('privacyStorageHead')?>><?=h($t['privacyStorageHead'])?></h2><p<?=ti('privacyStorageLocal')?>><?=h($t['privacyStorageLocal'])?></p><p<?=ti('privacyStorageSession')?>><?=h($t['privacyStorageSession'])?></p>
-<h2<?=ti('privacyLimitHead')?>><?=h($t['privacyLimitHead'])?></h2><p<?=ti('privacyLimit')?>><?=h($t['privacyLimit'])?></p>
-<h2<?=ti('privacyHostingHead')?>><?=h($t['privacyHostingHead'])?></h2><p<?=ti('privacyHosting')?>><?=h($t['privacyHosting'])?></p><p><a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer"<?=ti('privacyHosterLink')?>><?=h($t['privacyHosterLink'])?></a></p>
-<h2<?=ti('privacyEmailHead')?>><?=h($t['privacyEmailHead'])?></h2><p<?=ti('privacyEmail')?>><?=h($t['privacyEmail'])?></p><p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"<?=ti('privacyGoogleLink')?>><?=h($t['privacyGoogleLink'])?></a></p>
-<h2<?=ti('privacyLinksHead')?>><?=h($t['privacyLinksHead'])?></h2><p<?=ti('privacyLinks')?>><?=h($t['privacyLinks'])?></p>
-<h2<?=ti('privacyMailHead')?>><?=h($t['privacyMailHead'])?></h2><p<?=ti('privacyMail')?>><?=h($t['privacyMail'])?></p>
-<h2<?=ti('privacyRightsHead')?>><?=h($t['privacyRightsHead'])?></h2><p<?=ti('privacyRights')?>><?=h($t['privacyRights'])?></p><p><a href="https://www.dsb.gv.at/" target="_blank" rel="noopener noreferrer"<?=ti('privacyAuthorityLink')?>><?=h($t['privacyAuthorityLink'])?></a></p>
-</article>
+<?php if($infoPage!==''): $back=is_array($_SESSION['back']??null)?$_SESSION['back']:null; $backKey=$back===null?'backToHome':(($back['kind']??'poll')==='create'?'backToCreate':'backToPoll'); $otherLanguage=$language==='de'?'en':'de'; ?>
+<div class="info-return"><a id="back-link" href="<?=h(($back['url']??'/').'?lang='.$language)?>" data-lang-href><?=$backArrow?><span<?=ti($backKey)?>><?=h($t[$backKey])?></span></a></div>
+<article class="info-article" lang="<?=$language?>"><?=info_article($infoPage,$language)?></article>
+<template id="info-other" lang="<?=$otherLanguage?>"><?=info_article($infoPage,$otherLanguage)?></template>
 <?php elseif($invalidInfoPage): ?><section class="surface center"><h1<?=ti('notFound')?>><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>
-<p class="back-row create-back"><a class="secondary link-btn" id="back-link" href="/" data-lang-href<?=ti('backToPoll')?> hidden><?=h($t['backToPoll'])?></a></p>
+<p class="back-row create-back"><a class="secondary link-btn" id="back-link" href="/" data-lang-href hidden><?=$backArrow?><span<?=ti('backToPoll')?>><?=h($t['backToPoll'])?></span></a></p>
 <section class="hero" lang="en"><h1>Great minds think alike.</h1><p>Calendars don’t.</p></section>
 <form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="today" value=""><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
 <p class="create-lead"<?=ti('lead')?>><?=h($t['lead'])?></p>
@@ -770,6 +660,10 @@ $field=static fn(string $name, string $stored): string => $editFailed&&is_string
 </section></div>
 <?php endif; ?>
 <script type="application/json" id="poll-data"><?=poll_data($poll,$settings,$existing,(bool)$showSaved,(bool)$isHost)?></script>
-<?php endif; ?></main><footer class="tbx"><nav class="tbx-tools" aria-label="Toolbox"><span class="tbx-label">Toolbox:</span><a class="tbx-app" href="https://easytimer.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-easytimer.ico" alt="" width="14" height="14">easyTimer</a><a class="tbx-app tbx-here" href="/"><img src="/assets/favicon.svg" alt="" width="14" height="14">NoxPoll</a><a class="tbx-app" href="https://planning-poker.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-planning-poker.png" alt="" width="14" height="14">Planning Poker</a></nav><div class="tbx-meta"><span>Crafted with <span class="footer-heart" role="img" aria-label="love">&#x2665;&#xFE0E;</span> by <a href="https://rolandseper.at" target="_blank" rel="noopener noreferrer">Roland B. Seper</a> | <a href="https://rbsnet.at" target="_blank" rel="noopener noreferrer">rbsnet.at</a> © 2026</span><span class="tbx-legal"><a href="<?=h($imprintUrl)?>" data-lang-href<?=ti('menuImprint')?>><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>" data-lang-href<?=ti('menuPrivacy')?>><?=h($t['menuPrivacy'])?></a></span></div></footer>
-<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','confirmedMin','openShort','openMax','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+<?php endif; ?></main>
+<?php if($infoPage!==''): ?><nav class="info-links" aria-label="<?=h($t['menuInformation'])?>" data-i18n-attr="aria-label:menuInformation">
+<?php foreach(['about'=>['menuAbout',$aboutUrl],'faq'=>['menuFaq',$faqUrl],'imprint'=>['menuImprint',$imprintUrl],'privacy'=>['menuPrivacy',$privacyUrl]] as $page=>[$key,$url]): ?><a href="<?=h($url)?>" data-lang-href<?=ti($key)?><?=$infoPage===$page?' aria-current="page"':''?>><?=h($t[$key])?></a>
+<?php endforeach; ?></nav><?php endif; ?>
+<footer class="tbx"><nav class="tbx-tools" aria-label="Toolbox"><span class="tbx-label">Toolbox:</span><a class="tbx-app" href="https://easytimer.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-easytimer.ico" alt="" width="14" height="14">easyTimer</a><a class="tbx-app tbx-here" href="/"><img src="/assets/favicon.svg" alt="" width="14" height="14">NoxPoll</a><a class="tbx-app" href="https://planning-poker.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-planning-poker.png" alt="" width="14" height="14">Planning Poker</a></nav><div class="tbx-meta"><span>Crafted with <span class="footer-heart" role="img" aria-label="love">&#x2665;&#xFE0E;</span> by <a href="https://rolandseper.at" target="_blank" rel="noopener noreferrer">Roland B. Seper</a> | <a href="https://rbsnet.at" target="_blank" rel="noopener noreferrer">rbsnet.at</a> © 2026</span><span class="tbx-legal"><a href="<?=h($imprintUrl)?>" data-lang-href<?=ti('menuImprint')?>><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>" data-lang-href<?=ti('menuPrivacy')?>><?=h($t['menuPrivacy'])?></a></span></div></footer>
+<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tie','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','confirmedMin','openShort','openMax','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','backToPoll','backToCreate','backToHome'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

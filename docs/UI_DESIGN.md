@@ -97,14 +97,15 @@ Both are secondary, also for the host, and must not push result or board down.
 
 ### Back from the info pages
 
-- FAQ, About and later info pages (imprint and so on) show a clearly visible button at the top: back to the last viewed poll, or back to the new poll when the visitor came from the create page. It stays while moving between info pages and follows the language switch.
+- FAQ, About, Imprint and Privacy have one button that scrolls along: back to the last viewed poll, or back to the new poll when the visitor came from the create page. Without a page viewed before, it leads to the start page. It stays while moving between info pages and follows the language switch.
 - The create page keeps everything entered (title, description, location, switches, dates, online days) in sessionStorage and restores it. The draft is dropped once the poll is created.
 - The button target lives in sessionStorage of the tab, so a host returns with host rights. The manage token never appears in server-rendered info pages. Without JavaScript the server session offers the way back without the token.
 
 ### Imprint and privacy
 
-- Own pages in DE and EN (`?page=imprint`, `?page=privacy`), based on the EasyTimer texts and adapted to what NoxPoll stores. They are linked in the menu and in the footer, so they stay reachable without JavaScript, where the menu does not open.
+- Own pages in DE and EN (`?page=imprint`, `?page=privacy`). The imprint holds the disclosure that section 25 of the Austrian Media Act requires. They are linked in the menu and in the footer, so they stay reachable without JavaScript, where the menu does not open.
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
+- The texts of all four info pages are static HTML in `src/info.php`, one version per language. Each page carries both; the language switch swaps them. `tests/smoke.py` checks that both have the same structure. Layout and order are shared with easyTimer and Planning Poker.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 
 ### Editing the poll details

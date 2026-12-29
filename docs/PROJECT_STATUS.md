@@ -4,9 +4,9 @@
 
 ## UI redesign (2026-12-28)
 
-**State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The column header fix described below is not yet deployed. [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
+**State:** released to staging and production on 2026-12-28 (`cf6e808`), together with the shared Toolbox footer and the shared landing page top; see the [release record](DEPLOYMENT.md#ui-redesign-footer-and-landing-page-top--2026-12-28). The answer-header fix and shared contact address were released on 2026-12-29 at `330b35d`; see [deployment evidence](DEPLOYMENT.md#contact-address-and-answer-headers--2026-12-29). [UI_DESIGN.md](UI_DESIGN.md) owns behaviour.
 
-**After the release:** "Notfalls" and "If needed" above the answer buttons were cut off; fixed on `feature/ui-redesign`, awaiting release.
+**After the release:** "Notfalls" and "If needed" above the answer buttons were cut off; fixed and deployed to staging and production on 2026-12-29.
 
 - Redesigned create and poll pages: result field, chronological/best-first/calendar views, "who has to attend", matrix, host side drawer, copy participant link. POC wording and the "Facilitator Toolbox" name removed from the pages.
 - Poll settings (location, "If needed" on/off, "online only", "prefer on site", online-only days), per-answer online flags and comments, ranking rule.

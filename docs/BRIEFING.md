@@ -90,6 +90,7 @@ From the repository root, initialize `var/polls.json` with exactly `[]` only for
 ```bash
 php -l public/index.php
 php -l public/router.php
+php -l src/info.php
 php -l src/store.php
 node --check public/assets/app.js
 node --check public/assets/poll.js
