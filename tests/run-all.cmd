@@ -25,6 +25,10 @@ set "CHECK=php -l public/index.php"
 call %CHECK%
 if errorlevel 1 goto failed
 
+set "CHECK=php -l src/info.php"
+call %CHECK%
+if errorlevel 1 goto failed
+
 set "CHECK=php -l src/store.php"
 call %CHECK%
 if errorlevel 1 goto failed

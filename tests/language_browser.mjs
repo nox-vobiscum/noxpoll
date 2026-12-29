@@ -228,7 +228,7 @@ try {
         'HTTP 500': "() => Promise.resolve(new Response('boom', { status: 500 }))",
         'not JSON': "() => Promise.resolve(new Response('<html>', { status: 200 }))",
         'wrong language': "() => Promise.resolve(new Response(JSON.stringify({ lang: 'de', dict: {} }), { status: 200 }))",
-        'incomplete dictionary': `async (url) => { const real = await window.__fetch(url); const body = await real.json(); delete body.dict.faqBackups; delete body.dict.copy; return new Response(JSON.stringify(body), { status: 200 }); }`,
+        'incomplete dictionary': `async (url) => { const real = await window.__fetch(url); const body = await real.json(); delete body.dict.menuFaq; delete body.dict.copy; return new Response(JSON.stringify(body), { status: 200 }); }`,
         'wrong array size': `async (url) => { const real = await window.__fetch(url); const body = await real.json(); body.dict.months = body.dict.months.slice(1); return new Response(JSON.stringify(body), { status: 200 }); }`,
     };
     for (const [name, replacement] of Object.entries(failures)) {

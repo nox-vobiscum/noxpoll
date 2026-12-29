@@ -235,12 +235,12 @@ if __name__ == '__main__':
         assert 'href="/?page=faq&amp;lang=en#retention"' in home_en
         faq_de,_=get(client(),'/?page=faq&lang=de')
         assert_contains(faq_de,'Häufige Fragen')
-        assert re.search(r'<a [^>]*id="back-link"[^>]* hidden>',faq_de), 'Nothing viewed yet, so there is nothing to go back to'
-        for phrase in ('180 Tage nach ihrer Erstellung','30 Tage nach dem Schließen','Mehrfaches Schließen verlängert die Frist nicht','Wiederöffnen setzt die ursprüngliche Frist nicht zurück','vertraulichen Verwaltungslink','sofort unzugänglich','UTC (Weltzeit)','nicht garantiert genau um Mitternacht','Sicherungskopien'):
+        assert re.search(r'<a id="back-link" href="/\?lang=de" data-lang-href>.*?>Zur Startseite</span>',faq_de), 'Nothing viewed yet, so the way back is the start page'
+        for phrase in ('<b>180 Tage</b> nach dem Erstellen','<b>30 Tage</b> nach dem Schließen','gilt die ursprüngliche Frist von 180 Tagen weiter','Bearbeiten verlängert die Frist nicht','über den Verwaltungslink','sofort nicht mehr erreichbar','meist innerhalb eines Tages','Sicherungskopien'):
             assert_contains(faq_de,phrase)
         faq_en,_=get(client(),'/?page=faq&lang=en')
         assert_contains(faq_en,'Frequently asked questions')
-        for phrase in ('180 days after creation','30 days after closing','does not extend the deadline','does not reset that original deadline','confidential management link','inaccessible immediately','after midnight UTC','not guaranteed to run exactly at midnight','existing backups'):
+        for phrase in ('<b>180 days</b> after it was created','<b>30 days</b> after it was closed','original period of 180 days applies again','Editing does not extend the period','with the host link','can no longer be opened from that moment','usually within a day','backup copies'):
             assert_contains(faq_en,phrase)
         assert 'href="/?page=faq&amp;lang=de"' in faq_de and 'href="/?page=faq&amp;lang=en"' in faq_de
         # Menu pilot: server-rendered language state and information links that keep the language.
@@ -250,6 +250,7 @@ if __name__ == '__main__':
         assert '<a href="/?page=about&amp;lang=de" data-lang-href data-i18n="menuAbout">Über</a>' in faq_de and '<a href="/?page=about&amp;lang=en" data-lang-href data-i18n="menuAbout">About</a>' in faq_en
         assert 'aria-label="Menü"' in faq_de and 'aria-label="Menu"' in faq_en
         # Language switch: parity of both dictionaries, targets that exist in both languages, and the endpoint.
+        assert 'id="retention"' in faq_de and faq_de.index('id="retention"')<faq_de.index('<template id="info-other" lang="en">'), 'The help links of the application lead to the visible text'
         targets=set(re.findall(r'data-i18n="(\w+)"',faq_de))|{k for pair in re.findall(r'data-i18n-attr="([^"]+)"',faq_de) for k in (x.split(':')[1] for x in pair.split(';'))}
         assert targets
         for code in ('de','en'):
@@ -265,31 +266,32 @@ if __name__ == '__main__':
         faq_switch_page,_=get(client(),faq_switch_de)
         assert_contains(faq_switch_page,'Häufige Fragen')
         for page_name,lang,terms in [
-            ('imprint','de',['Impressum','Betreiber und Medieninhaber','Bruckneudorf, Österreich','NoxPoll']),
-            ('imprint','en',['Imprint','Operator and media owner','Bruckneudorf, Austria','scheduling polls']),
-            ('privacy','de',['Datenschutz','180 Tage','30 Tage','noxpoll_lang','sessionStorage','IP-Adresse','ALL-INKL']),
-            ('privacy','en',['Privacy Policy','180 days','30 days','PHPSESSID','localStorage','IPv6','ALL-INKL'])]:
+            ('imprint','de',['Impressum','Medieninhaber und Betreiber','§ 25 Mediengesetz','Bruckneudorf, Österreich','NoxPoll']),
+            ('imprint','en',['Imprint','Media owner and operator','Austrian Media Act','Bruckneudorf, Austria','finding a date']),
+            ('privacy','de',['Datenschutz','180 Tage','30 Tage','PHPSESSID','noxpoll_lang','noxpoll_v_','IP-Adresse','ALL-INKL','Art. 6 Abs. 1 lit. f DSGVO','Standardvertragsklauseln','Widerspruchsrecht','Datenschutzbehörde','freiwillig']),
+            ('privacy','en',['Privacy Policy','180 days','30 days','PHPSESSID','noxpoll_lang','noxpoll_v_','IP address','ALL-INKL','Art. 6(1)(f) GDPR','standard contractual clauses','Right to object','Data Protection Authority','voluntary'])]:
             legal,_=get(client(),f'/?page={page_name}&lang={lang}')
-            for term in terms: assert_contains(legal,term)
+            shown=re.search(r'<article class="info-article" lang="'+lang+r'">.*?</article>',legal,re.S).group(0)
+            for term in terms: assert_contains(shown,term)
             assert '<meta name="robots" content="noindex">' in legal
             assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
             assert 'id="back-link"' in legal
             footer=re.search(r'<footer class="tbx">.*?</footer>',legal,re.S).group(0)
             assert f'href="/?page=imprint&amp;lang={lang}"' in footer and f'href="/?page=privacy&amp;lang={lang}"' in footer
-            if page_name=='privacy':
-                assert_contains(legal,'auch ein gewöhnlicher Aufruf' if lang=='de' else 'including ordinary navigation')
             assert 'easyTimer' not in re.search(r'<main.*?</main>',legal,re.S).group(0), 'Legal texts are adapted to NoxPoll'
         about_de,_=get(client(),'/?page=about&lang=de')
-        assert_contains(about_de,'kostenloses, leichtes Werkzeug')
-        assert_contains(about_de,'Erstelle eine Umfrage, teile den Link, stimme ab')
-        assert_contains(about_de,'Namen und Antworten sind für alle sichtbar')
-        assert_contains(about_de,'Neue anonyme Umfragen laufen nach 180 Tagen ab')
+        for phrase in ('Finde mit anderen einen Termin','Verwaltungslink sichern','Alle mit dem Teilnahme-Link sehen Namen','Umfragen werden automatisch gelöscht'): assert_contains(about_de,phrase)
         assert 'href="/?page=faq&amp;lang=de#retention"' in about_de
         about_en,_=get(client(),'/?page=about&lang=en')
-        assert_contains(about_en,'free, lightweight tool')
-        assert_contains(about_en,'Create a poll, share its link, vote')
-        assert_contains(about_en,'visible to anyone who has the shareable participant link')
-        assert_contains(about_en,'New anonymous polls expire after 180 days')
+        for phrase in ('Find a date together with others','Save the host link','Everyone with the participant link sees names','Polls are deleted automatically'): assert_contains(about_en,phrase)
+        # Both languages say the same: equal structure on every information page, links in the same order as in the menu.
+        tags=lambda text: [t for t in re.findall(r'<(\w+)',text) if t not in ('b','br')]
+        for page_name in ('about','faq','imprint','privacy'):
+            served,_=get(client(),f'/?page={page_name}&lang=de')
+            visible,other=re.search(r'<article class="info-article" lang="de">(.*?)</article>\s*<template id="info-other" lang="en">(.*?)</template>',served,re.S).groups()
+            assert tags(visible)==tags(other), f'{page_name}: German and English differ in structure'
+            links=re.findall(r'href="/\?page=(\w+)&amp;lang=de"',re.search(r'<nav class="info-links".*?</nav>',served,re.S).group(0))
+            assert links==['about','faq','imprint','privacy']
         assert 'href="/?page=faq&amp;lang=en#retention"' in about_en
         assert 'href="/?page=about&amp;lang=de"' in about_de and 'href="/?page=about&amp;lang=en"' in about_de
         about_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',about_de).group(1))

@@ -84,8 +84,9 @@ const backLink = document.getElementById('back-link');
 // The create page leads back to the poll seen last in this tab, info pages to whatever was seen last.
 const back = backLink && session.get(viewing === 'create' ? 'noxpoll-poll' : 'noxpoll-back');
 if (back && typeof back.url === 'string' && /^\/(?!\/)/.test(back.url)) {
-  backLink.dataset.i18n = back.kind === 'create' ? 'backToCreate' : 'backToPoll';
-  backLink.textContent = copy[backLink.dataset.i18n];
+  const label = backLink.querySelector('[data-i18n]');
+  label.dataset.i18n = back.kind === 'create' ? 'backToCreate' : 'backToPoll';
+  label.textContent = copy[label.dataset.i18n];
   backLink.setAttribute('href', withLanguage(back.url, lang));
   backLink.hidden = false;
 }
@@ -258,7 +259,18 @@ function formatDate(key, dict) {
 function withLanguage(href, target) {
   const url = new URL(href, location.href); url.searchParams.set('lang', target); return url.pathname + url.search + url.hash;
 }
+// Information pages carry the text of the other language along; the switch swaps the two.
+function swapArticle(target) {
+  const article = document.querySelector('.info-article'), other = document.getElementById('info-other');
+  if (!article || !other || other.lang !== target) return;
+  const previous = document.createDocumentFragment();
+  previous.append(...article.childNodes);
+  article.append(other.content);
+  other.content.append(previous);
+  [article.lang, other.lang] = [other.lang, article.lang];
+}
 function applyLanguage(dict, target) {
+  swapArticle(target);
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = dict[el.dataset.i18n]; });
   document.querySelectorAll('[data-i18n-attr]').forEach(el => el.dataset.i18nAttr.split(';').forEach(pair => { const [attr, key] = pair.split(':'); el.setAttribute(attr, dict[key]); }));
   document.querySelectorAll('[data-count]').forEach(el => { el.textContent = formatCount(Number(el.dataset.count), dict[el.dataset.forms]); });

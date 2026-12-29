@@ -41,9 +41,44 @@
 
 
 .retention-note{font-size:.84rem;color:var(--muted);margin:0 0 20px}
-.info-page h1{margin-bottom:24px}
-.info-page h2{font-size:1.2rem}
-.info-page li{margin-bottom:12px;line-height:1.55}
+/* Information pages: About, FAQ, Imprint, Privacy. The way back scrolls along. */
+.info-main,.info-links{width:min(100% - 40px,46rem - 40px);margin-inline:auto}.info-main{flex:1}
+.info-return{position:sticky;top:0;z-index:3;padding-block:10px;background:var(--bg)}
+.info-return a{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+.info-return a:hover{border-color:var(--accent);background:var(--selected)}
+.info-return svg,.create-back svg{width:17px;height:17px;flex:none}
+.info-article{padding-block:12px 28px;font-size:16px;line-height:1.6;overflow-wrap:break-word}
+.info-article h1{margin:0 0 10px;font-size:28px;line-height:1.25;font-weight:750;letter-spacing:-.02em}
+.info-article h2{margin:34px 0 8px;padding-top:18px;border-top:1px solid var(--border);font-size:19px;line-height:1.35;font-weight:700}
+.info-article h3{margin:0 0 4px;font-size:16px}
+.info-article p{margin:0 0 12px}
+.info-article .info-lead{margin-bottom:8px;color:var(--muted);font-size:18px;line-height:1.5}
+.info-article a{color:var(--accent);text-underline-offset:.2em}
+.info-article ul,.info-article ol{margin:0 0 12px;padding-left:22px}
+.info-article li{margin-bottom:6px}
+.info-article dl{margin:0 0 14px}
+.info-article dt{margin-top:10px;font-weight:650}
+.info-article dt small{display:inline-block;margin-left:6px;color:var(--muted);font-size:13px;font-weight:400}
+.info-article dd{margin:0;color:var(--muted)}
+.info-article .info-note{margin:16px 0;padding:14px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.info-article .info-note h2{margin:0 0 6px;padding:0;border:0;font-size:17px}
+.info-article .info-note :last-child{margin-bottom:0}
+.info-article .info-date{margin-top:20px;color:var(--muted);font-size:14px}
+.info-article details{border-bottom:1px solid var(--border)}
+.info-article details:has(+ h2){border-bottom:0}
+.info-article summary{position:relative;padding:12px 26px 12px 0;font-weight:600;list-style:none;cursor:pointer}
+.info-article summary::-webkit-details-marker{display:none}
+.info-article summary::after{content:"";position:absolute;top:19px;right:6px;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.info-article details[open]>summary::after{top:23px;transform:rotate(225deg)}
+.info-article summary:hover{color:var(--accent)}
+.info-article details>div{padding-bottom:6px}
+/* Link targets and keyboard focus must not end up below the sticky bar. */
+.info-article :is(a,summary,details,h2){scroll-margin-top:76px}
+.info-links{display:flex;flex-wrap:wrap;gap:0 20px;padding-block:6px;border-top:1px solid var(--border)}
+.info-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);font-size:14px;text-decoration:none}
+.info-links a:hover{color:var(--accent);text-decoration:underline}
+.info-links a[aria-current="page"]{color:var(--text);font-weight:700}
+@media(max-width:600px){.info-main,.info-links{width:calc(100% - 32px)}.info-article h1{font-size:25px}.info-article .info-lead{font-size:17px}}
 footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;color:var(--muted);font-size:.82rem}
 /* Shared Toolbox footer: tools and credit share one line on wide screens, two or more on narrow ones. */
 .tbx{flex-direction:column;gap:2px 32px;border-top:1px solid var(--border);padding-block:8px;font-size:.75rem;line-height:1.5;text-align:center}
@@ -349,7 +384,6 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .vote-row{min-height:39px}.answer>span{height:31px}.results-matrix td{padding-block:5px}.vote-footer input,.vote-footer .primary,.fill-no{min-height:40px}
 }
 .back-row{margin:0 0 16px}.back-row a[hidden]{display:none}
-.info-page p{line-height:1.55}.info-page h2{margin:24px 0 8px}.info-page{overflow-wrap:anywhere}
 .edit-poll{border-top:1px solid var(--border);margin-top:10px;font-size:.8rem}
 .edit-poll summary{min-height:36px;padding-block:8px;cursor:pointer;font-weight:650}
 .edit-poll .fields{margin-bottom:8px;gap:4px}.edit-poll .fields input,.edit-poll .fields textarea{width:100%;min-width:0;min-height:34px;padding:4px 10px}
@@ -371,7 +405,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .vote-footer input{flex-basis:150px}
 }
 .poll-retention{margin:0 0 4px;text-align:center;font-size:.76rem;color:var(--muted)}
-.create-back{margin:0 0 4px;text-align:center}.create-back .link-btn{margin:0;min-height:40px;padding-block:7px}
+.create-back{margin:0 0 4px;text-align:center}.create-back .link-btn{display:inline-flex;align-items:center;gap:8px;margin:0;min-height:40px;padding-block:7px}
 /* Host drawer: saving the details stands out; ending or deleting the poll keeps its distance. */
 .edit-poll .primary{width:100%;min-height:44px}.manage-state{margin-top:28px;padding-top:14px}.manage-state .secondary{font-weight:600;color:var(--muted)}
 /* Phones scroll anyway, so the poll page gets room to breathe. */
