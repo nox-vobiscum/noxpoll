@@ -133,7 +133,7 @@ HTML,
 <li>Abgelaufene Umfragen sind sofort gesperrt. Gelöscht werden sie beim ersten Aufruf der Website am folgenden Tag.</li>
 <li>Wer den Verwaltungslink hat, kann die Umfrage jederzeit löschen.</li>
 <li>Deine eigene Antwort lösche ich auf Anfrage.</li></ul>
-<p>In Sicherungskopien können gelöschte Daten noch enthalten sein, bis die Kopien überschrieben werden. Ich verwende sie nur, um NoxPoll nach einem Ausfall wiederherzustellen.</p>
+<p>In Sicherungskopien können gelöschte Daten noch enthalten sein, bis die Kopien überschrieben werden. Beim Hosting-Anbieter dauert das etwa vier Wochen. Ich verwende sie nur, um NoxPoll nach einem Ausfall wiederherzustellen.</p>
 <h2>Cookies und Speicher im Browser</h2>
 <dl>
 <dt>PHPSESSID <small>Cookie, bis du den Browser schließt</small></dt>
@@ -290,7 +290,7 @@ HTML,
 <li>Expired polls are blocked immediately. They are deleted when the website is first visited on the following day.</li>
 <li>Whoever has the host link can delete the poll at any time.</li>
 <li>I delete your own answer on request.</li></ul>
-<p>Deleted data may remain in backup copies until these are overwritten. I use them only to restore NoxPoll after a failure.</p>
+<p>Deleted data may remain in backup copies until these are overwritten. At the hosting provider this takes about four weeks. I use them only to restore NoxPoll after a failure.</p>
 <h2>Cookies and browser storage</h2>
 <dl>
 <dt>PHPSESSID <small>cookie, until you close the browser</small></dt>
