@@ -79,8 +79,8 @@ Name, answers and comment that are not saved yet stay in sessionStorage of the t
 
 ### Participant code and withdrawing an answer
 
-- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). Right after saving it stands above the form with a copy button and its explanation; on later visits in the same browser it is one line below the form. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving; every other state keeps the desktop target.
-- A browser without an own answer offers "Already voted? Enter your code" next to the name field as soon as somebody has answered. Case, hyphen and spaces do not matter. The code opens the own answer for changing and deleting.
+- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). When a code is issued, an overlay shows it large with a copy button and the explanation; it opens once and closes with its button or Escape. After that, and after later changes, it stands above the form with a copy button and its explanation; on later visits in the same browser it is one line below the form. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving; every other state keeps the desktop target.
+- A browser without an own answer offers "Already voted? Enter your code" as an outlined button next to the name field (full width on phones) as soon as somebody has answered. Case, hyphen and spaces do not matter. The code opens the own answer for changing and deleting.
 - "Delete my answer" sits below the form, opens a warning and needs a second click. It works while the poll is open, also for answers without a code.
 - Everyone sees "1 answer was withdrawn" below the comments: a counter without name or time.
 - Answers saved before codes existed keep their long browser secret and have no code.

@@ -310,6 +310,9 @@
     }
   }
 
+  // Without JavaScript the same code stands in the box above the form.
+  $('code-dialog')?.showModal();
+
   // A withdrawn answer must not come back as an offered draft.
   document.querySelector('.withdraw form')?.addEventListener('submit', () => session.remove(draftKey));
 

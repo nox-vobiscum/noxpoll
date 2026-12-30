@@ -133,6 +133,19 @@ try {
         document.querySelectorAll('.vote-row input[value=yes]').forEach(input=>input.click())`);
     await submit('#save-button');
     const code = await evaluate("document.querySelector('#own-code').value");
+    assert.equal(await evaluate("document.querySelector('#code-dialog').matches(':modal')&&document.querySelector('#code-dialog input').value"), code);
+    assert.equal(await evaluate("document.activeElement.matches('#code-dialog .copy-btn')"), true);
+    assert.ok(await evaluate("(()=>{const d=document.querySelector('#code-dialog'),i=d.querySelector('input');return d.scrollWidth<=d.clientWidth&&i.scrollWidth<=i.clientWidth})()"), 'the code fits the overlay');
+    await shot('2a-overlay-390');
+    await viewport(320, 640);
+    assert.ok(await evaluate("(()=>{const i=document.querySelector('#code-dialog input');return i.scrollWidth<=i.clientWidth})()"), 'the code fits at 320');
+    await shot('2a-overlay-320');
+    await viewport(1366, 650);
+    await shot('2a-overlay-1366');
+    await viewport(390);
+    await evaluate("document.querySelector('#code-dialog form button').click()");
+    assert.equal(await evaluate("document.querySelector('#code-dialog').open"), false);
+    pass('The first save opens the code in an overlay that can be closed');
     assert.match(code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     assert.ok(await evaluate("document.querySelector('.own-code').matches('.fresh')&&document.querySelector('.own-code').getBoundingClientRect().top<document.querySelector('#vote-form').getBoundingClientRect().top"));
     assert.ok(await fits());
@@ -180,6 +193,11 @@ try {
     assert.ok(await fits());
     await evaluate("document.querySelector('.own-code').scrollIntoView({block:'center'})");
     await shot('5b-opened-390');
+
+    await evaluate("document.querySelector('.vote-row input[value=no]').click()");
+    await submit('#save-button');
+    assert.equal(await evaluate("document.querySelector('#code-dialog')"), null, 'a later change does not open the overlay again');
+    await open(`/p/${id}?lang=de`, 390);
 
     // An unsaved change must not come back after the answer is gone.
     await evaluate("document.querySelector('#comment').value='draft';document.querySelector('#comment').dispatchEvent(new Event('input'));document.querySelector('.withdraw').open=true;");

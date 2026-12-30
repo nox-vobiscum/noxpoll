@@ -406,6 +406,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $comment=is_string($_POST['comment']??null)?$_POST['comment']:'';
             $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null,null,NOXPOLL_MAX_STORAGE_BYTES,$online,$comment);
             set_answer_cookie($pollId,$newProof);
+            // Only a newly issued code opens the overlay; later edits keep the quiet box.
+            if ($newProof!==$proof) $_SESSION['code_flash']=$pollId;
             // The fragment reaches only the tab that sent this vote; its script may then drop the draft.
             move(poll_url($pollId,route_query(['saved'=>'1'])).'#stored');
         }
@@ -490,6 +492,11 @@ $counts=$poll?tally($poll):[];
 // `saved` is only a redirect hint; never confirm saving on closed polls or alongside a rejected submission.
 $showSaved=$poll && !$poll['closed'] && $error==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['saved']);
 $participantCode=$existing!==null&&!$poll['closed']?proof_code($proof):null;
+$announceCode=false;
+if ($poll && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['code_flash'])) {
+    $announceCode=$_SESSION['code_flash']===$pollId && $participantCode!==null && $showSaved;
+    unset($_SESSION['code_flash']);
+}
 $showWithdrawn=false;
 if ($poll && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['withdrawn_flash'])) {
     $showWithdrawn=$_SESSION['withdrawn_flash']===$pollId && $existing===null;
@@ -689,6 +696,7 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':
 <?php if($showSaved): $savedKey=$participantCode!==null?'savedShort':'saved'; ?><p class="saved-note" role="status">✓ <span<?=ti($savedKey)?>><?=h($t[$savedKey])?></span></p><?php endif; ?>
 <?php if($showWithdrawn): ?><p class="saved-note" role="status">✓ <span<?=ti('withdrawDone')?>><?=h($t['withdrawDone'])?></span></p><?php endif; ?>
 <?php if($participantCode!==null && $showSaved) render_own_code($participantCode,true,$t); ?>
+<?php if($announceCode): ?><dialog class="code-dialog" id="code-dialog" aria-labelledby="code-dialog-title" aria-describedby="code-dialog-help"><p class="saved-note">✓ <span<?=ti('savedShort')?>><?=h($t['savedShort'])?></span></p><h2 id="code-dialog-title"<?=ti('codeLabel')?>><?=h($t['codeLabel'])?></h2><div class="code-dialog-code"><input readonly translate="no" value="<?=h($participantCode)?>" aria-labelledby="code-dialog-title"><button type="button" class="copy-btn primary" autofocus><span class="copy-icon" aria-hidden="true">⧉</span> <span<?=ti('copy')?>><?=h($t['copy'])?></span></button></div><p id="code-dialog-help"<?=ti('codeHelp')?>><?=h($t['codeHelp'])?></p><form method="dialog"><button type="submit" class="secondary"<?=ti('closeDrawer')?>><?=h($t['closeDrawer'])?></button></form></dialog><?php endif; ?>
 <?php if($canEnterCode=$existing===null && !$poll['closed'] && $poll['voters']): ?><form method="post" id="code-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="code"></form><?php endif; ?>
 <?php if(!$poll['closed']): ?>
 <p class="visibility-notice" data-i18n="visibilityNotice"><?=h($t['visibilityNotice'])?></p>
