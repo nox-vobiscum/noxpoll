@@ -270,7 +270,7 @@ After authorized hardening deployment, inspect actual `Set-Cookie` responses and
 | Cookie | Trigger | Required policy |
 | --- | --- | --- |
 | `PHPSESSID` | First admissible page request | `Secure`, `HttpOnly`, `SameSite=Lax`; PHP uses strict session mode. Lifetime/path/domain are inherited from PHP session configuration (usual defaults: session lifetime, `Path=/`, no Domain). Record actual target settings and verify appropriate lifetime and application scope without an unnecessarily broad domain. |
-| `noxpoll_v_<poll-id>` | Successful vote, including edit | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. Poll ID is the eight-character public ID, not a UUID. |
+| `noxpoll_v_<poll-id>` | Successful vote, including edit; opening an answer with its participant code. Withdrawing the answer removes it | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. Poll ID is the eight-character public ID, not a UUID. |
 | `noxpoll_lang` | Explicit `?lang=de` / `?lang=en`, including the language switch | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. |
 
 Create a poll, vote from a separate participant session, then edit the response. Verify one participant remains with updated answers and the same identity; cookie proof values may be refreshed. Switch language and verify persistence after navigation without a `lang` parameter. Confirm the session remains usable through create, vote and management requests; strict mode alone is not a complete session-fixation test.

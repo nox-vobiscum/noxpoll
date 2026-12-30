@@ -10,8 +10,12 @@ const NOXPOLL_MAX_COMMENT_LENGTH = 200;
 const NOXPOLL_RATE_LIMITS = [
     'create' => ['limit' => 6, 'window' => 3600],
     'vote' => ['limit' => 150, 'window' => 600],
+    'code' => ['limit' => 20, 'window' => 600],
 ];
 const NOXPOLL_RATE_LIMIT_MAX_ENTRIES = 5000;
+/** Participant codes: 32 characters without 0/O and 1/I, so eight of them are 40 random bits. */
+const NOXPOLL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const NOXPOLL_CODE_LENGTH = 8;
 
 final class CapacityLimitException extends DomainException {
     public string $limit;
@@ -57,6 +61,36 @@ function data_path(): string {
 function new_token(int $bytes = 18): string { return bin2hex(random_bytes($bytes)); }
 function new_poll_id(): string { return rtrim(strtr(base64_encode(random_bytes(6)), '+/', '-_'), '='); }
 function token_hash(string $token): string { return hash('sha256', $token); }
+function new_participant_code(): string {
+    $code = '';
+    for ($i = 0; $i < NOXPOLL_CODE_LENGTH; ++$i) $code .= NOXPOLL_CODE_ALPHABET[random_int(0, strlen(NOXPOLL_CODE_ALPHABET) - 1)];
+    return $code;
+}
+/** Case, hyphens and spaces do not matter when a code is typed in. */
+function normalize_participant_code(mixed $input): ?string {
+    if (!is_string($input) || strlen($input) > 64) return null;
+    $code = strtoupper((string)preg_replace('/[\s\-\x{2010}-\x{2015}]+/u', '', $input));
+    return preg_match('/^['.NOXPOLL_CODE_ALPHABET.']{'.NOXPOLL_CODE_LENGTH.'}$/D', $code) ? $code : null;
+}
+/**
+ * The browser cookie of a coded answer: the code plus a part derived from the random salt stored with the answer.
+ * The code alone therefore never works as a cookie, and guesses have to pass the rate-limited code form.
+ */
+function code_proof(string $code, string $salt): string { return $code.'.'.hash_hmac('sha256', $code, $salt); }
+/** The code as shown to people (K7QM-4XPD), or null for answers given before codes existed. */
+function proof_code(string $proof): ?string {
+    if (!preg_match('/^(['.NOXPOLL_CODE_ALPHABET.']{4})(['.NOXPOLL_CODE_ALPHABET.']{4})\.[a-f0-9]{64}$/D', $proof, $match)) return null;
+    return $match[1].'-'.$match[2];
+}
+/** The cookie value that belongs to a code in this poll, or null if no answer has it. */
+function proof_for_code(array $poll, string $code): ?string {
+    foreach ($poll['voters'] as $voter) {
+        if (!is_string($voter['codeSalt'] ?? null)) continue;
+        $proof = code_proof($code, $voter['codeSalt']);
+        if (hash_equals($voter['proofHash'], token_hash($proof))) return $proof;
+    }
+    return null;
+}
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[A-Za-z0-9_-]{8}$/D', $id); }
 
 function retention_timestamp(mixed $value): ?DateTimeImmutable {
@@ -505,8 +539,10 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
         }
         if ($found === null) {
             if (count($poll['voters']) >= NOXPOLL_MAX_PARTICIPANTS_PER_POLL) throw new CapacityLimitException('participants');
-            $proof = new_token(24);
-            $poll['voters'][] = ['name'=>$name,'votes'=>$votes,'proofHash'=>token_hash($proof),'updatedAt'=>gmdate('c')] + $extras;
+            do { $code = new_participant_code(); } while (proof_for_code($poll, $code) !== null);
+            $salt = new_token(16);
+            $proof = code_proof($code, $salt);
+            $poll['voters'][] = ['name'=>$name,'votes'=>$votes,'proofHash'=>token_hash($proof),'codeSalt'=>$salt,'updatedAt'=>gmdate('c')] + $extras;
         } else {
             $poll['voters'][$found]['name']=$name;
             $poll['voters'][$found]['votes']=$votes;
@@ -517,6 +553,33 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
         return $proof;
     }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
 }
+/** Returns the cookie value for a code typed in on another device. Reads only. */
+function redeem_participant_code(string $pollId, mixed $input, ?DateTimeImmutable $now = null): string {
+    $poll = find_poll($pollId, $now);
+    if ($poll === null) throw new PollRequestException('notFound');
+    if ($poll['closed']) throw new PollClosedException('This poll is closed.');
+    $code = normalize_participant_code($input);
+    $proof = $code === null ? null : proof_for_code($poll, $code);
+    if ($proof === null) throw new PollRequestException('codeUnknown');
+    return $proof;
+}
+/** Removes the participant's own answer completely; only a counter without name or time remains. */
+function withdraw_vote(string $pollId, ?string $proof, ?DateTimeImmutable $now = null): void {
+    with_polls(function (&$polls) use ($pollId, $proof, $now): void {
+        if (!isset($polls[$pollId])) throw new PollRequestException('notFound');
+        $poll = &$polls[$pollId];
+        if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
+        if ($poll['closed']) throw new PollClosedException('This poll is closed.');
+        if ($proof) foreach ($poll['voters'] as $i=>$voter) {
+            if (!hash_equals($voter['proofHash'], token_hash($proof))) continue;
+            array_splice($poll['voters'], $i, 1);
+            $poll['withdrawn'] = withdrawn_count($poll) + 1;
+            return;
+        }
+        throw new PollRequestException('answerGone');
+    }, true);
+}
+function withdrawn_count(array $poll): int { return max(0, is_int($poll['withdrawn'] ?? null) ? $poll['withdrawn'] : 0); }
 function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {
     with_polls(function (&$polls) use ($id,$manage,$closed,$now): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {

@@ -41,11 +41,14 @@ HTML,
 </details>
 <details><summary>Kann ich meine Antwort ändern?</summary>
 <div>
-<p>Ja, solange die Umfrage offen ist und du denselben Browser verwendest. Öffne einfach wieder den Teilnahme-Link. Auf einem anderen Gerät erkennt dich NoxPoll nicht.</p></div>
+<p>Ja, solange die Umfrage offen ist. Öffne einfach wieder den Teilnahme-Link. Im selben Browser erkennt dich NoxPoll von selbst.</p>
+<p>In einem anderen Browser oder auf einem anderen Gerät brauchst du deinen Teilnahme-Code. Du siehst ihn nach dem Abstimmen und später jederzeit im selben Browser. Notiere, fotografiere oder kopiere ihn. Gib ihn nicht weiter: Wer den Code hat, kann deine Antwort ändern oder löschen. Verlorene Codes kann niemand wiederherstellen.</p>
+<p>Antworten, die vor der Einführung der Codes gespeichert wurden, haben keinen Code. Sie lassen sich nur im selben Browser ändern.</p></div>
 </details>
 <details><summary>Kann ich meine Antwort löschen?</summary>
 <div>
-<p>Selbst kannst du sie nur ändern. Zum Löschen schreib an <a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a> und schick den Link zur Umfrage mit.</p></div>
+<p>Ja, solange die Umfrage offen ist: mit „Meine Antwort löschen“ unter deiner Antwort. Auf einem anderen Gerät gibst du zuerst deinen Teilnahme-Code ein. Name, Antworten und Kommentar werden gelöscht. Alle sehen nur, dass eine Antwort zurückgezogen wurde, ohne Name und Zeitpunkt.</p>
+<p>Ist die Umfrage geschlossen oder der Code verloren, schreib an <a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a> und schick den Link zur Umfrage mit.</p></div>
 </details>
 <details><summary>Wer sieht, was ich eintrage?</summary>
 <div>
@@ -122,7 +125,7 @@ HTML,
 <dd>Titel, Beschreibung, Ort, Termine, Einstellungen, Zeitpunkt des Erstellens und Schließens</dd>
 <dt>Wenn du abstimmst</dt>
 <dd>dein Name, deine Antworten, dein Kommentar, Zeitpunkt der letzten Änderung</dd></dl>
-<p>Dazu kommen verschlüsselte Prüfwerte (Hashwerte). An ihnen erkennt NoxPoll den Verwaltungslink und deinen Browser, ohne die Schlüssel selbst zu speichern.</p>
+<p>Dazu kommen verschlüsselte Prüfwerte (Hashwerte). An ihnen erkennt NoxPoll den Verwaltungslink, deinen Browser und deinen Teilnahme-Code, ohne die Schlüssel oder den Code selbst zu speichern. Ziehst du deine Antwort zurück, bleibt nur die Anzahl der zurückgezogenen Antworten gespeichert.</p>
 <p>Ich verarbeite diese Daten, um die Umfrage durchzuführen und das Ergebnis zu zeigen. Rechtsgrundlage ist das berechtigte Interesse, dir und den anderen Teilnehmenden genau diese Funktion anzubieten (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <p>Deine Angaben sind freiwillig. Ohne einen Namen kannst du aber nicht abstimmen. Es muss nicht dein echter Name sein. Trage bitte nichts Vertrauliches ein, zum Beispiel keine Angaben zur Gesundheit.</p>
 <h2>Wer die Daten sieht</h2>
@@ -132,7 +135,7 @@ HTML,
 <li>Offene Umfragen laufen 180 Tage nach dem Erstellen ab, geschlossene 30 Tage nach dem Schließen.</li>
 <li>Abgelaufene Umfragen sind sofort gesperrt. Gelöscht werden sie beim ersten Aufruf der Website am folgenden Tag.</li>
 <li>Wer den Verwaltungslink hat, kann die Umfrage jederzeit löschen.</li>
-<li>Deine eigene Antwort lösche ich auf Anfrage.</li></ul>
+<li>Deine eigene Antwort kannst du löschen, solange die Umfrage offen ist. Danach lösche ich sie auf Anfrage.</li></ul>
 <p>In Sicherungskopien können gelöschte Daten noch enthalten sein, bis die Kopien überschrieben werden. Beim Hosting-Anbieter dauert das etwa vier Wochen. Ich verwende sie nur, um NoxPoll nach einem Ausfall wiederherzustellen.</p>
 <h2>Cookies und Speicher im Browser</h2>
 <dl>
@@ -141,14 +144,14 @@ HTML,
 <dt>noxpoll_lang <small>Cookie, 1 Jahr</small></dt>
 <dd>deine Sprache</dd>
 <dt>noxpoll_v_… <small>Cookie, 1 Jahr</small></dt>
-<dd>damit du deine Antwort später ändern kannst</dd>
+<dd>dein Teilnahme-Code, damit du deine Antwort später ändern oder löschen kannst</dd>
 <dt>Darstellung <small>bleibt, bis du sie änderst</small></dt>
 <dd>hell, dunkel oder System</dd>
 <dt>Entwürfe und Rückweg <small>bis du den Tab schließt</small></dt>
 <dd>nicht gespeicherte Eingaben und die zuletzt geöffnete Umfrage, beim Ersteller samt Verwaltungslink</dd></dl>
 <p>All das ist nötig, damit NoxPoll funktioniert und sich deine Auswahl merkt. Eine Einwilligung ist dafür nicht erforderlich (§ 165 Abs. 3 TKG 2021). Du kannst alles in den Einstellungen deines Browsers löschen.</p>
 <h2>Schutz vor Missbrauch</h2>
-<p>Damit niemand massenhaft Umfragen oder Stimmen anlegt, zählt NoxPoll die Versuche pro Internetanschluss. Gespeichert wird nicht deine IP-Adresse, sondern ein daraus berechneter Prüfwert. Er gilt beim Erstellen eine Stunde, beim Abstimmen zehn Minuten und wird danach bei der nächsten Zählung entfernt. Rechtsgrundlage ist das berechtigte Interesse am Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<p>Damit niemand massenhaft Umfragen oder Stimmen anlegt, zählt NoxPoll die Versuche pro Internetanschluss. Gespeichert wird nicht deine IP-Adresse, sondern ein daraus berechneter Prüfwert. Er gilt beim Erstellen eine Stunde, beim Abstimmen und bei der Eingabe eines Teilnahme-Codes zehn Minuten und wird danach bei der nächsten Zählung entfernt. Rechtsgrundlage ist das berechtigte Interesse am Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h2>Aufruf der Website und Hosting</h2>
 <p>Die Website liegt bei ALL-INKL.COM – Neue Medien Münnich in Deutschland. Damit eine Seite bei dir ankommt, verarbeitet der Anbieter technische Verbindungsdaten wie deine IP-Adresse. Rechtsgrundlage ist das berechtigte Interesse an einem zuverlässigen und sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <p>Tritt ein technischer Fehler auf, schreibt der Server eine Meldung in ein Fehlerprotokoll. Zugriffsprotokolle sind ausgeschaltet. Zur Abwehr von Angriffen kann der Anbieter trotzdem kurzfristig Verbindungsdaten festhalten. Mehr dazu in den <a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer">Datenschutzinformationen von ALL-INKL</a>.</p>
@@ -198,11 +201,14 @@ HTML,
 </details>
 <details><summary>Can I change my answer?</summary>
 <div>
-<p>Yes, as long as the poll is open and you use the same browser. Simply open the participant link again. NoxPoll does not recognise you on another device.</p></div>
+<p>Yes, as long as the poll is open. Simply open the participant link again. In the same browser NoxPoll recognises you automatically.</p>
+<p>In another browser or on another device you need your participant code. You see it after voting and at any time later in the same browser. Write it down, photograph it or copy it. Do not pass it on: anyone who has the code can change or delete your answer. Nobody can restore a lost code.</p>
+<p>Answers saved before codes were introduced have no code. They can only be changed in the same browser.</p></div>
 </details>
 <details><summary>Can I delete my answer?</summary>
 <div>
-<p>You can only change it yourself. To have it deleted, write to <a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a> and include the link to the poll.</p></div>
+<p>Yes, as long as the poll is open: with “Delete my answer” below your answer. On another device, enter your participant code first. Your name, answers and comment are deleted. Everyone only sees that an answer was withdrawn, without name or time.</p>
+<p>If the poll is closed or the code is lost, write to <a href="mailto:kontakt@rbsnet.at">kontakt@rbsnet.at</a> and include the link to the poll.</p></div>
 </details>
 <details><summary>Who sees what I enter?</summary>
 <div>
@@ -279,7 +285,7 @@ HTML,
 <dd>title, description, location, dates, settings, time of creation and closing</dd>
 <dt>When you vote</dt>
 <dd>your name, your answers, your comment, time of the last change</dd></dl>
-<p>In addition there are encrypted check values (hashes). They let NoxPoll recognise the host link and your browser without storing the keys themselves.</p>
+<p>In addition there are encrypted check values (hashes). They let NoxPoll recognise the host link, your browser and your participant code without storing the keys or the code themselves. If you withdraw your answer, only the number of withdrawn answers remains stored.</p>
 <p>I process this data to run the poll and show the result. The legal basis is the legitimate interest in offering exactly this function to you and the other participants (Art. 6(1)(f) GDPR).</p>
 <p>What you enter is voluntary. Without a name, however, you cannot vote. It does not have to be your real name. Please do not enter anything confidential, for example nothing about health.</p>
 <h2>Who sees the data</h2>
@@ -289,7 +295,7 @@ HTML,
 <li>Open polls expire 180 days after creation, closed ones 30 days after closing.</li>
 <li>Expired polls are blocked immediately. They are deleted when the website is first visited on the following day.</li>
 <li>Whoever has the host link can delete the poll at any time.</li>
-<li>I delete your own answer on request.</li></ul>
+<li>You can delete your own answer while the poll is open. After that I delete it on request.</li></ul>
 <p>Deleted data may remain in backup copies until these are overwritten. At the hosting provider this takes about four weeks. I use them only to restore NoxPoll after a failure.</p>
 <h2>Cookies and browser storage</h2>
 <dl>
@@ -298,14 +304,14 @@ HTML,
 <dt>noxpoll_lang <small>cookie, 1 year</small></dt>
 <dd>your language</dd>
 <dt>noxpoll_v_… <small>cookie, 1 year</small></dt>
-<dd>so that you can change your answer later</dd>
+<dd>your participant code, so that you can change or delete your answer later</dd>
 <dt>Appearance <small>stays until you change it</small></dt>
 <dd>light, dark or system</dd>
 <dt>Drafts and way back <small>until you close the tab</small></dt>
 <dd>unsaved input and the last poll you opened, including the host link for its creator</dd></dl>
 <p>All of this is necessary for NoxPoll to work and to remember your choices. It does not require consent (section 165(3) of the Austrian Telecommunications Act 2021). You can delete everything in your browser settings.</p>
 <h2>Protection against misuse</h2>
-<p>To stop anyone from creating polls or votes in bulk, NoxPoll counts the attempts per internet connection. It does not store your IP address but a check value calculated from it. This value is valid for one hour when creating a poll and ten minutes when voting, and is then removed at the next count. The legal basis is the legitimate interest in protection against misuse (Art. 6(1)(f) GDPR).</p>
+<p>To stop anyone from creating polls or votes in bulk, NoxPoll counts the attempts per internet connection. It does not store your IP address but a check value calculated from it. This value is valid for one hour when creating a poll and ten minutes when voting or entering a participant code, and is then removed at the next count. The legal basis is the legitimate interest in protection against misuse (Art. 6(1)(f) GDPR).</p>
 <h2>Visiting the website and hosting</h2>
 <p>The website is hosted by ALL-INKL.COM – Neue Medien Münnich in Germany. To deliver a page to you, the provider processes technical connection data such as your IP address. The legal basis is the legitimate interest in reliable and secure operation (Art. 6(1)(f) GDPR).</p>
 <p>If a technical error occurs, the server writes a message to an error log. Access logs are switched off. To fend off attacks, the provider may still keep connection data for a short time. More in the <a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer">ALL-INKL privacy information</a> (in German).</p>

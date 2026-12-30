@@ -189,6 +189,9 @@ REQUEST_ERRORS={
     'dateInvalid':('Mindestens ein Datum ist ungültig.','At least one date is invalid.'),
     'pastDate':('Termine dürfen nicht in der Vergangenheit liegen.','Dates must not be in the past.'),
     'deleteInvalid':('Gib DELETE ein, um die Löschung zu bestätigen.','Type DELETE to confirm deletion.'),
+    'codeUnknown':('Zu diesem Code gibt es in dieser Umfrage keine Antwort. Bitte prüfe die Eingabe.','No answer in this poll has this code. Please check what you entered.'),
+    'answerGone':('Diese Antwort gibt es nicht mehr.','This answer no longer exists.'),
+    'closed':('Diese Umfrage ist geschlossen.','This poll is closed.'),
     'error':('Das hat leider nicht geklappt.','Something went wrong.'),
 }
 
@@ -550,6 +553,65 @@ if __name__ == '__main__':
         page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'no','vote[2030-06-07]':'no','online[2030-06-05]':'1'})
         voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
         assert 'online' not in voter and 'comment' not in voter
+
+        # NP-222/NP-220: change and withdraw an answer on another device with the participant code.
+        reset_rate_limits()
+        page,_=get(host,'/')
+        page,code_url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Codes','settings':'1','allow_maybe':'on','dates':'["2030-06-05"]'})
+        code_path=urllib.parse.urlsplit(code_url).path
+        code_id=code_path.split('/')[-1]
+        code_manage=urllib.parse.parse_qs(urllib.parse.urlsplit(code_url).query)['manage'][0]
+        def code_poll(): return json.loads(storage.read_text(encoding='utf-8'))[code_id]
+        laptop=client(); page,_=get(laptop,code_path)
+        assert 'class="enter-code"' not in page and 'class="withdraw"' not in page, 'Nothing to open or delete before the first answer'
+        page,_=post(laptop,code_path,{'csrf':csrf(page),'action':'vote','name':'Ada','comment':'Secret remark','vote[2030-06-05]':'yes'})
+        code=re.search(r'<div class="own-code fresh">.*?id="own-code" translate="no" value="([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4})">',page,re.S).group(1)
+        assert_contains(page,'In einem anderen Browser oder auf einem anderen Gerät brauchst du dafür diesen Code.')
+        page,_=get(laptop,code_path+'?lang=en')
+        assert_contains(page,'<div class="own-code">'); assert_contains(page,code)
+        assert_contains(page,'In another browser or on another device you need this code to do so.')
+        phone=client(); page,_=get(phone,code_path)
+        assert code not in page and code.replace('-','') not in page and 'class="withdraw"' not in page, 'Nobody else sees the code'
+        host_page,_=get(host,poll_url(code_id,manage=code_manage)); assert code not in host_page, 'The host does not see the code either'
+        # Neither the code as a cookie nor a wrong code opens the answer.
+        for forged in (code,code.replace('-',''),code.replace('-','')+'.'+'0'*64):
+            request=urllib.request.Request(URL+code_path,headers={'Cookie':'noxpoll_v_'+code_id+'='+forged})
+            assert 'value="Ada"' not in urllib.request.urlopen(request,timeout=HTTP_TIMEOUT).read().decode()
+        phone_csrf=csrf(page)
+        page,_=post(phone,code_path,{'csrf':phone_csrf,'action':'code','code':'AAAA-<b>'})
+        assert_alert(page,'codeUnknown'); assert_contains(page,'<details class="enter-code" open>'); assert_contains(page,'value="AAAA-&lt;b&gt;"')
+        page,_=post(phone,code_path,{'csrf':'wrong','action':'code','code':code}); assert_alert(page,'sessionExpired')
+        page,opened_url=post(phone,code_path,{'csrf':phone_csrf,'action':'code','code':code.lower().replace('-',' ')})
+        assert urllib.parse.urlsplit(opened_url).query=='' and code not in opened_url
+        assert_contains(page,'value="Ada"'); assert_contains(page,code); assert 'class="enter-code"' not in page
+        page,_=post(phone,code_path,{'csrf':csrf(page),'action':'vote','name':'Ada','comment':'Secret remark','vote[2030-06-05]':'no'})
+        assert len(code_poll()['voters'])==1 and code_poll()['voters'][0]['votes']=={'2030-06-05':'no'}
+        page,_=get(laptop,code_path); assert_contains(page,'value="Ada"')
+        laptop_csrf=csrf(page)
+        host_page,_=get(host,poll_url(code_id,manage=code_manage))
+        post(host,poll_url(code_id,manage=code_manage),{'csrf':csrf(host_page),'action':'close','closed':'1'})
+        before_closed=storage.read_bytes()
+        for payload in ({'action':'withdraw'},{'action':'code','code':code}):
+            page,_=post(phone,code_path,{'csrf':phone_csrf,**payload}); assert_alert(page,'closed')
+            assert code not in page and 'class="withdraw"' not in page
+        assert storage.read_bytes()==before_closed
+        host_page,_=get(host,poll_url(code_id,manage=code_manage))
+        post(host,poll_url(code_id,manage=code_manage),{'csrf':csrf(host_page),'action':'close','closed':'0'})
+        page,_=post(phone,code_path+'?saved=1',{'csrf':phone_csrf,'action':'withdraw'})
+        assert_contains(page,'Deine Antwort wurde gelöscht.'); assert_contains(page,'>1 Antwort wurde zurückgezogen</p>')
+        assert 'Ada' not in page and 'Secret remark' not in page and code not in page
+        assert code_poll()['voters']==[] and code_poll()['withdrawn']==1 and 'Secret remark' not in storage.read_text(encoding='utf-8')
+        page,_=get(phone,code_path); assert 'Deine Antwort wurde gelöscht.' not in page, 'The confirmation appears once'
+        page,_=get(client(),code_path+'?lang=en'); assert_contains(page,'>1 answer was withdrawn</p>')
+        page,_=post(laptop,code_path,{'csrf':laptop_csrf,'action':'withdraw'}); assert_alert(page,'answerGone')
+        assert code_poll()['withdrawn']==1
+        # Guessing is limited apart from voting.
+        reset_rate_limits()
+        guesser=client(); page,_=get(guesser,code_path); guess={'csrf':csrf(page),'action':'code','code':'AAAA-AAAA'}
+        assert [post_response(guesser,code_path,guess)[0] for _ in range(21)]==[200]*20+[429]
+        page,_=post(guesser,code_path,{'csrf':guess['csrf'],'action':'vote','name':'Eve','vote[2030-06-05]':'yes'})
+        assert_contains(page,'Deine Antworten wurden gespeichert.')
+        reset_rate_limits()
 
         conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
         assert_contains(conflict_page,'Die Umfrage wurde nicht gefunden.')

@@ -441,3 +441,20 @@ body:has(.board) .header{--header-max:1320px}
 .answer-head>div span{white-space:normal}
 @media(max-width:560px){.answer,.answer-head>div span{width:38px}}
 @media(max-width:360px){.answer,.answer-head>div span{width:31px}.answer-head>div span{font-size:.48rem;letter-spacing:-.04em}}
+/* Participant code and withdrawing one's own answer */
+.own-code{margin:8px 0 0;font-size:.8rem}
+.own-code.fresh{margin:0 0 8px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--surface));border-radius:9px;background:var(--selected)}
+.own-code-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.own-code input{width:10.5ch;min-height:32px;padding:0;border:0;background:none;color:var(--text);font:700 1rem ui-monospace,Consolas,monospace;letter-spacing:.05em}
+.own-code.fresh input{font-size:1.2rem}
+.own-code .copy-btn{min-height:32px;padding:2px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:.76rem;font-weight:650}
+.own-code p{margin:6px 0 0;line-height:1.4}.own-code details{color:var(--muted);font-size:.78rem}.own-code details p{margin:2px 0 4px;color:var(--text)}
+.own-code details summary{min-height:28px;align-content:center;cursor:pointer}
+.enter-code{font-size:.78rem}.enter-code[open]{flex-basis:100%}.enter-code summary{color:var(--accent);font-weight:650}
+.enter-code>div{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.name-row .enter-code input{flex:0 1 170px;width:auto;min-width:0;min-height:40px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:700 1rem ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.enter-code .secondary,.withdraw .secondary{min-height:40px;padding-block:4px}
+.withdraw{margin-top:8px;font-size:.78rem;color:var(--muted)}.withdraw[open] p{margin:4px 0 8px;color:var(--text);line-height:1.4}
+.withdraw .secondary{border-color:var(--error);color:var(--error)}
+.withdrawn-note{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
+@media(pointer:coarse){.own-code details summary,.enter-code summary,.withdraw summary,.own-code .copy-btn,.enter-code .secondary,.name-row .enter-code input,.withdraw .secondary{min-height:44px}}

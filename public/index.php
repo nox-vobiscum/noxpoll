@@ -126,6 +126,10 @@ function route_query(array $overrides = []): array {
     }
     return array_merge($query, $overrides);
 }
+/** Null removes the cookie. */
+function set_answer_cookie(string $pollId, ?string $proof): void {
+    setcookie('noxpoll_v_'.$pollId,$proof??'',['expires'=>$proof===null?1:time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
+}
 function csrf_ok(): bool { return isset($_POST['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'], $_POST['csrf']); }
 function enforce_rate_limit(string $action): void {
     $remoteAddr=is_string($_SERVER['REMOTE_ADDR']??null)?$_SERVER['REMOTE_ADDR']:'';
@@ -280,8 +284,26 @@ $copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'
 $copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
 $copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',];
 $copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',];
+$copy['de'] += [
+ 'savedShort'=>'Deine Antworten wurden gespeichert.','codeLabel'=>'Dein Teilnahme-Code:',
+ 'codeHelp'=>'In diesem Browser kannst du deine Angaben jederzeit ändern oder löschen, solange die Umfrage läuft. In einem anderen Browser oder auf einem anderen Gerät brauchst du dafür diesen Code.',
+ 'codeWhy'=>'Wofür ist der Code?','codeEnter'=>'Schon abgestimmt? Code eingeben','codeField'=>'Teilnahme-Code','codeOpen'=>'Antwort öffnen',
+ 'withdraw'=>'Meine Antwort löschen','withdrawWarning'=>'Dein Name, deine Antworten und dein Kommentar werden gelöscht. Alle sehen, dass eine Antwort zurückgezogen wurde, aber nicht, von wem.',
+ 'withdrawConfirm'=>'Endgültig löschen','withdrawDone'=>'Deine Antwort wurde gelöscht.',
+ 'withdrawnCount'=>['Antwort wurde zurückgezogen','Antworten wurden zurückgezogen'],
+];
+$copy['en'] += [
+ 'savedShort'=>'Your responses were saved.','codeLabel'=>'Your participant code:',
+ 'codeHelp'=>'In this browser you can change or delete your answer at any time while the poll is open. In another browser or on another device you need this code to do so.',
+ 'codeWhy'=>'What is the code for?','codeEnter'=>'Already voted? Enter your code','codeField'=>'Participant code','codeOpen'=>'Open answer',
+ 'withdraw'=>'Delete my answer','withdrawWarning'=>'Your name, answers and comment will be deleted. Everyone sees that an answer was withdrawn, but not whose.',
+ 'withdrawConfirm'=>'Permanently delete','withdrawDone'=>'Your answer was deleted.',
+ 'withdrawnCount'=>['answer was withdrawn','answers were withdrawn'],
+];
 // Keys are the reasons of PollRequestException.
 $copy['de'] += [
+ 'codeUnknown'=>'Zu diesem Code gibt es in dieser Umfrage keine Antwort. Bitte prüfe die Eingabe.',
+ 'answerGone'=>'Diese Antwort gibt es nicht mehr.',
  'sessionExpired'=>'Deine Sitzung ist abgelaufen. Bitte lade die Seite neu.',
  'notAuthorized'=>'Dafür brauchst du den Host-Link dieser Umfrage.',
  'expired'=>'Diese Umfrage ist abgelaufen.',
@@ -291,6 +313,8 @@ $copy['de'] += [
  'dateInvalid'=>'Mindestens ein Datum ist ungültig.',
 ];
 $copy['en'] += [
+ 'codeUnknown'=>'No answer in this poll has this code. Please check what you entered.',
+ 'answerGone'=>'This answer no longer exists.',
  'sessionExpired'=>'Session expired; reload the page.',
  'notAuthorized'=>'Not authorized.',
  'expired'=>'Poll expired.',
@@ -349,7 +373,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         if ($storageUnavailable) throw new PollStorageUnavailableException('Poll storage unavailable before request.');
         if (!csrf_ok()) throw new PollRequestException('sessionExpired');
         $action=$_POST['action']??'';
-        if ($action==='create' || $action==='vote') enforce_rate_limit($action);
+        if ($action==='create' || $action==='vote' || $action==='code') enforce_rate_limit($action);
         if ($action==='create') {
             $title=clean_text($_POST['title']??'',110);
             $description=clean_text($_POST['description']??'',800);
@@ -381,9 +405,19 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $online=is_array($_POST['online']??null)?array_map('strval',array_keys($_POST['online'])):[];
             $comment=is_string($_POST['comment']??null)?$_POST['comment']:'';
             $newProof=record_vote($pollId,$name,$validated,is_string($proof)?$proof:null,null,NOXPOLL_MAX_STORAGE_BYTES,$online,$comment);
-            setcookie('noxpoll_v_'.$pollId,$newProof,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
+            set_answer_cookie($pollId,$newProof);
             // The fragment reaches only the tab that sent this vote; its script may then drop the draft.
             move(poll_url($pollId,route_query(['saved'=>'1'])).'#stored');
+        }
+        if ($action==='code') {
+            set_answer_cookie($pollId,redeem_participant_code($pollId,$_POST['code']??null));
+            move(poll_url($pollId,array_diff_key(route_query(),['saved'=>true,'created'=>true])));
+        }
+        if ($action==='withdraw') {
+            withdraw_vote($pollId,is_string($proof)?$proof:null);
+            set_answer_cookie($pollId,null);
+            $_SESSION['withdrawn_flash']=$pollId;
+            move(poll_url($pollId,array_diff_key(route_query(),['saved'=>true,'created'=>true])));
         }
         if ($action==='close') {
             if (!$isHost) throw new PollRequestException('notAuthorized');
@@ -455,6 +489,12 @@ if ($storageUnavailable) {
 $counts=$poll?tally($poll):[];
 // `saved` is only a redirect hint; never confirm saving on closed polls or alongside a rejected submission.
 $showSaved=$poll && !$poll['closed'] && $error==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['saved']);
+$participantCode=$existing!==null&&!$poll['closed']?proof_code($proof):null;
+$showWithdrawn=false;
+if ($poll && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['withdrawn_flash'])) {
+    $showWithdrawn=$_SESSION['withdrawn_flash']===$pollId && $existing===null;
+    unset($_SESSION['withdrawn_flash']);
+}
 function ti(string $key): string { return ' data-i18n="'.h($key).'"'; }
 function counted(int $count, array $forms): string { return $count.' '.($count===1?$forms[0]:$forms[1]); }
 function date_label(string $date, array $t): string {
@@ -518,6 +558,14 @@ function render_verdict(array $poll, array $settings, array $ranking, array $t):
     $comments=count(array_filter($voters,static fn(array $v): bool=>($v['comment']??'')!==''));
     if ($comments) echo ' <strong>· '.h(counted($comments,$t['commentNotes'])).'</strong>';
     echo '</p></section>';
+}
+/** Prominent with its explanation right after saving; on later visits one line below the form. */
+function render_own_code(string $code, bool $explain, array $t): void {
+    echo '<div class="own-code'.($explain?' fresh':'').'"><div class="own-code-row"><label for="own-code"'.ti('codeLabel').'>'.h($t['codeLabel']).'</label> <input readonly id="own-code" translate="no" value="'.h($code).'">'
+        .'<button type="button" class="copy-btn"><span class="copy-icon" aria-hidden="true">⧉</span> <span'.ti('copy').'>'.h($t['copy']).'</span></button></div>';
+    if ($explain) echo '<p'.ti('codeHelp').'>'.h($t['codeHelp']).'</p>';
+    else echo '<details><summary'.ti('codeWhy').'>'.h($t['codeWhy']).'</summary><p'.ti('codeHelp').'>'.h($t['codeHelp']).'</p></details>';
+    echo '</div>';
 }
 /** Data for the live preview. Never includes proof or owner hashes. */
 function poll_data(array $poll, array $settings, ?array $existing, bool $saved, bool $host): string {
@@ -638,12 +686,15 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':
 <?php render_verdict($poll,$settings,$ranking??['ranked'=>[],'winners'=>[]],$t); ?>
 <div class="board<?=$settings['allowOnline']?' with-online':''?><?=$poll['closed']?' is-closed':''?>">
 <section class="surface votes" aria-labelledby="vote-title"><div class="card-head"><h2 id="vote-title" class="invite"><span aria-hidden="true">✎</span> <span<?=ti($poll['closed']?'closed':'voteNow')?>><?=h($poll['closed']?$t['closed']:$t['voteNow'])?></span></h2><div class="segmented" id="views" role="group" aria-label="<?=h($t['view'])?>" data-i18n-attr="aria-label:view" hidden><button type="button" data-view="date" aria-pressed="true"<?=ti('viewDate')?>><?=h($t['viewDate'])?></button><button type="button" data-view="best" aria-pressed="false"<?=ti('viewBest')?>><?=h($t['viewBest'])?></button><button type="button" data-view="cal" aria-pressed="false"<?=ti('viewCal')?>><?=h($t['viewCal'])?></button></div></div>
-<?php if($showSaved): ?><p class="saved-note" role="status">✓ <span<?=ti('saved')?>><?=h($t['saved'])?></span></p><?php endif; ?>
+<?php if($showSaved): $savedKey=$participantCode!==null?'savedShort':'saved'; ?><p class="saved-note" role="status">✓ <span<?=ti($savedKey)?>><?=h($t[$savedKey])?></span></p><?php endif; ?>
+<?php if($showWithdrawn): ?><p class="saved-note" role="status">✓ <span<?=ti('withdrawDone')?>><?=h($t['withdrawDone'])?></span></p><?php endif; ?>
+<?php if($participantCode!==null && $showSaved) render_own_code($participantCode,true,$t); ?>
+<?php if($canEnterCode=$existing===null && !$poll['closed'] && $poll['voters']): ?><form method="post" id="code-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="code"></form><?php endif; ?>
 <?php if(!$poll['closed']): ?>
 <p class="visibility-notice" data-i18n="visibilityNotice"><?=h($t['visibilityNotice'])?></p>
 <form method="post" id="vote-form"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="vote">
 <div class="draft-offer" id="draft-offer" role="status" hidden><span<?=ti('draftFound')?>><?=h($t['draftFound'])?></span> <button type="button" class="link-button" id="draft-restore"<?=ti('draftRestore')?>><?=h($t['draftRestore'])?></button> <button type="button" class="link-button" id="draft-discard"<?=ti('draftDiscard')?>><?=h($t['draftDiscard'])?></button></div>
-<div class="name-row"><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['name'])?>" aria-label="<?=h($t['name'])?>" value="<?=h($existing['name']??'')?>" data-i18n-attr="placeholder:name;aria-label:name"><?php if($isHost): ?><button type="button" class="link-button" id="required-toggle" aria-expanded="false" hidden><span<?=ti('whoAttends')?>><?=h($t['whoAttends'])?></span> <span aria-hidden="true">▾</span></button><?php endif; ?></div>
+<div class="name-row"><input id="name" name="name" maxlength="60" required placeholder="<?=h($t['name'])?>" aria-label="<?=h($t['name'])?>" value="<?=h($existing['name']??'')?>" data-i18n-attr="placeholder:name;aria-label:name"><?php if($isHost): ?><button type="button" class="link-button" id="required-toggle" aria-expanded="false" hidden><span<?=ti('whoAttends')?>><?=h($t['whoAttends'])?></span> <span aria-hidden="true">▾</span></button><?php endif; ?><?php if($canEnterCode): $codeFailed=$_SERVER['REQUEST_METHOD']==='POST'&&$error!==''&&($_POST['action']??'')==='code'; ?><details class="enter-code"<?=$codeFailed?' open':''?>><summary<?=ti('codeEnter')?>><?=h($t['codeEnter'])?></summary><div><input form="code-form" name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QM-4XPD" aria-label="<?=h($t['codeField'])?>" data-i18n-attr="aria-label:codeField" value="<?=h($codeFailed&&is_string($_POST['code']??null)?$_POST['code']:'')?>"><button form="code-form" type="submit" class="secondary"<?=ti('codeOpen')?>><?=h($t['codeOpen'])?></button></div></details><?php endif; ?></div>
 <?php if($isHost): ?><div class="required-chips" id="required-chips" hidden></div><?php endif; ?>
 <div class="answer-head" aria-hidden="true"><b><span<?=ti('yourAnswer')?>><?=h($t['yourAnswer'])?></span> →</b><div><span<?=ti('yes')?>><?=h($t['yes'])?></span><?php if($settings['allowMaybe']): ?><span<?=ti('laneIfNeeded')?>><?=h($t['laneIfNeeded'])?></span><?php endif; ?><span<?=ti('no')?>><?=h($t['no'])?></span><?php if($settings['allowOnline']||$settings['onlineDays']): ?><span class="online-label"<?=ti('online')?>><?=h($t['online'])?></span><?php endif; ?></div></div>
 <div id="vote-rows">
@@ -658,11 +709,13 @@ foreach($poll['dates'] as $date): $day=$days[$date]; $net=$day['net']; $own=$exi
 </div>
 <div id="vote-calendar" hidden></div>
 <div class="vote-footer"><input id="comment" name="comment" maxlength="200" placeholder="<?=h($t['commentPlaceholder'])?>" aria-label="<?=h($t['comment'])?>" value="<?=h($existing['comment']??'')?>" data-i18n-attr="placeholder:commentPlaceholder;aria-label:comment"><button type="button" id="fill-no" class="fill-no" hidden></button><button type="submit" class="primary" id="save-button"><span<?=ti($existing?'update':'save')?>><?=h($existing?$t['update']:$t['save'])?></span></button></div></form>
+<?php if($participantCode!==null && !$showSaved) render_own_code($participantCode,false,$t); ?>
+<?php if($existing!==null): ?><details class="withdraw"><summary<?=ti('withdraw')?>><?=h($t['withdraw'])?></summary><p<?=ti('withdrawWarning')?>><?=h($t['withdrawWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="withdraw"><button type="submit" class="secondary"<?=ti('withdrawConfirm')?>><?=h($t['withdrawConfirm'])?></button></form></details><?php endif; ?>
 <?php endif; ?></section>
 <section class="surface results" aria-labelledby="results-title"><div class="card-head"><h2 id="results-title"<?=ti('whoWhen')?>><?=h($t['whoWhen'])?></h2><?php if($isHost): ?><p id="must-hint" hidden<?=ti('mustHint')?>><?=h($t['mustHint'])?></p><?php endif; ?></div>
 <?php if(count($poll['voters'])===0): ?><p class="muted" id="no-votes"<?=ti('none')?>><?=h($t['none'])?></p><?php endif; ?>
 <div class="matrix-scroll" id="matrix" role="region" aria-label="<?=h($t['whoWhen'])?>" tabindex="0" data-i18n-attr="aria-label:whoWhen"<?=count($poll['voters'])===0?' hidden':''?>><?php if(count($poll['voters'])): ?><table class="results-matrix"><caption class="sr-only"><span<?=ti('results')?>><?=h($t['results'])?></span> — <?=h($poll['title'])?></caption><thead><tr><th scope="col"<?=ti('participants')?>><?=h($t['participants'])?></th><?php foreach($poll['dates'] as $date): ?><th scope="col" data-short-date="<?=h($date)?>"<?=in_array($date,$ranking['winners'],true)?' class="win"':''?>><?=h(date_short($date,$t))?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($poll['voters'] as $voter): ?><tr><th scope="row"><?=h($voter['name'])?></th><?php foreach($poll['dates'] as $date): $kind=answer_kind($voter,$date,$settings); ?><td<?=in_array($date,$ranking['winners'],true)?' class="win"':''?>><span class="tile <?=h($kind)?>"><span aria-hidden="true"><?=NOXPOLL_SIGNS[$kind]?></span><span class="sr-only"<?=ti(NOXPOLL_KIND_KEYS[$kind])?>><?=h($t[NOXPOLL_KIND_KEYS[$kind]])?></span></span></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><?php endif; ?></div>
-<div class="comments" id="comments"><?php foreach($poll['voters'] as $voter): if(($voter['comment']??'')!==''): ?><p><b><?=h($voter['name'])?></b> <?=h($voter['comment'])?></p><?php endif; endforeach; ?></div></section>
+<div class="comments" id="comments"><?php foreach($poll['voters'] as $voter): if(($voter['comment']??'')!==''): ?><p><b><?=h($voter['name'])?></b> <?=h($voter['comment'])?></p><?php endif; endforeach; ?></div><?php if(($withdrawn=withdrawn_count($poll))>0): ?><p class="withdrawn-note" data-count="<?=$withdrawn?>" data-forms="withdrawnCount"><?=h(counted($withdrawn,$t['withdrawnCount']))?></p><?php endif; ?></section>
 </div>
 <p class="poll-retention"><span<?=ti('retentionNote')?>><?=h($t['retentionNote'])?></span> <a class="retention-info-link" href="<?=h($faqUrl.'#retention')?>" data-lang-href aria-label="<?=h($t['retentionLink'])?>" data-i18n-attr="aria-label:retentionLink"<?=ti('retentionLink')?>><?=h($t['retentionLink'])?></a></p>
 <?php if($isHost): $icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'; ?>
