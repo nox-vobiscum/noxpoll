@@ -145,6 +145,56 @@ try {
     set_closed($id, $manage, false);
     verify(find_poll($id)['closed'] === false, 'Reopen persists');
 
+    // Participant code (NP-222) and withdrawing one's own answer (NP-220).
+    [$codeId, $codeManage] = create_poll('Code test', '', ['2030-06-05']);
+    $ada = record_vote($codeId, 'Ada', ['2030-06-05'=>'yes'], null);
+    $bob = record_vote($codeId, 'Bob', ['2030-06-05'=>'no'], null, null, NOXPOLL_MAX_STORAGE_BYTES, [], 'Bob says no');
+    $adaCode = proof_code($ada);
+    verify(preg_match('/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/D', (string)$adaCode) === 1 && $adaCode !== proof_code($bob), 'Every new answer gets its own readable code');
+    $rawStorage = file_get_contents($path);
+    foreach ([$ada, $bob] as $secret) {
+        verify(!str_contains($rawStorage, $secret) && !str_contains($rawStorage, proof_code($secret)) && !str_contains($rawStorage, substr($secret, 0, 8)), 'Neither code nor cookie value is stored');
+    }
+    foreach ([$adaCode, strtolower($adaCode), str_replace('-', '', $adaCode), ' '.str_replace('-', ' – ', $adaCode).' '] as $typed) {
+        verify(redeem_participant_code($codeId, $typed) === $ada, 'A code works regardless of case, hyphen and spaces');
+    }
+    foreach (['', 'AAAA-AAAA', substr($adaCode, 0, 8), $adaCode.'A', $ada, "\xff", null, [$adaCode], str_repeat('A', 5000)] as $typed) {
+        rejects_with_reason(fn() => redeem_participant_code($codeId, $typed), 'codeUnknown', 'an unknown or malformed code');
+    }
+    rejects_with_reason(fn() => redeem_participant_code($id, $adaCode), 'codeUnknown', 'a code of another poll');
+    rejects_with_reason(fn() => redeem_participant_code('notfound', $adaCode), 'notFound', 'a code for a missing poll');
+    verify(record_vote($codeId, 'Ada', ['2030-06-05'=>'no'], redeem_participant_code($codeId, $adaCode)) === $ada && count(find_poll($codeId)['voters']) === 2, 'A code edits the own answer and keeps itself valid');
+    foreach ([null, '', $adaCode, str_replace('-', '', $adaCode), new_token(24)] as $wrong) {
+        rejects_with_reason(fn() => withdraw_vote($codeId, $wrong), 'answerGone', 'withdrawing without the cookie value');
+    }
+    set_closed($codeId, $codeManage, true);
+    $closedStorage = file_get_contents($path);
+    foreach ([fn() => withdraw_vote($codeId, $bob), fn() => redeem_participant_code($codeId, $adaCode)] as $onClosed) {
+        $refused = false;
+        try { $onClosed(); } catch (PollClosedException $error) { $refused = true; }
+        verify($refused, 'A closed poll accepts neither withdrawal nor code');
+    }
+    verify(file_get_contents($path) === $closedStorage, 'Refused requests on a closed poll change nothing');
+    set_closed($codeId, $codeManage, false);
+    withdraw_vote($codeId, $bob);
+    $afterWithdrawal = find_poll($codeId);
+    verify(array_column($afterWithdrawal['voters'], 'name') === ['Ada'] && array_is_list($afterWithdrawal['voters']) && withdrawn_count($afterWithdrawal) === 1, 'Withdrawal removes exactly the own answer and counts it');
+    verify(!str_contains(json_encode($afterWithdrawal), 'Bob'), 'Nothing of a withdrawn answer stays stored');
+    rejects_with_reason(fn() => withdraw_vote($codeId, $bob), 'answerGone', 'a second withdrawal');
+    rejects_with_reason(fn() => redeem_participant_code($codeId, proof_code($bob)), 'codeUnknown', 'the code of a withdrawn answer');
+    $again = record_vote($codeId, 'Bob', ['2030-06-05'=>'yes'], $bob);
+    verify($again !== $bob && count(find_poll($codeId)['voters']) === 2 && withdrawn_count(find_poll($codeId)) === 1, 'Voting again is a new answer with a new code');
+    // Answers from before the codes keep their long secret; they can be edited and withdrawn, but have no code.
+    $legacy = new_token(24);
+    with_polls(function (&$polls) use ($codeId, $legacy): void {
+        $polls[$codeId]['voters'][] = ['name'=>'Old', 'votes'=>['2030-06-05'=>'yes'], 'proofHash'=>token_hash($legacy), 'updatedAt'=>gmdate('c')];
+    }, true);
+    verify(proof_code($legacy) === null && record_vote($codeId, 'Old', ['2030-06-05'=>'no'], $legacy) === $legacy, 'An older answer stays editable without a code');
+    verify(redeem_participant_code($codeId, $adaCode) === $ada, 'Older answers do not disturb code lookup');
+    withdraw_vote($codeId, $legacy);
+    verify(withdrawn_count(find_poll($codeId)) === 2 && withdrawn_count(['withdrawn'=>'x']) === 0 && withdrawn_count([]) === 0, 'An older answer can be withdrawn');
+    delete_poll($codeId, $codeManage);
+
     $secondVote = ['2030-06-05'=>'yes'];
     $secondProof = record_vote($secondId, 'Max', $secondVote, null);
     [$survivorId] = create_poll('Survivor test', '', ['2030-06-07']);
@@ -448,7 +498,7 @@ try {
     $rateStatePath = rate_limit_state_path();
     $rateKeyPath = rate_limit_key_path();
     $rateEntries = static fn(): array => json_decode(file_get_contents($rateStatePath), true, 8, JSON_THROW_ON_ERROR)['entries'];
-    verify(NOXPOLL_RATE_LIMITS === ['create'=>['limit'=>6,'window'=>3600], 'vote'=>['limit'=>150,'window'=>600]], 'Configured provisional rate limits are 6 creates/hour and 150 votes/10 minutes');
+    verify(NOXPOLL_RATE_LIMITS === ['create'=>['limit'=>6,'window'=>3600], 'vote'=>['limit'=>150,'window'=>600], 'code'=>['limit'=>20,'window'=>600]], 'Configured provisional rate limits are 6 creates/hour, 150 votes and 20 code entries/10 minutes');
     $t0 = 1900000000;
     verify(!file_exists($rateKeyPath) && !file_exists($rateStatePath), 'Limiter initialization starts without key or state');
     for ($attempt = 0; $attempt < 6; ++$attempt) {

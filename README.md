@@ -49,7 +49,7 @@ NoxPoll is an independent project. Other polling tools are used only as function
 
 ## Experimental local prototype
 
-The prototype remains intentionally smaller than the product vision. Browser preferences use `noxpoll-theme` and `noxpoll_lang`; participant response cookies use `noxpoll_v_`; the optional data-path environment variable is `NOXPOLL_DATA_PATH`. The default data file is `var/polls.json`.
+The prototype remains intentionally smaller than the product vision. Browser preferences use `noxpoll-theme` and `noxpoll_lang`; participant response cookies use `noxpoll_v_` and carry the participant code; the optional data-path environment variable is `NOXPOLL_DATA_PATH`. The default data file is `var/polls.json`.
 
 No compatibility migration is needed before the first public release: the Product Owner confirmed that no production legacy data exists. The new identifiers are used directly, with no legacy-key fallback.
 

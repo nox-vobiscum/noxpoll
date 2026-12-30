@@ -310,6 +310,12 @@
     }
   }
 
+  // Without JavaScript the same code stands in the box above the form.
+  $('code-dialog')?.showModal();
+
+  // A withdrawn answer must not come back as an offered draft.
+  document.querySelector('.withdraw form')?.addEventListener('submit', () => session.remove(draftKey));
+
   if (candidates.length) $('must-hint').hidden = false; // also after closing, when there is no form
 
   // Pointing at a date lights it up in the list and in the table.
