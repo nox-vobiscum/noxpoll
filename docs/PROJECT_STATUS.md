@@ -4,7 +4,7 @@
 
 ## Localized error messages (2026-12-30)
 
-**State:** implemented locally on `fix/localized-errors`, not merged or released. Errors that could still appear in English in the German interface are now shown in the interface language ([NP-306](BACKLOG.md#small-engineering-and-process-follow-ups)). No storage or data change.
+**State:** released to staging and production on 2026-12-30 ([record](DEPLOYMENT.md#localized-error-messages--2026-12-30)). Errors that could still appear in English in the German interface are now shown in the interface language ([NP-306](BACKLOG.md#small-engineering-and-process-follow-ups)). No storage or data change.
 
 **Verification (local):** `verify-staging.sh` passed as a whole; `tests/menu_browser.mjs` passed in headless Chromium. `tests/language_browser.mjs` stops at its second vote ("Bob") with a timeout; the same failure occurs on unchanged `main` (`6777119`), so it predates this change and is not fixed here. The switch of an error text in the browser is therefore only covered through the shared dictionary. NOT RUN: CI, staging, real devices.
 
