@@ -177,6 +177,33 @@ def stop_server(server):
 def csrf(page):
     return html.unescape(re.search(r'name="csrf" value="([^"]+)"',page).group(1))
 
+REQUEST_ERRORS={
+    'sessionExpired':('Deine Sitzung ist abgelaufen. Bitte lade die Seite neu.','Session expired; reload the page.'),
+    'notAuthorized':('Dafür brauchst du den Host-Link dieser Umfrage.','Not authorized.'),
+    'notFound':('Die Umfrage wurde nicht gefunden.','Poll not found.'),
+    'expired':('Diese Umfrage ist abgelaufen.','Poll expired.'),
+    'titleMissing':('Bitte gib einen Titel ein.','Please enter a title.'),
+    'nameMissing':('Bitte gib deinen Namen ein.','Please enter your name.'),
+    'answersMissing':('Bitte gib für jeden Termin eine Antwort.','Please answer each date.'),
+    'datesCount':('Bitte wähle 1 bis 24 Termine aus.','Please choose 1–24 dates.'),
+    'dateInvalid':('Mindestens ein Datum ist ungültig.','At least one date is invalid.'),
+    'pastDate':('Termine dürfen nicht in der Vergangenheit liegen.','Dates must not be in the past.'),
+    'deleteInvalid':('Gib DELETE ein, um die Löschung zu bestätigen.','Type DELETE to confirm deletion.'),
+    'error':('Das hat leider nicht geklappt.','Something went wrong.'),
+}
+
+def assert_alert(page, key, language=None):
+    """The alert is localized, follows a language switch and shows no text of the other language (NP-306)."""
+    page_language=re.search(r'<html lang="(de|en)"',page).group(1)
+    language=language or page_language
+    assert page_language==language, f'Expected a {language} page'
+    german,english=REQUEST_ERRORS[key]
+    shown,other=(german,english) if language=='de' else (english,german)
+    alerts=re.findall(r'<(?:div|p)\b[^>]*role="alert"[^>]*>.*?</(?:div|p)>',page,re.S)
+    expected=f'data-i18n="{key}">{html.escape(shown)}</'
+    assert alerts and all(expected in alert for alert in alerts), f'Expected {language} alert {key!r}, got {alerts!r}'
+    assert other not in page, f'{language} page must not contain {other!r}'
+
 def assert_contains(text, term):
     assert term in text, f'Expected {term!r}'
 
@@ -317,7 +344,7 @@ if __name__ == '__main__':
             assert 'Warning:' not in invalid_page and '\nNotice: ' not in invalid_page and '<b>Notice</b>' not in invalid_page
         # Invalid calendar dates must fail without redirecting to a new poll.
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Invalid leap day','dates':'["2030-02-29"]'})
-        assert_contains(page, 'Invalid calendar date.')
+        assert_alert(page,'dateInvalid','de')
         assert urllib.parse.urlsplit(url).path == '/'
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
         assert_contains(page, 'Termine dürfen nicht in der Vergangenheit liegen.')
@@ -350,7 +377,7 @@ if __name__ == '__main__':
         page, _ = get(host)
         reset_rate_limits()
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Empty dates','dates':'[]'})
-        assert_contains(page, 'Please choose 1–24 dates.')
+        assert_alert(page,'datesCount')
         assert urllib.parse.urlsplit(url).path == '/'
         page,url=post(host,'/',{'csrf':csrf(page),'action':'create','title':'Test meeting','description':'Bring snacks','dates':'["2030-06-05","2030-06-07"]'})
         assert_contains(page,'Test meeting')
@@ -450,7 +477,7 @@ if __name__ == '__main__':
         # Invalid choices must not change saved votes.
         page,_=get(guest2,poll_path(pid))
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'invalid','vote[2030-06-07]':'yes'})
-        assert_contains(page,'Please answer each date.')
+        assert_alert(page,'answersMissing')
         page,_=get(guest2,poll_path(pid))
         assert_contains(page,'2 people')
         assert_contains(page,'▦ <span data-count="2" data-forms="daysCount">2 dates</span></span>')
@@ -511,7 +538,7 @@ if __name__ == '__main__':
         member=client(); page,_=get(member,poll_path(hybrid_id))
         assert 'Office &lt;b&gt;' in page and 'value="maybe"' not in page and 'name="online[2030-06-05]"' in page and 'name="online[2030-06-07]"' not in page
         page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'maybe','vote[2030-06-07]':'yes'})
-        assert_contains(page,'Please answer each date.')
+        assert_alert(page,'answersMissing')
         page,_=get(member,poll_path(hybrid_id))
         page,_=post(member,poll_path(hybrid_id),{'csrf':csrf(page),'action':'vote','name':'Kim','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes',
             'online[2030-06-05]':'1','online[2030-06-07]':'1','comment':'Late </script> '+'ä'*300})
@@ -578,11 +605,11 @@ if __name__ == '__main__':
         page,_=get(host,poll_url(pid,manage='0'*48,lang='en'))
         assert 'Delete poll' not in page
         page,_=post(host,poll_url(pid,manage='0'*48,lang='en'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
-        assert_contains(page,'Not authorized.')
+        assert_alert(page,'notAuthorized')
         page,_=post(host,host_poll_url,{'action':'delete','confirmation':'DELETE'})
-        assert_contains(page,'Session expired; reload the page.')
+        assert_alert(page,'sessionExpired')
         page,_=post(host,host_poll_url,{'csrf':'invalid','action':'delete','confirmation':'DELETE'})
-        assert_contains(page,'Session expired; reload the page.')
+        assert_alert(page,'sessionExpired')
         page,_=get(host,host_poll_url)
         page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'delete'})
         assert_contains(page,'Gib DELETE ein, um die Löschung zu bestätigen.')
@@ -590,10 +617,10 @@ if __name__ == '__main__':
         page,_=post(host,host_poll_url,{'csrf':csrf(page),'action':'delete','confirmation':'delete'})
         assert_contains(page,'Gib DELETE ein, um die Löschung zu bestätigen.')
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(participant_page),'action':'delete','confirmation':'DELETE'})
-        assert_contains(page,'Not authorized.')
+        assert_alert(page,'notAuthorized')
         page,_=get(host,'/')
         page,_=post(host,poll_url('notfound',manage=token,lang='de'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
-        assert_contains(page,'Poll not found.')
+        assert_alert(page,'notFound','de')
         assert storage.read_bytes()==storage_before_rejected_deletes
 
         # User text is cut by characters, like maxlength, and never inside a UTF-8 sequence.
@@ -621,15 +648,59 @@ if __name__ == '__main__':
         post(writer,poll_url(long_id,manage=manage_long),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
         reset_rate_limits()
 
+        # NP-306: every rejected request is explained in the interface language and changes nothing.
+        for language in ('de','en'):
+            reset_rate_limits()
+            errors=client()
+            home,_=get(errors,'/?lang='+language)
+            poll_page,_=get(errors,poll_path(pid))
+            assert f'<html lang="{language}"' in poll_page
+            # The language switch without reload takes the alert text from this dictionary.
+            dictionary=json.loads(get(client(),'/?i18n=1&lang='+language)[0])['dict']
+            for key,texts in REQUEST_ERRORS.items():
+                assert dictionary[key]==texts[language=='en'], f'{language} dictionary: {key}'
+            before_errors=storage.read_bytes()
+            token_field={'csrf':csrf(home)}
+            create=dict(token_field,action='create',title='Error texts',dates='["2030-06-05"]')
+            vote=dict(token_field,action='vote',name='Kim',**{'vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
+            participant,host_view,wrong_host=poll_path(pid),poll_url(pid,manage=token),poll_url(pid,manage='0'*48)
+            cases=[
+                ('/',dict(create,csrf='invalid'),'sessionExpired'),
+                ('/',dict(create,title=' '),'titleMissing'),
+                ('/',{key:value for key,value in create.items() if key!='dates'},'datesCount'),
+                ('/',dict(create,dates='[]'),'datesCount'),
+                ('/',dict(create,dates='["tomorrow"]'),'dateInvalid'),
+                ('/',dict(create,dates='["2030-02-29"]'),'dateInvalid'),
+                ('/',dict(create,dates='["2020-01-01"]'),'pastDate'),
+                (poll_path('Unknown1'),vote,'notFound'),
+                (participant,dict(vote,name=' '),'nameMissing'),
+                (participant,{key:value for key,value in vote.items() if key!='vote[2030-06-07]'},'answersMissing'),
+                (participant,dict(vote,**{'vote[2030-06-05]':'invalid'}),'answersMissing'),
+                (participant,dict(token_field,action='nonsense'),'error'),
+                (wrong_host,dict(token_field,action='close',closed='1'),'notAuthorized'),
+                (wrong_host,dict(token_field,action='edit',title='Renamed'),'notAuthorized'),
+                (wrong_host,dict(token_field,action='delete',confirmation='DELETE'),'notAuthorized'),
+                (host_view,dict(token_field,action='edit',title=' '),'titleMissing'),
+                (host_view,dict(token_field,action='delete',confirmation='delete'),'deleteInvalid'),
+            ]
+            for path,fields,key in cases:
+                reset_rate_limits()
+                status,_,body=post_response(errors,path,fields)
+                assert status==200, f'{language} {key}: status {status}'
+                assert_alert(body,key,language)
+                assert 'Request rejected' not in body and 'Exception' not in body, 'Internal messages stay internal'
+            assert storage.read_bytes()==before_errors, 'Rejected requests must not change storage'
+        reset_rate_limits()
+
         # Host edit of title, description and location.
         edit={'action':'edit','title':'Renamed meeting','description':'New <b>text</b>','location':'Room 4'}
         before_edit=storage.read_bytes()
         page,_=post(guest2,poll_path(pid),dict(edit,csrf=csrf(participant_page)))
-        assert_contains(page,'Not authorized.')
+        assert_alert(page,'notAuthorized')
         page,_=post(host,poll_url(pid,manage='0'*48,lang='en'),dict(edit,csrf=csrf(get(host,host_poll_url)[0])))
-        assert_contains(page,'Not authorized.')
+        assert_alert(page,'notAuthorized')
         page,_=post(host,host_poll_url,dict(edit,csrf='invalid'))
-        assert_contains(page,'Session expired; reload the page.')
+        assert_alert(page,'sessionExpired')
         assert_contains(page,'value="Renamed meeting"')
         page,_=get(host,host_poll_url)
         page,_=post(host,host_poll_url,dict(edit,csrf=csrf(page),title='   '))
@@ -770,7 +841,7 @@ if __name__ == '__main__':
         assert_contains(expired_reopen,'Poll not found.')
         assert storage.read_bytes()==expired_storage_before_rejection
         expired_bad_csrf,_=post(host,expired_host_url,{'csrf':'invalid','action':'delete','confirmation':'DELETE'})
-        assert_contains(expired_bad_csrf,'Session expired; reload the page.')
+        assert_alert(expired_bad_csrf,'sessionExpired')
         assert storage.read_bytes()==expired_storage_before_rejection
         expired_missing_confirmation,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'delete'})
         assert_contains(expired_missing_confirmation,'Type DELETE to confirm deletion.')
@@ -827,8 +898,11 @@ if __name__ == '__main__':
         storage.write_text(json.dumps(polls),encoding='utf-8')
         late_reopen_storage_before=storage.read_bytes()
         late_reopen_page,_=post(host,late_reopen_manage_url,{'csrf':csrf(page),'action':'close','closed':'0'})
-        assert_contains(late_reopen_page,'Poll expired.')
+        assert_alert(late_reopen_page,'expired','en')
         assert_contains(late_reopen_page,'This poll is closed.')
+        late_reopen_page,_=post(host,poll_url(late_reopen_id,manage=late_reopen_token,lang='de'),{'csrf':csrf(page),'action':'close','closed':'0'})
+        assert_alert(late_reopen_page,'expired','de')
+        get(host,'/?lang=en')
         assert storage.read_bytes()==late_reopen_storage_before
 
         page,_=get(host,'/')
@@ -1213,8 +1287,12 @@ if __name__ == '__main__':
         # Fresh connection: no prior GET, no cookies and no session.
         # The body is identical to the authenticated oversized request below.
         before=security_snapshot()
-        status,headers,_=security_response(method='POST',headers={'Host':local_host},body=oversized_body)
-        assert_rejected(status,headers,before,413)
+        too_large={'de':'Deine Eingaben sind zu groß und wurden nicht gespeichert.','en':'Your input is too large and was not saved.'}
+        for language,path,extra in (('de','/',{}),('en','/?lang=en',{}),('en','/',{'Cookie':'noxpoll_lang=en'})):
+            status,headers,body=security_response(path,'POST',{'Host':local_host,**extra},oversized_body)
+            assert_rejected(status,headers,before,413)
+            assert_contains(body,too_large[language])
+            assert headers['Content-Type'].lower()=='text/plain; charset=utf-8'
 
         # Authenticated request with valid CSRF: proves rejection is not merely CSRF failure.
         before=security_snapshot()

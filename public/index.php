@@ -66,8 +66,10 @@ validate_host($staging);
 
 if (!empty($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > 65536) {
     http_response_code(413);
-    header('Content-Type: text/plain');
-    exit("Payload Too Large: Request body exceeds 64 KiB limit.\n");
+    header('Content-Type: text/plain; charset=utf-8');
+    exit(locale()==='en'
+        ?"Your input is too large and was not saved. Please shorten it and try again.\n"
+        :"Deine Eingaben sind zu groß und wurden nicht gespeichert. Bitte kürze sie und versuche es erneut.\n");
 }
 
 $sessionOptions = ['cookie_httponly'=>true,'cookie_samesite'=>'Lax','cookie_secure'=>is_https(),'use_strict_mode'=>true];
@@ -136,14 +138,14 @@ function enforce_rate_limit(string $action): void {
     if ($retryAfter>0) throw new RateLimitExceededException($retryAfter);
 }
 function valid_dates(mixed $submitted, string $earliest): array {
-    if (!is_string($submitted)) throw new DomainException('No dates supplied.');
+    if (!is_string($submitted)) throw new PollRequestException('datesCount');
     $dates = json_decode($submitted,true);
-    if (!is_array($dates) || count($dates)<1 || count($dates)>24) throw new DomainException('Please choose 1–24 dates.');
+    if (!is_array($dates) || count($dates)<1 || count($dates)>24) throw new PollRequestException('datesCount');
     $unique=[];
     foreach ($dates as $date) {
-        if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) throw new DomainException('Invalid date.');
+        if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) throw new PollRequestException('dateInvalid');
         [$y,$m,$d]=array_map('intval',explode('-',$date));
-        if (!checkdate($m,$d,$y)) throw new DomainException('Invalid calendar date.');
+        if (!checkdate($m,$d,$y)) throw new PollRequestException('dateInvalid');
         if ($date < $earliest) throw new PastDateException('Date in the past.');
         $unique[$date]=true;
     }
@@ -278,6 +280,25 @@ $copy['de'] += ['pastDate'=>'Termine dürfen nicht in der Vergangenheit liegen.'
 $copy['en'] += ['pastDate'=>'Dates must not be in the past.'];
 $copy['de'] += ['editDetails'=>'Angaben bearbeiten','saveChanges'=>'Änderungen speichern','changesSaved'=>'Änderungen gespeichert','titleMissing'=>'Bitte gib einen Titel ein.',];
 $copy['en'] += ['editDetails'=>'Edit details','saveChanges'=>'Save changes','changesSaved'=>'Changes saved','titleMissing'=>'Please enter a title.',];
+// Keys are the reasons of PollRequestException.
+$copy['de'] += [
+ 'sessionExpired'=>'Deine Sitzung ist abgelaufen. Bitte lade die Seite neu.',
+ 'notAuthorized'=>'Dafür brauchst du den Host-Link dieser Umfrage.',
+ 'expired'=>'Diese Umfrage ist abgelaufen.',
+ 'nameMissing'=>'Bitte gib deinen Namen ein.',
+ 'answersMissing'=>'Bitte gib für jeden Termin eine Antwort.',
+ 'datesCount'=>'Bitte wähle 1 bis 24 Termine aus.',
+ 'dateInvalid'=>'Mindestens ein Datum ist ungültig.',
+];
+$copy['en'] += [
+ 'sessionExpired'=>'Session expired; reload the page.',
+ 'notAuthorized'=>'Not authorized.',
+ 'expired'=>'Poll expired.',
+ 'nameMissing'=>'Please enter your name.',
+ 'answersMissing'=>'Please answer each date.',
+ 'datesCount'=>'Please choose 1–24 dates.',
+ 'dateInvalid'=>'At least one date is invalid.',
+];
 if (isset($_GET['i18n'])) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['lang'=>$language,'dict'=>$copy[$language]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -326,13 +347,13 @@ $error='';$errorKey='';$created=null;
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
         if ($storageUnavailable) throw new PollStorageUnavailableException('Poll storage unavailable before request.');
-        if (!csrf_ok()) throw new DomainException('Session expired; reload the page.');
+        if (!csrf_ok()) throw new PollRequestException('sessionExpired');
         $action=$_POST['action']??'';
         if ($action==='create' || $action==='vote') enforce_rate_limit($action);
         if ($action==='create') {
             $title=clean_text($_POST['title']??'',110);
             $description=clean_text($_POST['description']??'',800);
-            if ($title==='') throw new DomainException('Please enter a title.');
+            if ($title==='') throw new PollRequestException('titleMissing');
             $dates=valid_dates($_POST['dates']??null,earliest_poll_date($_POST['today']??null,new DateTimeImmutable('now')));
             // A form without the settings marker (older open tab) keeps the defaults.
             $options=!isset($_POST['settings'])?[]:[
@@ -345,16 +366,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             [$id,$admin]=create_poll($title,$description,$dates,NOXPOLL_MAX_STORAGE_BYTES,$options);
             move(poll_url($id,route_query(['manage'=>$admin,'created'=>'1'])));
         }
-        if (!$poll && !($action==='delete' && $expiredHost)) throw new DomainException('Poll not found.');
+        if (!$poll && !($action==='delete' && $expiredHost)) throw new PollRequestException('notFound');
         if ($action==='vote') {
             $name=clean_text($_POST['name']??'',60);
-            if ($name==='') throw new DomainException('Please enter your name.');
+            if ($name==='') throw new PollRequestException('nameMissing');
             $votes=$_POST['vote']??[];
-            if (!is_array($votes) || count($votes)!==count($poll['dates'])) throw new DomainException('Please answer each date.');
+            if (!is_array($votes) || count($votes)!==count($poll['dates'])) throw new PollRequestException('answersMissing');
             $choices=poll_settings($poll)['allowMaybe']?['yes','maybe','no']:['yes','no'];
             $validated=[];
             foreach ($poll['dates'] as $date) {
-                if (!isset($votes[$date]) || !in_array($votes[$date],$choices,true)) throw new DomainException('Please answer each date.');
+                if (!isset($votes[$date]) || !in_array($votes[$date],$choices,true)) throw new PollRequestException('answersMissing');
                 $validated[$date]=$votes[$date];
             }
             $online=is_array($_POST['online']??null)?array_map('strval',array_keys($_POST['online'])):[];
@@ -365,21 +386,21 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             move(poll_url($pollId,route_query(['saved'=>'1'])).'#stored');
         }
         if ($action==='close') {
-            if (!$isHost) throw new DomainException('Not authorized.');
+            if (!$isHost) throw new PollRequestException('notAuthorized');
             set_closed($pollId,$manage,($_POST['closed']??'')==='1');
             move(poll_url($pollId,array_diff_key(route_query(),['saved'=>true])));
         }
         if ($action==='edit') {
-            if (!$isHost) throw new DomainException('Not authorized.');
+            if (!$isHost) throw new PollRequestException('notAuthorized');
             $title=clean_text($_POST['title']??'',110);
-            if ($title==='') throw new DomainException($t['titleMissing']);
+            if ($title==='') throw new PollRequestException('titleMissing');
             update_poll_info($pollId,$manage,$title,clean_text($_POST['description']??'',800),is_string($_POST['location']??null)?$_POST['location']:'');
             move(poll_url($pollId,array_diff_key(route_query(['edited'=>'1']),['saved'=>true,'created'=>true])));
         }
         if ($action==='delete') {
-            if (!$isHost) throw new DomainException('Not authorized.');
+            if (!$isHost) throw new PollRequestException('notAuthorized');
             if (!is_string($_POST['confirmation']??null) || $_POST['confirmation']!=='DELETE') {
-                throw new DomainException($t['deleteInvalid']);
+                throw new PollRequestException('deleteInvalid');
             }
             delete_poll($pollId,$manage);
             unset($_SESSION['back']);
@@ -408,10 +429,12 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             default=>'error'
         };
         $error=$t[$errorKey];
+    } catch (PollRequestException $e) {
+        $errorKey=isset($t[$e->reason])?$e->reason:'error';
+        $error=$t[$errorKey];
     } catch (Throwable $e) {
-        $error=$e instanceof DomainException?$e->getMessage():$t['error'];
-        // Only messages that come from the dictionary can follow a language switch; store errors stay as rendered.
-        $errorKey=$error===$t['error']?'error':($error===$t['deleteInvalid']?'deleteInvalid':($error===$t['titleMissing']?'titleMissing':''));
+        // Exception messages are internal; users only ever see localized copy.
+        $error=$t['error']; $errorKey='error';
     }
     if ($pollId && !$storageUnavailable) {
         try { $poll=find_poll($pollId); } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }

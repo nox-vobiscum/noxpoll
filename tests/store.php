@@ -36,6 +36,13 @@ function rejects_capacity(callable $action, string $limit, string $message): voi
     }
     throw new RuntimeException('FAILED: expected capacity rejection of '.$message);
 }
+function rejects_with_reason(callable $action, string $reason, string $message): void {
+    try { $action(); } catch (PollRequestException $e) {
+        verify($e->reason === $reason, 'Language-neutral reason for '.$message);
+        return;
+    }
+    throw new RuntimeException('FAILED: expected rejection of '.$message);
+}
 function rejects_unavailable_storage(callable $action, string $message): void {
     try { $action(); } catch (PollStorageUnavailableException $e) { return; }
     throw new RuntimeException('FAILED: expected unavailable poll storage for '.$message);
@@ -82,10 +89,10 @@ try {
     $proof = record_vote($id, 'Julia', $vote, null);
     verify(tally(find_poll($id))['2030-06-05']['yes'] === 1, 'First vote persisted');
     $before = file_get_contents($path);
-    rejects(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes', '2030-06-08'=>'no'], $proof), 'unexpected date replacing expected date');
-    rejects(fn() => record_vote($id, 'Julia', [...$vote, '2030-06-08'=>'yes'], $proof), 'extra date');
-    rejects(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes'], $proof), 'missing date');
-    rejects(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes', '2030-06-07'=>'INVALID'], $proof), 'invalid choice');
+    rejects_with_reason(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes', '2030-06-08'=>'no'], $proof), 'answersMissing', 'unexpected date replacing expected date');
+    rejects_with_reason(fn() => record_vote($id, 'Julia', [...$vote, '2030-06-08'=>'yes'], $proof), 'answersMissing', 'extra date');
+    rejects_with_reason(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes'], $proof), 'answersMissing', 'missing date');
+    rejects_with_reason(fn() => record_vote($id, 'Julia', ['2030-06-05'=>'yes', '2030-06-07'=>'INVALID'], $proof), 'answersMissing', 'invalid choice');
     verify(file_get_contents($path) === $before, 'Rejected votes never change storage');
     rejects(fn() => with_polls(function (&$polls): void { $polls = []; throw new RuntimeException('Injected failure'); }, true), 'mutation exception');
     verify(file_get_contents($path) === $before, 'Callback failure preserves storage bytes');
@@ -113,9 +120,9 @@ try {
     $proof2 = record_vote($id, 'Julia', ['2030-06-05'=>'maybe','2030-06-07'=>'yes'], $proof);
     verify($proof2 === $proof, 'Edit preserves identity');
     verify(count(find_poll($id)['voters']) === 1, 'Edit never duplicates participant');
-    rejects(fn() => update_poll_info($id, 'not-a-real-secret', 'Taken over', '', ''), 'editing with an invalid host token');
-    rejects(fn() => update_poll_info('notfound', $manage, 'Taken over', '', ''), 'editing a missing poll');
-    rejects(fn() => update_poll_info($id, $manage, '', 'x', 'y'), 'editing without a title');
+    rejects_with_reason(fn() => update_poll_info($id, 'not-a-real-secret', 'Taken over', '', ''), 'notAuthorized', 'editing with an invalid host token');
+    rejects_with_reason(fn() => update_poll_info('notfound', $manage, 'Taken over', '', ''), 'notAuthorized', 'editing a missing poll');
+    rejects_with_reason(fn() => update_poll_info($id, $manage, '', 'x', 'y'), 'titleMissing', 'editing without a title');
     $beforeEdit = json_decode(file_get_contents($path), true)[$id];
     rejects_capacity(fn() => update_poll_info($id, $manage, 'Larger', str_repeat('x', 500), '', null, strlen(file_get_contents($path))), 'storage', 'an edit beyond the storage limit');
     verify(json_decode(file_get_contents($path), true)[$id] === $beforeEdit, 'Rejected edits change nothing');
@@ -125,7 +132,7 @@ try {
     $untouched = static fn(array $poll): array => array_diff_key($poll, ['title'=>1, 'description'=>1, 'location'=>1]);
     verify($untouched($afterEdit) === $untouched($beforeEdit), 'Host edit keeps dates, settings, votes and retention timestamps');
     update_poll_info($id, $manage, $beforeEdit['title'], $beforeEdit['description'], $beforeEdit['location'] ?? '');
-    rejects(fn() => set_closed($id, 'not-a-real-secret', true), 'invalid host token');
+    rejects_with_reason(fn() => set_closed($id, 'not-a-real-secret', true), 'notAuthorized', 'invalid host token');
     set_closed($id, $manage, true);
     rejects(fn() => record_vote($id, 'Max', $vote, null), 'write to closed poll');
     try {
@@ -143,8 +150,8 @@ try {
     [$survivorId] = create_poll('Survivor test', '', ['2030-06-07']);
     $survivorProof = record_vote($survivorId, 'Sam', ['2030-06-07'=>'maybe'], null);
     $beforeRejectedDeletes = file_get_contents($path);
-    rejects(fn() => delete_poll($id, 'not-a-real-secret'), 'invalid deletion token');
-    rejects(fn() => delete_poll('notfound', $manage), 'missing poll deletion');
+    rejects_with_reason(fn() => delete_poll($id, 'not-a-real-secret'), 'notAuthorized', 'invalid deletion token');
+    rejects_with_reason(fn() => delete_poll('notfound', $manage), 'notAuthorized', 'missing poll deletion');
     verify(file_get_contents($path) === $beforeRejectedDeletes, 'Rejected deletions preserve storage bytes');
 
     delete_poll($id, $manage);
@@ -315,8 +322,8 @@ try {
     ]);
     verify(find_poll($expiredOpenId, $openDeadline->modify('-1 second')) !== null, 'Open poll remains available before expiry');
     verify(find_poll($expiredOpenId, $openDeadline) === null, 'Expired open poll is hidden by lookup');
-    rejects(fn() => record_vote($expiredOpenId, 'Lee', ['2030-06-05'=>'yes'], null, $openDeadline), 'vote on expired open poll');
-    rejects(fn() => set_closed($expiredOpenId, $expiredOpenManage, true, $openDeadline), 'close expired open poll');
+    rejects_with_reason(fn() => record_vote($expiredOpenId, 'Lee', ['2030-06-05'=>'yes'], null, $openDeadline), 'expired', 'vote on expired open poll');
+    rejects_with_reason(fn() => set_closed($expiredOpenId, $expiredOpenManage, true, $openDeadline), 'expired', 'close expired open poll');
     verify(find_poll($expiredOpenId, $openDeadline->modify('-1 second'))['title'] === 'Expired open test', 'Rejected expiry operations do not change unrelated polls');
 
     [$expiredClosedId, $expiredClosedManage] = $makeRetentionFixture('Expired closed test', [
@@ -324,12 +331,12 @@ try {
     ]);
     verify(find_poll($expiredClosedId, $closedDeadline->modify('-1 second')) !== null, 'Closed poll remains available before expiry');
     verify(find_poll($expiredClosedId, $closedDeadline) === null, 'Expired closed poll is hidden by lookup');
-    rejects(fn() => set_closed($expiredClosedId, $expiredClosedManage, false, $closedDeadline), 'reopen expired closed poll');
+    rejects_with_reason(fn() => set_closed($expiredClosedId, $expiredClosedManage, false, $closedDeadline), 'expired', 'reopen expired closed poll');
 
     [$reopenAfterLifetimeId, $reopenAfterLifetimeManage] = $makeRetentionFixture('Reopen lifetime test', [
         'retentionPolicy'=>'anonymous_v1','createdAt'=>'2030-01-01T00:00:00Z','closed'=>true,'closedAt'=>'2030-06-29T00:00:00Z'
     ]);
-    rejects(fn() => set_closed($reopenAfterLifetimeId, $reopenAfterLifetimeManage, false, $openDeadline), 'reopen after original 180-day deadline');
+    rejects_with_reason(fn() => set_closed($reopenAfterLifetimeId, $reopenAfterLifetimeManage, false, $openDeadline), 'expired', 'reopen after original 180-day deadline');
     verify(find_poll($reopenAfterLifetimeId, $openDeadline)['closed'] === true, 'Failed reopen preserves still-retained closed poll');
     foreach ([
         ['retentionPolicy'=>'anonymous_v1','closed'=>true,'closedAt'=>'2026-01-01T00:00:00Z'],

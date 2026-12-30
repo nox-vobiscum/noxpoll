@@ -40,6 +40,15 @@ final class PollStorageUnavailableException extends RuntimeException {}
 /** Language-neutral domain error; the HTTP layer maps it to localized copy. */
 final class PollClosedException extends DomainException {}
 final class PastDateException extends DomainException {}
+/** Rejected request; the language-neutral reason is a key of the localized copy in the HTTP layer. */
+final class PollRequestException extends DomainException {
+    public string $reason;
+
+    public function __construct(string $reason) {
+        $this->reason = $reason;
+        parent::__construct('Request rejected: '.$reason.'.');
+    }
+}
 
 function data_path(): string {
     if (defined('NOXPOLL_STAGING_DATA_PATH')) return NOXPOLL_STAGING_DATA_PATH;
@@ -465,20 +474,20 @@ function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
 /** The optional lower storage limit is a deterministic boundary-test seam. */
 function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES, array $online = [], string $comment = ''): string {
     return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now, $online, $comment) {
-        if (!isset($polls[$pollId])) throw new DomainException('Poll not found.');
+        if (!isset($polls[$pollId])) throw new PollRequestException('notFound');
         $poll = &$polls[$pollId];
-        if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
+        if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
         if ($poll['closed']) throw new PollClosedException('This poll is closed.');
         $submittedDates = array_keys($votes);
         $expectedDates = $poll['dates'];
         sort($submittedDates);
         sort($expectedDates);
-        if ($submittedDates !== $expectedDates) throw new DomainException('Invalid vote set.');
+        if ($submittedDates !== $expectedDates) throw new PollRequestException('answersMissing');
         $settings = poll_settings($poll);
         $choices = $settings['allowMaybe'] ? ['yes','maybe','no'] : ['yes','no'];
         foreach ($poll['dates'] as $date) {
             if (!isset($votes[$date]) || !in_array($votes[$date], $choices, true)) {
-                throw new DomainException('Invalid vote set.');
+                throw new PollRequestException('answersMissing');
             }
         }
         // "Online only" is stored only where the participant could choose it.
@@ -511,19 +520,19 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
 function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {
     with_polls(function (&$polls) use ($id,$manage,$closed,$now): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
-            throw new DomainException('Not authorized.');
+            throw new PollRequestException('notAuthorized');
         }
         $poll = &$polls[$id];
         $evaluationTime = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
         if (($poll['retentionPolicy'] ?? null) === 'anonymous_v1' && !is_bool($poll['closed'] ?? null)) {
             throw new DomainException('Invalid poll state.');
         }
-        if (poll_expired($poll, $evaluationTime)) throw new DomainException('Poll expired.');
+        if (poll_expired($poll, $evaluationTime)) throw new PollRequestException('expired');
         if ($closed === ($poll['closed'] ?? false)) return;
         if (!$closed && ($poll['retentionPolicy'] ?? null) === 'anonymous_v1') {
             $openDeadline = anonymous_open_expiry($poll);
             if ($openDeadline === null || $evaluationTime->setTimezone(new DateTimeZone('UTC')) >= $openDeadline) {
-                throw new DomainException('Poll expired.');
+                throw new PollRequestException('expired');
             }
         }
         $poll['closed']=$closed;
@@ -537,10 +546,10 @@ function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable
 function update_poll_info(string $id, string $manage, string $title, string $description, string $location, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): void {
     with_polls(function (&$polls) use ($id,$manage,$title,$description,$location,$now): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
-            throw new DomainException('Not authorized.');
+            throw new PollRequestException('notAuthorized');
         }
-        if (poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new DomainException('Poll expired.');
-        if ($title === '') throw new DomainException('Please enter a title.');
+        if (poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
+        if ($title === '') throw new PollRequestException('titleMissing');
         $polls[$id]['title'] = $title;
         $polls[$id]['description'] = $description;
         $polls[$id]['location'] = clean_line($location, NOXPOLL_MAX_LOCATION_LENGTH);
@@ -549,7 +558,7 @@ function update_poll_info(string $id, string $manage, string $title, string $des
 function delete_poll(string $id, string $manage): void {
     with_polls(function (&$polls) use ($id,$manage): void {
         if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
-            throw new DomainException('Not authorized.');
+            throw new PollRequestException('notAuthorized');
         }
         unset($polls[$id]);
     },true);

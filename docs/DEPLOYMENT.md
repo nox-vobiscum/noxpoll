@@ -10,7 +10,8 @@ The redesign needed no data migration: the new poll and answer fields are option
 - Staging came first, from the one-time branch `ops/noxpoll-info-pages-staging` with baseline `330b35d`. The script allows four changed files: `public/index.php`, `public/assets/app.js`, `public/assets/styles.css` and the new `src/info.php`. The full staging preflight had passed locally on the same candidate.
 - The merge commit `210315f` has the same tree as the candidate. The Product Owner ran the production release and confirmed it live.
 - Read from outside: the new Privacy, Imprint and FAQ pages on staging and the new Privacy page on production.
-- Not checked for this record: the Actions run logs, the state of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` after the release, and a byte comparison of the live assets.
+- The Product Owner confirmed on 2026-12-29, after the release, that `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` is `false`; the other two deploy variables are `false` as well.
+- Not checked for this record: the Actions run logs and a byte comparison of the live assets.
 - Rollback target, subject to separate Owner authorization: `330b35d0a16343d183c005816c93fe88feb74596`.
 
 ## Contact address and answer headers — 2026-12-29
