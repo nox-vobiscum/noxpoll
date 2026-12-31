@@ -18,6 +18,7 @@ files=(
   public/assets/logo.svg
   public/assets/poll.js
   public/assets/rank.js
+  public/assets/share.png
   public/assets/styles.css
   public/assets/toolbox-easytimer.ico
   public/assets/toolbox-planning-poker.png

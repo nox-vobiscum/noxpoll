@@ -300,6 +300,8 @@ $copy['en'] += [
  'withdrawConfirm'=>'Permanently delete','withdrawDone'=>'Your answer was deleted.',
  'withdrawnCount'=>['answer was withdrawn','answers were withdrawn'],
 ];
+$copy['de'] += ['shareText'=>'Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'];
+$copy['en'] += ['shareText'=>'Which date suits you? Just vote, no account needed.'];
 // Keys are the reasons of PollRequestException.
 $copy['de'] += [
  'codeUnknown'=>'Zu diesem Code gibt es in dieser Umfrage keine Antwort. Bitte prüfe die Eingabe.',
@@ -606,12 +608,18 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 <?php
 $titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitle':($infoPage==='imprint'?'imprintTitle':($infoPage==='privacy'?'privacyTitle':'pageTitle'))));
 $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':'');
+// Link previews in messengers. The address never contains the request's query, so a management token cannot end up in it.
+$siteUrl=rtrim(current_url($staging),'/');
+$shareUrl=$siteUrl.($poll?poll_path($pollId):'/').($infoPage!==''?'?page='.$infoPage:'');
+$shareTitle=$poll?($staging?'[STAGING] ':'').$poll['title']:$titlePrefix.$t[$titleKey];
+$shareText=$t[$poll?'shareText':'lead'];
 ?>
 <!doctype html>
 <html lang="<?=h($language)?>" data-theme="system"<?=$titleKey!==''?' data-title-key="'.h($titleKey).'" data-title-prefix="'.h($titlePrefix).'"':''?>>
 <head>
 <meta charset="utf-8"><?php if($infoPage==='imprint'||$infoPage==='privacy'): ?><meta name="robots" content="noindex"><?php endif; ?><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=h($poll?($staging?'[STAGING] ':'').$poll['title'].' · NoxPoll':$titlePrefix.$t[$titleKey])?></title>
+<meta name="description" content="<?=h($shareText)?>"><meta property="og:type" content="website"><meta property="og:site_name" content="NoxPoll"><meta property="og:title" content="<?=h($shareTitle)?>"><meta property="og:description" content="<?=h($shareText)?>"><meta property="og:url" content="<?=h($shareUrl)?>"><meta property="og:image" content="<?=h($siteUrl)?>/assets/share.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NoxPoll"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script><?php if($poll): ?><script defer src="/assets/rank.js"></script><script defer src="/assets/poll.js"></script><?php endif; ?>
 </head>
 <body data-lang="<?=h($language)?>"<?=$isHost&&$poll?' class="has-manage"':''?>>

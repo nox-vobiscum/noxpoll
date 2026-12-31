@@ -554,6 +554,19 @@ if __name__ == '__main__':
         voter=json.loads(storage.read_text(encoding='utf-8'))[hybrid_id]['voters'][0]
         assert 'online' not in voter and 'comment' not in voter
 
+        # Link previews: absolute image, escaped title and never the management token.
+        for path,title,text in ((poll_url(hybrid_id),'Hybrid','Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'),
+                ('/','NoxPoll — Finde einen Termin. Ganz einfach.','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.'),
+                ('/?page=faq&lang=de','Häufige Fragen','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.')):
+            preview,_=get(client(),path)
+            meta=dict(re.findall(r'<meta property="og:([a-z:_]+)" content="([^"]*)">',preview))
+            assert (meta['title'],meta['description'])==(title,text), meta
+            assert meta['image']==f'http://127.0.0.1:{PORT}/assets/share.png' and meta['url']==URL+path.removesuffix('&lang=de')
+        with urllib.request.urlopen(meta['image'],timeout=HTTP_TIMEOUT) as response:
+            assert response.headers['Content-Type']=='image/png' and len(response.read())<300_000, 'Messengers skip large images'
+        host_view,_=get(host,poll_url(pid,manage=token))
+        assert token not in host_view.split('</head>')[0], 'The head never contains the management token'
+
         # NP-222/NP-220: change and withdraw an answer on another device with the participant code.
         reset_rate_limits()
         page,_=get(host,'/')
@@ -1114,6 +1127,7 @@ if __name__ == '__main__':
         assert status==429 and headers.get('Retry-After','').isdigit()
         assert_contains(body_de,'Zu viele Versuche in kurzer Zeit.')
         for rate_page in (body,body_de):
+            rate_page=rate_page.replace(URL+'/','/')  # the link preview names the site's own address, here 127.0.0.1
             for sensitive in ('127.0.0.1','203.0.113.77',str(storage),'ratelimit',rate_key,rate_token,'RateLimit'):
                 assert sensitive not in rate_page, 'Rate-limit response must not expose internal details'
         assert rate_limit_state.read_bytes()==blocked_state, 'Blocked requests must not extend or change the window'
@@ -1171,7 +1185,7 @@ if __name__ == '__main__':
         assert status==503 and 'Something went wrong.' in body_vote, 'Missing key with existing state fails closed for voting'
         for failure_page in (body,body_vote):
             assert_contains(failure_page,'<div role="alert" class="alert" data-i18n="error">Something went wrong.</div>')
-            failure_without_public_poll_link=failure_page.replace(URL+poll_path(rate_poll_id),'')
+            failure_without_public_poll_link=failure_page.replace(URL+poll_path(rate_poll_id),'').replace(URL+'/','/')
             for sensitive in ('127.0.0.1',str(storage),'ratelimit',rate_key,rate_token,'RateLimit','Missing rate-limit key'):
                 assert sensitive not in failure_without_public_poll_link, f'Missing-key response must not expose internal details: {sensitive!r}'
         assert not rate_key_path.exists(), 'Missing key must not be regenerated while state exists'
