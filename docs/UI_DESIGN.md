@@ -103,6 +103,10 @@ Both are secondary, also for the host, and must not push result or board down.
 - On the desktop the page gets room below the header and the result field (verdict) is the most generous element: large headline and dots, clear distance to the board.
 - Spacing follows the window height: up to 700px compact enough that a 10-date board still fits a 650px window, above 700px more air, above 960px generous. Widths below the desktop breakpoints are unaffected.
 
+### Link previews
+
+Shared links show `public/assets/share.png` (1200×630, readable when cropped to a square), the poll title and a short invitation in the page language. The poll description, names and answers are left out. The Apple touch icon fills the whole square because iOS rounds it itself; transparent corners turned white in messengers.
+
 ### Back from the info pages
 
 - FAQ, About, Imprint and Privacy have one button that scrolls along: back to the last viewed poll, or back to the new poll when the visitor came from the create page. Without a page viewed before, it leads to the start page. It stays while moving between info pages and follows the language switch.
