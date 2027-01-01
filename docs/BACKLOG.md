@@ -33,6 +33,22 @@ Recorded intentions, not implementation approval. None of these is built.
 
 **Release prerequisites still open for the redesign:** merge, staging upload and production release each need separate approval. Not verified: real devices and touch, screen readers, Firefox and Safari, and behaviour under Apache/`.htaccess` on the target host. Acceptance so far covers the Product Owner's functional test on a local machine and visual correction rounds, not a release.
 
+## SEO review 2027-01-01 — open follow-ups
+
+Findings from a review of `origin/main` at `94f198b`, run locally. **Nothing here is built; each item still needs the Product Owner's go-ahead.** Not checked: the live site (redirects, www, speed, actual index status) and real search volumes. Visit figures are rough estimates of organic visits per month after 6 to 12 months, not forecasts.
+
+**Suggested order:** NP-224, NP-225, NP-226 and NP-227 as one small package; then storage and times (NP-230); then NP-228 and NP-229.
+
+| ID | Work | Finding, scope and done when |
+| --- | --- | --- |
+| NP-224 | **Keep polls out of search engines, real 404s** | **First, for privacy.** Poll pages (`/p/…`) have no `noindex`, so a publicly posted link can put title, names and comments into a search index. Unknown polls and invalid `?page=` values answer 200. **Scope:** send `X-Robots-Tag: noindex` for every `/p/…` response, including not found and the host view; answer 404 for unknown polls and invalid info pages. Do not block `/p/` in `robots.txt`: crawlers would then never see the `noindex`. **Done when:** smoke tests cover header and status, the start page stays indexable, and link previews in messengers still work. |
+| NP-225 | **Title and main heading with the search term** | The start page never says "Terminumfrage"; its H1 is the English slogan in both languages. **Scope:** DE title for example "Terminumfrage erstellen: kostenlos, ohne Anmeldung", a matching H1, an English equivalent, and the slogan kept as a visible second line. Own titles and descriptions for FAQ and About, which now share the start page's description. Wording needs PO approval; relates to NP-214. **Estimate:** +20 to 100. |
+| NP-226 | **Explanatory text below the create form** | The start page has about 130 words, nearly all form labels. **Scope:** short DE/EN section below the form: how it works, benefits (no account, no ads, no tracking, "online only" answers), a few common questions. The form stays first and the page must not feel longer to use. Reuse About and FAQ content from `src/info.php`. **Estimate:** +30 to 150. |
+| NP-227 | **Invite participants to create their own poll** | On the poll page only "New poll" in the header and menu leads to creating one. **Scope:** a discreet "Create your own poll" after a saved answer, without competing with the participant code dialog. Probably the strongest lever, since every poll brings new people. **Estimate:** not quantified. |
+| NP-228 | **Language addresses, canonical and sitemap** | `/`, `/?lang=de` and `/?lang=en` have neither canonical nor hreflang, and `og:url` is `/` in both languages. Info pages carry both languages in the HTML, with two H1s. **Scope:** one fixed address per language and page (for example `/de/`, `/en/`), redirects from the old ones, canonical, hreflang, `sitemap.xml`, `robots.txt`. Check the effect on language switching, `.htaccess` and the deployment package. Search Console needs the PO's account; it can be verified by DNS without tracking on the site. **Estimate:** +10 to 50, plus real data. |
+| NP-229 | **Landing pages and mentions** | After NP-228. **Scope:** a few useful pages, for example Doodle alternative, clubs, teams, family events; factual comparison only, no copied wording or branding. Alongside, entries in directories and comparison articles. Competitors seen: Nuudel, Xoyondo, Rallly, meetergo, Termez. **Estimate:** +50 to 300, strongly dependent on links from other sites. |
+| NP-230 | **Capacity before promotion** | `NOXPOLL_MAX_STORED_POLLS` is 200 and open polls stay for 180 days, so about 33 new polls a month fill the store if nobody closes theirs. Settle a higher limit together with CAPACITY-001 and the MariaDB transition (STORAGE-001) before actively promoting NoxPoll. Missing times (NP-218) are the main functional gap compared with similar tools. |
+
 ## MVP-001 work items
 
 | ID | Work | Decision / guardrail |
