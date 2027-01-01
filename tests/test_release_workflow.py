@@ -133,6 +133,7 @@ class WorkflowContractTests(unittest.TestCase):
         names = [name for name, _ in self.steps]
         sequence = ["Checkout dispatch revision", "Validate production release authorization",
                     "Check PHP and JavaScript syntax", "Run isolated regression tests",
+                    "Run the storage scenarios against MariaDB",
                     "Package reviewed runtime files only", "Revalidate release immediately before transfer",
                     "Check production FTPS configuration",
                     "Strict FTPS deployment (enabled after separate production GO)"]
@@ -148,6 +149,7 @@ class WorkflowContractTests(unittest.TestCase):
                         "python3 tests/smoke.py", "python3 tests/test_deploy_package.py",
                         "python3 tests/test_release_workflow.py"):
             self.assertIn(command, dict(self.steps)["Run isolated regression tests"])
+        self.assertIn("run: python3 -u tests/test_database.py", dict(self.steps)["Run the storage scenarios against MariaDB"])
 
     def test_disabled_gate_cannot_reach_credentials_or_transfer(self):
         gated = [block for _, block in self.steps if "secrets.NOXPOLL_FTPS_" in block]

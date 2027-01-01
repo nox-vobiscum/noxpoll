@@ -8,6 +8,7 @@ cd "$root"
 
 php -l public/index.php
 php -l public/router.php
+php -l src/database.php
 php -l src/info.php
 php -l src/store.php
 node --check public/assets/app.js

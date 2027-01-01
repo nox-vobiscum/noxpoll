@@ -15,7 +15,7 @@ FILES = (
     "public/assets/icon-192.png", "public/assets/icon-512.png",
     "public/assets/logo.svg", "public/assets/poll.js", "public/assets/rank.js", "public/assets/share.png",
     "public/assets/toolbox-easytimer.ico", "public/assets/toolbox-planning-poker.png",
-    "public/assets/styles.css", "src/info.php", "src/store.php",
+    "public/assets/styles.css", "src/database.php", "src/info.php", "src/store.php",
 )
 
 class PackageTests(unittest.TestCase):

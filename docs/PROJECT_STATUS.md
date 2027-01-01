@@ -2,6 +2,18 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## MariaDB storage (in preparation)
+
+**State 2027-01-01:** staging runs on MariaDB (steps 1 and 2 of 4; restore test waived by the Product Owner); production still uses `polls.json`. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. `polls.json` stays in use until `database.conf` is uploaded; [the procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the open checks.
+
+**Local measurement** (one computer, not the host): with 2,000 stored polls and 242,000 answers, reading a poll took 1.5 to 2.5 ms and saving an answer 2 to 5 ms, about the same as with 200 polls. The limit of 200 polls is unchanged; raising it is part of NP-230.
+
+## Search engine basics (2027-01-01)
+
+**State:** released to staging and production on 2027-01-01 ([record](DEPLOYMENT.md#search-engine-basics--2027-01-01)): NP-224 to NP-227 and the part of NP-228 that works with the existing addresses ([backlog](BACKLOG.md#seo-review-2027-01-01--open-follow-ups)). [UI_DESIGN.md](UI_DESIGN.md) owns the behaviour. Open: separate language addresses, landing pages (NP-229), capacity (NP-230) and Search Console, which needs the Product Owner's account.
+
+**Verification (local):** all test suites and the layout check in headless Chromium. NOT RUN by the agent: real devices, Firefox, Safari, screen readers, and any effect on search results.
+
 ## Tighter voting card (2027-01-01)
 
 **State:** released to staging and production on 2027-01-01 ([record](DEPLOYMENT.md#tighter-voting-card--2027-01-01)). [UI_DESIGN.md](UI_DESIGN.md) owns the behaviour. Result of the Product Owner's first phone test of the airy layout: share button beside the title and lower answer rows on phones, folded code explanation, rearranged desktop rows, neutral sample code, automatic footer year.

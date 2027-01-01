@@ -94,12 +94,21 @@ if ($staging) {
     foreach (['', '.lock', '.retention-cleanup-date', '.ratelimit.json', '.ratelimit.json.lock', '.ratelimit.key'] as $suffix) {
         if (is_link($polls.$suffix)) staging_unavailable();
     }
+    foreach (['/database.conf', '/maintenance'] as $name) {
+        if (is_link($storage.$name)) staging_unavailable();
+    }
     define('NOXPOLL_STAGING_DATA_PATH', $polls);
     session_name('NOXPOLLSTAGINGSESSID');
     $sessionOptions += ['save_handler'=>'files','save_path'=>$sessions,'cookie_domain'=>'','cookie_path'=>'/'];
     if (!@session_start($sessionOptions)) staging_unavailable();
 }
 
+// Lets the owner check the site during maintenance: the key from var/maintenance, kept in a session cookie.
+if (isset($_GET['maintenance']) && maintenance_key_matches($_GET['maintenance'])) {
+    setcookie('noxpoll_maintenance', $_GET['maintenance'], ['path'=>'/','secure'=>is_https(),'httponly'=>true,'samesite'=>'Lax']);
+    header('Location: /', true, 303);
+    exit;
+}
 try {
     run_daily_retention_cleanup(new DateTimeImmutable('now', new DateTimeZone('UTC')));
 } catch (Throwable $error) {
@@ -411,13 +420,7 @@ $poll=null; $expiredHost=false; $storageUnavailable=false;
 try {
     $poll=find_poll($pollId);
     if (!$poll && valid_poll_id($pollId) && $manage!=='') {
-        $expiredHost=with_polls(function ($polls) use ($pollId,$manage): bool {
-            $stored=$polls[$pollId]??null;
-            return is_array($stored)
-                && is_string($stored['ownerHash']??null)
-                && hash_equals($stored['ownerHash'],token_hash($manage))
-                && poll_expired($stored,new DateTimeImmutable('now',new DateTimeZone('UTC')));
-        });
+        $expiredHost=is_expired_poll_of($pollId,$manage);
     }
 } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
 $isHost=($poll && $manage && hash_equals($poll['ownerHash'],token_hash($manage))) || $expiredHost;

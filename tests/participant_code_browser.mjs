@@ -4,7 +4,7 @@
 //
 // A private PHP server with a temporary data file and a disposable browser profile are used.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -106,17 +106,21 @@ try {
     };
     const text = selector => evaluate(`document.querySelector(${JSON.stringify(selector)})?.innerText??null`);
     const fits = () => evaluate('document.documentElement.scrollWidth<=innerWidth');
+    // With NOXPOLL_DATABASE_CONFIG the same scenario runs against MariaDB.
+    const bridge = (mode, input) => execFileSync('php', ['tests/database_bridge.php', mode], { cwd: root, input, encoding: 'utf8' });
+    const store = async json => process.env.NOXPOLL_DATABASE_CONFIG ? bridge('load', json) : writeFile(storage, json);
+    const readStored = async () => process.env.NOXPOLL_DATABASE_CONFIG ? bridge('dump') : readFile(storage, 'utf8');
     const id = 'CodeTest', dates = ['2030-06-05', '2030-06-06', '2030-06-07'];
-    const voter = (name, choices, comment) => ({ name, votes: Object.fromEntries(dates.map((date, i) => [date, choices[i]])), proofHash: '0'.repeat(64), updatedAt: '2029-01-01T00:00:00+00:00', ...(comment ? { comment } : {}) });
-    await writeFile(storage, JSON.stringify({ [id]: { id, title: 'Team-Essen', description: '', dates, ownerHash: '1'.repeat(64), closed: false,
+    const voter = (name, choices, comment) => ({ name, votes: Object.fromEntries(dates.map((date, i) => [date, choices[i]])), proofHash: (name === 'Max' ? '0' : '2').repeat(64), updatedAt: '2029-01-01T00:00:00+00:00', ...(comment ? { comment } : {}) });
+    await store(JSON.stringify({ [id]: { id, title: 'Team-Essen', description: '', dates, ownerHash: '1'.repeat(64), closed: false,
         createdAt: new Date().toISOString().slice(0, 19) + '+00:00', retentionPolicy: 'anonymous_v1', voters: [voter('Max', ['yes', 'maybe', 'no']), voter('Kim', ['no', 'yes', 'yes'], 'Lieber mittags')] } }));
 
     // The code entry must not push the save button down.
     const ten = Array.from({ length: 10 }, (_, i) => `2030-06-${String(i + 3).padStart(2, '0')}`);
-    const stored = JSON.parse(await readFile(storage, 'utf8'));
+    const stored = JSON.parse(await readStored());
     stored.TenDates = { ...stored[id], id: 'TenDates', dates: ten, location: 'Wien', description: 'Eine Zeile', voters: Array.from({ length: 12 }, (_, i) => ({ name: `Person ${i + 1}`,
-        votes: Object.fromEntries(ten.map((date, n) => [date, ['yes', 'maybe', 'no'][(i + n) % 3]])), proofHash: '0'.repeat(64), updatedAt: '2029-01-01T00:00:00+00:00', ...(i < 2 ? { comment: 'Kommentar' } : {}) })) };
-    await writeFile(storage, JSON.stringify(stored));
+        votes: Object.fromEntries(ten.map((date, n) => [date, ['yes', 'maybe', 'no'][(i + n) % 3]])), proofHash: i.toString(16).repeat(64), updatedAt: '2029-01-01T00:00:00+00:00', ...(i < 2 ? { comment: 'Kommentar' } : {}) })) };
+    await store(JSON.stringify(stored));
     for (const language of ['de', 'en']) {
         await open(`/p/TenDates?lang=${language}`, 1366);
         await viewport(1366, 650);

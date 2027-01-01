@@ -25,6 +25,16 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # Disposable test server on the runner; it has no connection to the hosting account.
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["33070:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       RELEASE_SHA: ${{ inputs.release_sha }}
       CONFIRM_RELEASE_SHA: ${{ inputs.confirm_release_sha }}
@@ -47,6 +57,7 @@ jobs:
           set -euo pipefail
           php -l public/index.php
           php -l public/router.php
+          php -l src/database.php
           php -l src/info.php
           php -l src/store.php
           node --check public/assets/app.js
@@ -63,6 +74,12 @@ jobs:
           python3 tests/smoke.py
           python3 tests/test_deploy_package.py
           python3 tests/test_release_workflow.py
+
+      - name: Run the storage scenarios against MariaDB
+        shell: bash
+        env:
+          NOXPOLL_TEST_MARIADB_PORT: "33070"
+        run: python3 -u tests/test_database.py
 
       - name: Package reviewed runtime files only
         shell: bash

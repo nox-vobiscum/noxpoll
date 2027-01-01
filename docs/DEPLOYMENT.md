@@ -4,6 +4,13 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Search engine basics — 2027-01-01
+
+- [PR #43](https://github.com/nox-vobiscum/noxpoll/pull/43), merge commit `15a8a85`. New runtime files: `public/robots.txt`, `public/sitemap.xml`. Changed: `public/.htaccess`, `public/index.php`, `app.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.
+- Staging in two steps from the one-time branches `ops/noxpoll-seo-basics-staging` and `ops/noxpoll-hero-staging` (slogan back as the large claim). The Product Owner reported the first run as successful; it checks that `robots.txt` and `sitemap.xml` are served and that unknown polls get the application's own 404.
+- The Product Owner confirmed production as live. Their check after the release showed `robots.txt` and `sitemap.xml` with 200 and an unknown poll with 404, all with `X-Robots-Tag: noindex`, and the gate variable was updated at the end of the run. The run logs were not read here.
+- Rollback target, subject to separate Owner authorization: `3a034c4`. A rollback does not remove the two new files from the server.
+
 ## Tighter voting card — 2027-01-01
 
 - [PR #42](https://github.com/nox-vobiscum/noxpoll/pull/42), merge commit `3a034c4`. Changed runtime files: `public/index.php`, `app.js`, `poll.js` and `styles.css`. No stored data changed, no migration.
@@ -71,6 +78,37 @@ The redesign needed no data migration: the new poll and answer fields are option
 - Live smoke passed on [staging](https://np.rbsnet.at/) and [production](https://noxpoll.at/) in Chromium at 1440 px and at 390 px with emulated touch. CSS and JavaScript matched the release bytes. The desktop and mobile menus opened and closed. The DE-to-EN switch updated the page without navigation, populated the polite status region and kept that status visually hidden. Physical-device screen-reader evidence remains scoped to the earlier pilot acceptance.
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
+
+## Moving polls to MariaDB (STORAGE-001)
+
+**State 2027-01-01:** staging runs on MariaDB, production still on `polls.json`. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
+
+| Part | Place |
+| --- | --- |
+| Tables | `tools/storage/schema.sql`, imported once into an empty database |
+| Settings | `tools/storage/database.conf.example`, copied to `var/database.conf` (staging: `var/staging/database.conf`) |
+| Conversion | `tools/storage/convert.php` on the owner's computer: `import`, `restore` (way back), `count` |
+| Maintenance | file `maintenance` next to `polls.json` |
+
+**Rules.** Both storages run the same domain code; only loading and saving one poll differs (`with_poll`). A broken or unreachable database, missing tables and unreadable settings answer 503. There is no fallback to the file. Messages and logs contain neither server, user nor SQL.
+
+**Switching**
+
+1. Create the database (access from `localhost` only), import `schema.sql`, prepare `database.conf` locally. Credentials never go into Git, chats or tickets.
+2. Upload `maintenance` with a random key of at least 16 characters. Everybody sees the 503 text, information pages stay available. Wait one minute for running requests.
+3. Download `polls.json` and run `php tools/storage/convert.php import polls.json import.sql`. The program compares the result with the original and stops at anything unknown.
+4. Import `import.sql` in phpMyAdmin. Its last line shows the numbers of polls, dates, people and answers; they must equal the report.
+5. Rename `polls.json` on the server to `polls.json.before-database`, then upload `database.conf`. The renaming matters: if the settings ever got lost, NoxPoll would otherwise silently continue with the old file.
+6. Open `/?maintenance=KEY` and check an existing poll and a complete test poll. Other visitors still see the 503 text.
+7. Delete `maintenance`. Delete the local copies of `polls.json` and `import.sql`; they contain real names.
+
+**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist.
+
+**Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8 and in GitHub Actions on 10.11; the release workflow repeats them before every production upload.
+
+**Staging switch, 2027-01-01.** The code was uploaded first with the file still in use (`ops/noxpoll-mariadb-code-staging`, candidate `1b0e535`; run reported as successful by the Product Owner). The Product Owner then created the database in the staging account (MariaDB 10.11.20, access from `localhost`) and followed the steps above: 5 polls, 13 dates, 10 people and 28 answers converted. A poll created during maintenance appeared in the table `polls`. The Product Owner confirmed the remaining checks: an imported poll with its answers, a change by participant code, and access after maintenance ended.
+
+**Restore test waived.** A restore of all tables from the provider's backup was planned before production. The Product Owner knowingly released the production switch without it on 2027-01-01, based on successful restores at the same provider in other projects. At the switch itself the renamed `polls.json.before-database` remains as a complete copy.
 
 ## STAGING-001 — target-host verification (2026-12-23)
 
