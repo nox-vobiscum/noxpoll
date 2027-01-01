@@ -17,6 +17,10 @@
   const candidates = !data.host ? [] : form ? others : data.voters;
   const required = new Set();
   let view = 'date';
+  // A date is a day or, in a poll with times, a day with its time; a plain day then means "no set time".
+  const times = dates.some(key => key.length > 10), dayOf = key => key.slice(0, 10), timeOf = key => key.slice(11);
+  const days = [...new Set(dates.map(dayOf))], datesOf = day => dates.filter(key => dayOf(key) === day);
+  let calendarDay = null, allColumns = false;
   const el = (tag, attrs = {}, ...kids) => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) if (value !== null && value !== false) node.setAttribute(key, value === true ? '' : value);
@@ -26,8 +30,9 @@
   const sprintf = (text, ...values) => values.reduce((out, value) => out.replace('%s', () => value), text);
   const counted = (count, forms) => count + ' ' + forms[count === 1 ? 0 : 1];
   const joined = items => items.length < 2 ? (items[0] || '') : items.slice(0, -1).join(', ') + ' ' + copy.and + ' ' + items[items.length - 1];
-  const parts = key => { const [y, m, d] = key.split('-').map(Number); return { y, m, d, w: new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay() }; };
-  const shortDate = key => { const p = parts(key); return `${copy.shortDays[p.w]}, ${p.d}. ${copy.shortMonths[p.m - 1]}`; };
+  const parts = key => { const [y, m, d] = key.slice(0, 10).split('-').map(Number); return { y, m, d, w: new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay() }; };
+  const shortDay = key => { const p = parts(key); return `${copy.shortDays[p.w]}, ${p.d}. ${copy.shortMonths[p.m - 1]}`; };
+  const shortDate = key => shortDay(key) + (times ? ', ' + timeText(timeOf(key)) : '');
   const longDate = key => { const p = parts(key); return `${copy.longDays[p.w]}, ${p.d}. ${copy.months[p.m - 1]}`; };
   const SIGNS = { yes: '✓', 'yes-online': '○', maybe: '?', 'maybe-online': '○?', no: '×', '': '·' };
   const KEYS = { yes: 'yes', 'yes-online': 'yesOnline', maybe: 'maybe', 'maybe-online': 'maybeOnline', no: 'no', '': 'openAnswer' };
@@ -74,7 +79,7 @@
       const kind = answerKind(voter, top.date, settings);
       return kind ? el('i', { class: kind, title: `${voter.name}: ${copy[KEYS[kind]]}` }) : null;
     }));
-    const rest = result.ranked.slice(1), comments = voters.filter(voter => voter.comment).length;
+    const later = result.ranked.slice(1), rest = times && dates.length > 10 ? later.slice(0, 5) : later, comments = voters.filter(voter => voter.comment).length;
     const item = day => el('li', { class: result.winners.includes(day.date) && 'equal' }, el('span', {}, shortDate(day.date)), ' ',
       el('b', {}, `${day.can}/${voters.length}` + (voters.length > day.total ? ', ' + sprintf(copy.openShort, voters.length - day.total) : '')));
     box.dataset.tone = gap ? 'gap' : 'fits';
@@ -82,12 +87,12 @@
     const details = el('details', { class: 'verdict-fold', open: opened },
       el('summary', {},
         el('span', { class: 'verdict-note' }, `${closed ? copy.closedShort : copy.leading} · ${preview ? copy.previewNote : counted(data.voters.length, copy.responses)}`),
-        el('span', { class: 'verdict-headline' }, el('strong', {}, longDate(top.date))),
+        el('span', { class: 'verdict-headline' }, el('strong', {}, longDate(top.date) + (times ? ', ' : ''), times ? el('span', { class: 'when' }, timeText(timeOf(top.date))) : null)),
         el('span', { class: 'verdict-dots' }, dots, el('span', { class: 'sr-only' }, text), equal ? el('span', { class: 'verdict-equal' }, sprintf(copy.tiedMore, equal)) : null),
         el('span', { class: 'verdict-chevron', 'aria-hidden': 'true' })),
       el('div', { class: 'verdict-details' }, el('p', {}, text),
         comments ? el('p', { class: 'verdict-comments' }, counted(comments, copy.commentNotes)) : null,
-        rest.length ? el('p', { class: 'verdict-rest' }, copy.otherwise) : null, rest.length ? el('ul', {}, ...rest.map(item)) : null));
+        rest.length ? el('p', { class: 'verdict-rest' }, copy.otherwise) : null, rest.length ? el('ul', {}, ...rest.map(item), later.length > rest.length ? el('li', {}, sprintf(copy.moreDates, later.length - rest.length)) : null) : null));
     details.addEventListener('toggle', () => { opened = details.open; });
     box.replaceChildren(details);
   }
@@ -109,9 +114,92 @@
     });
   }
 
+  // --- Times ---
+  // A day with several times has a heading whose buttons answer all of them at once.
+  const heads = new Map([...document.querySelectorAll('.day-head')].map(head => [head.dataset.group, head]));
+  heads.forEach((head, day) => {
+    const spacer = settings.allowOnline || settings.onlineDays.length ? el('span', { class: 'answer spacer' }) : null;
+    head.append(el('span', { class: 'all', 'aria-hidden': 'true' }, el('span', { class: 'wide' }), el('span', { class: 'narrow' })),
+      el('span', { class: 'answers' }, ...['yes', ...(settings.allowMaybe ? ['maybe'] : []), 'no'].map(kind => {
+        const button = el('button', { type: 'button', class: 'bulk ' + kind, 'data-kind': kind }, SIGNS[kind]);
+        button.addEventListener('click', () => {
+          const undo = datesOf(day).every(date => choice(date) === kind); // a second click takes the answers back
+          datesOf(day).forEach(date => {
+            radios(date).forEach(input => { input.checked = !undo && input.value === kind; });
+            if ((undo || kind === 'no') && onlineBox(date)) onlineBox(date).checked = isNet(date);
+          });
+          changed();
+        });
+        return el('span', { class: 'answer' }, button);
+      }), spacer));
+  });
+  function renderTimes() {
+    if (!times) return;
+    document.querySelectorAll('.row-date [data-time]').forEach(node => { node.textContent = timeText(node.dataset.time); });
+    heads.forEach((head, day) => {
+      const all = sprintf(copy.allTimesOf, shortDay(day));
+      head.setAttribute('aria-label', all);
+      head.querySelector('.wide').textContent = copy.allTimes + ' →'; head.querySelector('.narrow').textContent = copy.allTimesShort + ' →';
+      head.querySelectorAll('.bulk').forEach(button => {
+        const label = `${all} · ${copy[button.dataset.kind]}`;
+        button.setAttribute('aria-label', label); button.title = label;
+        button.setAttribute('aria-pressed', String(datesOf(day).every(date => choice(date) === button.dataset.kind)));
+      });
+    });
+    const note = $('zone-note');
+    note.hidden = sameClock();
+    if (!note.hidden) note.textContent = sprintf(copy.zoneNote, zoneName(data.timeZone), zoneName(deviceZone()));
+  }
+  // Vienna and Berlin need no hint: what counts is whether the clocks agree on the days of this poll.
+  function sameClock() {
+    if (!data.timeZone) return true;
+    try {
+      const clock = timeZone => new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'short', timeStyle: 'short' });
+      const there = clock(data.timeZone), here = clock(deviceZone());
+      return days.every(day => { const noon = new Date(day + 'T12:00:00Z'); return there.format(noon) === here.format(noon); });
+    } catch { return true; }
+  }
+  function orderTimes() {
+    const box = $('vote-rows'), place = (date, flat) => { const row = rows.get(date); row.classList.toggle('flat', flat); row.hidden = false; return row; };
+    if (view === 'best') { box.replaceChildren(...rank(data.voters).ranked.map(entry => place(entry.date, true))); return; }
+    box.replaceChildren(...days.flatMap(day => heads.has(day) ? [heads.get(day), ...datesOf(day).map(date => place(date, false))] : datesOf(day).map(date => place(date, true))));
+    heads.forEach((head, day) => { head.hidden = view === 'cal' && day !== calendarDay; });
+    if (view === 'cal') rows.forEach((row, date) => { row.hidden = dayOf(date) !== calendarDay; });
+  }
+  // With more than ten dates the table starts with the six best; they do not change while answering.
+  function matrixColumns(result) {
+    if (!times || dates.length <= 10) return dates;
+    const note = $('matrix-more') || el('p', { class: 'matrix-more', id: 'matrix-more' }), focused = note.contains(document.activeElement);
+    const toggle = el('button', { type: 'button', class: 'link-button', 'aria-expanded': String(allColumns) }, allColumns ? copy.bestSixOnly : sprintf(copy.showAllDates, dates.length));
+    toggle.addEventListener('click', () => { allColumns = !allColumns; render(); });
+    note.replaceChildren(sprintf(allColumns ? copy.allDates : copy.bestSix, dates.length), ' ', toggle);
+    if (!note.isConnected) $('matrix').before(note);
+    if (focused) toggle.focus();
+    if (allColumns) return dates;
+    const best = [...new Set([result.winners[0], ...rank(data.voters).ranked.map(entry => entry.date)])].slice(0, 6);
+    return dates.filter(date => best.includes(date));
+  }
+  function calendarTimes(result, calendar, monday) {
+    const mine = draft(), grid = el('div', { class: 'poll-calendar' }, ...copy.weekdays.map(day => el('span', {}, day)));
+    [...new Set(days.map(monday))].forEach(start => {
+      for (let n = 0; n < 7; n++) {
+        const at = new Date(start + n * 86400000), day = at.toISOString().slice(0, 10), own = datesOf(day);
+        if (!own.length) { grid.append(el('span', {}, String(at.getUTCDate()))); continue; }
+        const info = result.ranked.find(entry => dayOf(entry.date) === day), kinds = new Set(own.map(date => answerKind(mine, date, settings))), time = timeOf(info.date);
+        const button = el('button', { type: 'button', 'data-calendar': day, 'aria-pressed': String(day === calendarDay), class: `${kinds.size === 1 ? [...kinds][0] : ''}${dayOf(result.winners[0]) === day ? ' best' : ''}`,
+          'aria-label': `${shortDay(day)}: ${sprintf(copy.bestTime, timeText(time))}, ${info.can}/${info.total}` },
+          `${at.getUTCDate()}.${at.getUTCMonth() + 1}.${isNet(info.date) ? ' ○' : ''}`, el('b', {}, `${info.can}/${info.total}`), el('small', {}, !time ? '–' : time.includes('/') ? timeText(time, true) : Number(time.slice(0, 2)) + time.slice(2)));
+        button.addEventListener('click', () => { calendarDay = day; orderRows(); render(); $('vote-calendar').querySelector(`[data-calendar="${day}"]`).focus(); });
+        grid.append(button);
+      }
+    });
+    calendar.replaceChildren(grid, el('p', { class: 'tip' }, copy.calTimesHint));
+  }
+
   // Rows keep their place while answering; they are re-ordered on view or filter changes.
   function orderRows() {
     if (!form) return;
+    if (times) return orderTimes();
     const order = view === 'best' ? rank(data.voters).ranked.map(day => day.date) : dates;
     order.forEach(date => $('vote-rows').append(rows.get(date)));
   }
@@ -119,10 +207,11 @@
   function renderMatrix(result) {
     const list = form ? [draft(), ...others] : data.voters;
     if (!list.length) return;
+    const columns = matrixColumns(result);
     const win = date => result.winners[0] === date && result.days.some(day => day.total) ? 'win' : null;
-    const head = el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'sr-only' }, copy.participants)), ...dates.map(date => {
+    const head = el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'sr-only' }, copy.participants)), ...columns.map(date => {
       const p = parts(date);
-      return el('th', { scope: 'col', 'data-day': date, class: win(date) }, copy.shortDays[p.w], el('small', {}, `${p.d}.${p.m}.${isNet(date) ? ' ○' : ''}`));
+      return el('th', { scope: 'col', 'data-day': date, class: win(date) }, copy.shortDays[p.w], el('small', {}, `${p.d}.${p.m}.${isNet(date) ? ' ○' : ''}`), times ? el('small', { class: 't' }, timeText(timeOf(date), true)) : '');
     }));
     const body = list.map(voter => {
       const me = form && voter.own;
@@ -131,7 +220,7 @@
         name = el('button', { type: 'button', 'data-voter': candidates.indexOf(voter), 'aria-pressed': String(required.has(voter)), title: `${voter.name} – ${copy.mustAttend}` }, (required.has(voter) ? '★ ' : '') + voter.name);
         name.addEventListener('click', () => toggleRequired(voter));
       }
-      return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row', title: me ? null : voter.name }, name), ...dates.map(date => {
+      return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row', title: me ? null : voter.name }, name), ...columns.map(date => {
         const kind = answerKind(voter, date, settings);
         return el('td', { 'data-day': date, class: win(date) }, el('span', { class: `tile ${kind}`, title: `${me ? copy.you : voter.name}, ${shortDate(date)}: ${copy[KEYS[kind]]}` },
           el('span', { 'aria-hidden': 'true' }, SIGNS[kind]), el('span', { class: 'sr-only' }, copy[KEYS[kind]])));
@@ -163,6 +252,7 @@
     const calendar = $('vote-calendar');
     if (!form || view !== 'cal') return;
     const monday = key => { const p = parts(key); return Date.UTC(p.y, p.m - 1, p.d - (p.w + 6) % 7, 12); };
+    if (times) return calendarTimes(result, calendar, monday);
     const grid = el('div', { class: 'poll-calendar' }, ...copy.weekdays.map(day => el('span', {}, day)));
     [...new Set(dates.map(monday))].forEach(start => {
       for (let n = 0; n < 7; n++) {
@@ -186,13 +276,13 @@
     fill.textContent = open === 1 ? copy.fillNoOne : sprintf(copy.fillNoMany, open);
     $('save-button').querySelector('span').textContent = own ? (isSaved() ? copy.savedState : copy.update) : copy.save;
     $('vote-rows').title = copy.keysHint;
-    document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDate(node.dataset.shortDate); });
+    document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDay(node.dataset.shortDate); });
   }
 
   function render() {
     const voters = currentVoters(), result = rank(voters);
-    renderVerdict(voters, result); renderRows(result); renderMatrix(result); renderComments(); renderCalendar(result); renderActions();
-    if (!form) document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDate(node.dataset.shortDate); });
+    renderVerdict(voters, result); renderRows(result); renderMatrix(result); renderComments(); renderCalendar(result); renderActions(); renderTimes();
+    if (!form) document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDay(node.dataset.shortDate); });
   }
   // What is typed but not saved yet stays in this tab, so leaving the page does not lose it.
   const draftKey = 'noxpoll-vote:' + location.pathname;
@@ -237,7 +327,7 @@
   function reorder(after) {
     const apply = () => { orderRows(); render(); after?.(); };
     if (!document.startViewTransition || !form) return apply();
-    rows.forEach((row, date) => { row.style.viewTransitionName = 'day-' + date; });
+    rows.forEach((row, date) => { row.style.viewTransitionName = 'day-' + date.replace(/\W/g, ''); });
     const transition = document.startViewTransition(apply);
     transition.ready.catch(() => {}); // a newer change skips the running animation; the update still happens
     transition.finished.finally(() => rows.forEach(row => { row.style.viewTransitionName = ''; }));
@@ -271,7 +361,8 @@
       if (!input) return;
       event.preventDefault();
       if (!input.checked) input.click();
-      row.nextElementSibling?.querySelector('input[type=radio]')?.focus();
+      const visible = [...$('vote-rows').querySelectorAll('.vote-row:not([hidden])')];
+      visible[visible.indexOf(row) + 1]?.querySelector('input[type=radio]')?.focus();
     });
     $('name').addEventListener('input', () => { render(); keep(); });
     $('comment').addEventListener('input', () => { render(); keep(); });
@@ -285,7 +376,10 @@
     const setView = next => {
       view = next;
       document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
-      $('vote-rows').hidden = view === 'cal'; form.querySelector('.answer-head').hidden = view === 'cal'; $('vote-calendar').hidden = view !== 'cal';
+      const head = form.querySelector('.answer-head');
+      $('vote-rows').hidden = head.hidden = view === 'cal' && !times;
+      // With times the calendar picks the day, and the rows below it show the times of that day.
+      if (times && view === 'cal') { calendarDay ||= dayOf(rank(currentVoters()).winners[0]); head.before($('vote-calendar')); } $('vote-calendar').hidden = view !== 'cal';
       orderRows(); render();
     };
     document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));

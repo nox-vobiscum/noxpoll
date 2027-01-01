@@ -22,7 +22,7 @@ const NOXPOLL_INFO = [
 <li><b>Ergebnis ansehen:</b> NoxPoll zeigt, welcher Tag am besten passt und wer wann kann.</li></ol>
 <h2>Gut zu wissen</h2>
 <ul>
-<li>NoxPoll fragt ganze Tage ab, keine Uhrzeiten.</li>
+<li>NoxPoll fragt ganze Tage ab, auf Wunsch auch Uhrzeiten.</li>
 <li>Alle mit dem Teilnahme-Link sehen Namen, Antworten und Kommentare.</li>
 <li>Umfragen werden automatisch gelöscht. <a href="/?page=faq&amp;lang=de#retention">Wann genau?</a></li></ul>
 <h2>Wer dahintersteckt</h2>
@@ -80,9 +80,14 @@ HTML,
 <div>
 <p>Nein. NoxPoll verschickt keine E-Mails. Öffne die Umfrage, um den aktuellen Stand zu sehen.</p></div>
 </details>
+<details><summary>Kann ich auch Uhrzeiten abfragen?</summary>
+<div>
+<p>Ja. Schalte beim Erstellen „Uhrzeiten abfragen“ ein und gib die Zeiten einmal für alle Tage ein. Das Ende ist optional, und einzelne Tage kannst du anpassen oder ohne feste Uhrzeit lassen.</p>
+<p>Die Uhrzeiten gelten für die Zeitzone des Geräts, auf dem die Umfrage erstellt wurde. Steht ein Gerät beim Abstimmen auf einer anderen Zeitzone, zeigt NoxPoll einen Hinweis. Umgerechnet wird nichts.</p></div>
+</details>
 <details><summary>Wie viele Termine und Personen sind möglich?</summary>
 <div>
-<p>Bis zu 24 Tage und 100 Personen pro Umfrage.</p></div>
+<p>Bis zu 24 Tage und 100 Personen pro Umfrage. Mit Uhrzeiten sind es höchstens 40 Termine und 8 Uhrzeiten pro Tag.</p></div>
 </details>
 <h2>Ablauf und Löschung</h2>
 <details open id="retention"><summary>Wie lange ist meine Umfrage verfügbar?</summary>
@@ -127,7 +132,7 @@ HTML,
 <h2>Umfragen und Antworten</h2>
 <dl>
 <dt>Wenn du eine Umfrage erstellst</dt>
-<dd>Titel, Beschreibung, Ort, Termine, Einstellungen, Zeitpunkt des Erstellens und Schließens</dd>
+<dd>Titel, Beschreibung, Ort, Termine, Einstellungen, bei Umfragen mit Uhrzeiten die Zeitzone deines Geräts, Zeitpunkt des Erstellens und Schließens</dd>
 <dt>Wenn du abstimmst</dt>
 <dd>dein Name, deine Antworten, dein Kommentar, Zeitpunkt der letzten Änderung</dd></dl>
 <p>Dazu kommen verschlüsselte Prüfwerte (Hashwerte). An ihnen erkennt NoxPoll den Verwaltungslink, deinen Browser und deinen Teilnahme-Code, ohne die Schlüssel oder den Code selbst zu speichern. Ziehst du deine Antwort zurück, bleibt nur die Anzahl der zurückgezogenen Antworten gespeichert.</p>
@@ -187,7 +192,7 @@ HTML,
 <li><b>See the result:</b> NoxPoll shows which day suits best and who is available when.</li></ol>
 <h2>Good to know</h2>
 <ul>
-<li>NoxPoll asks about whole days, not times.</li>
+<li>NoxPoll asks about whole days and, if you like, about times.</li>
 <li>Everyone with the participant link sees names, answers and comments.</li>
 <li>Polls are deleted automatically. <a href="/?page=faq&amp;lang=en#retention">When exactly?</a></li></ul>
 <h2>Who is behind it</h2>
@@ -245,9 +250,14 @@ HTML,
 <div>
 <p>No. NoxPoll does not send emails. Open the poll to see where things stand.</p></div>
 </details>
+<details><summary>Can I ask about times too?</summary>
+<div>
+<p>Yes. Switch on “Ask about times” when creating the poll and enter the times once for all days. The end is optional, and you can adjust single days or leave them without a set time.</p>
+<p>Times are in the time zone of the device that created the poll. If a device is set to another time zone when voting, NoxPoll says so. Nothing is converted.</p></div>
+</details>
 <details><summary>How many dates and people are possible?</summary>
 <div>
-<p>Up to 24 days and 100 people per poll.</p></div>
+<p>Up to 24 days and 100 people per poll. With times, up to 40 dates and 8 times per day.</p></div>
 </details>
 <h2>Expiry and deletion</h2>
 <details open id="retention"><summary>How long is my poll available?</summary>
@@ -292,7 +302,7 @@ HTML,
 <h2>Polls and answers</h2>
 <dl>
 <dt>When you create a poll</dt>
-<dd>title, description, location, dates, settings, time of creation and closing</dd>
+<dd>title, description, location, dates, settings, for polls with times the time zone of your device, time of creation and closing</dd>
 <dt>When you vote</dt>
 <dd>your name, your answers, your comment, time of the last change</dd></dl>
 <p>In addition there are encrypted check values (hashes). They let NoxPoll recognise the host link, your browser and your participant code without storing the keys or the code themselves. If you withdraw your answer, only the number of withdrawn answers remains stored.</p>

@@ -200,8 +200,9 @@ REQUEST_ERRORS={
     'titleMissing':('Bitte gib einen Titel ein.','Please enter a title.'),
     'nameMissing':('Bitte gib deinen Namen ein.','Please enter your name.'),
     'answersMissing':('Bitte gib für jeden Termin eine Antwort.','Please answer each date.'),
+    'timesCount':('Möglich sind höchstens 40 Termine pro Umfrage und 8 Uhrzeiten pro Tag.','A poll can have up to 40 dates and 8 times per day.'),
     'datesCount':('Bitte wähle 1 bis 24 Termine aus.','Please choose 1–24 dates.'),
-    'dateInvalid':('Mindestens ein Datum ist ungültig.','At least one date is invalid.'),
+    'dateInvalid':('Mindestens ein Termin ist ungültig.','At least one date is invalid.'),
     'pastDate':('Termine dürfen nicht in der Vergangenheit liegen.','Dates must not be in the past.'),
     'deleteInvalid':('Gib DELETE ein, um die Löschung zu bestätigen.','Type DELETE to confirm deletion.'),
     'codeUnknown':('Zu diesem Code gibt es in dieser Umfrage keine Antwort. Bitte prüfe die Eingabe.','No answer in this poll has this code. Please check what you entered.'),
@@ -396,6 +397,38 @@ if __name__ == '__main__':
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Invalid leap day','dates':'["2030-02-29"]'})
         assert_alert(page,'dateInvalid','de')
         assert urllib.parse.urlsplit(url).path == '/'
+        # Times (NP-218): refused combinations, then a stored poll in chronological order.
+        days=[f'2030-06-{day:02}' for day in range(1,26)]
+        reset_rate_limits()
+        for dates,key in [(['2030-06-05T24:00'],'dateInvalid'),(['2030-06-05T9:00'],'dateInvalid'),(['2030-06-05T18:00/14:00'],'dateInvalid'),(['2030-06-05T18:00/18:00'],'dateInvalid'),
+                (['2030-06-05','2030-06-05T18:00'],'dateInvalid')]:
+            page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
+            assert_alert(page,key,'de'); assert urllib.parse.urlsplit(url).path == '/'
+        reset_rate_limits()
+        for dates,key in [(days,'datesCount'),([day+'T18:00' for day in days],'datesCount'),([f'2030-06-05T1{n}:00' for n in range(9)],'timesCount'),
+                ([f'{day}T1{n}:00' for day in days[:14] for n in range(3)],'timesCount')]:
+            page, url = post(host, '/?lang=en', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
+            assert_alert(page,key,'en'); assert urllib.parse.urlsplit(url).path == '/'
+        reset_rate_limits()
+        for zone,stored_zone in [('Europe/Vienna','Europe/Vienna'),('Europe/Nowhere',None),('<b>',None)]:
+            page,_=get(host,'/?lang=de')
+            page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','settings':'1','allow_maybe':'on','title':'Times','time_zone':zone,'online_days':'["2030-06-06"]',
+                'dates':'["2030-06-07","2030-06-06T19:30","2030-06-06T14:00/18:00","2030-06-05T09:15/10:00","2030-06-06T19:30"]'})
+            timed=urllib.parse.urlsplit(url).path.rsplit('/',1)[1]
+            record=json.loads(storage.read_text(encoding='utf-8'))[timed]
+            assert record['dates']==['2030-06-05T09:15/10:00','2030-06-06T14:00/18:00','2030-06-06T19:30','2030-06-07'], record['dates']
+            assert record['onlineDays']==['2030-06-06T14:00/18:00','2030-06-06T19:30'] and record.get('timeZone')==stored_zone
+        for text in ('9:15–10:00 Uhr','14–18 Uhr','ab 19:30 Uhr','ohne feste Uhrzeit'): assert_contains(page,text)
+        assert page.count('class="day-head"')==1 and page.count('<fieldset class="vote-row')==4
+        answer={'csrf':csrf(page),'action':'vote','name':'Zoe',**{f'vote[{date}]':choice for date,choice in zip(record['dates'],['no','maybe','yes','no'])}}
+        page,_=post(host,f'/p/{timed}?lang=en',answer)
+        assert re.search(r'<strong>Thursday, 6\. June, <span class="when">from 19:30</span></strong>',page), 'The result names the time'
+        assert json.loads(storage.read_text(encoding='utf-8'))[timed]['voters'][0]['votes']==dict(zip(record['dates'],['no','maybe','yes','no']))
+        # A day alone does not answer its times.
+        fresh=client(); page,_=get(fresh,f'/p/{timed}?lang=de')
+        page,_=post(fresh,f'/p/{timed}?lang=de',{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'yes','vote[2030-06-06]':'yes','vote[2030-06-07]':'yes','vote[x]':'no'})
+        assert_alert(page,'answersMissing','de')
+        reset_rate_limits(); page,_=get(host,'/?lang=de')
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
         assert_contains(page, 'Termine dürfen nicht in der Vergangenheit liegen.')
         assert urllib.parse.urlsplit(url).path == '/'

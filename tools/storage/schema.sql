@@ -1,5 +1,5 @@
 -- NoxPoll tables for MariaDB (STORAGE-001, ARC-01 to ARC-10). Import once into an empty database.
--- Times (NP-218) are prepared only: starts_at/ends_at are minutes after midnight, NULL means "no set time",
+-- Times (NP-218): starts_at/ends_at are minutes after midnight, NULL means a whole day or "no set time",
 -- and time_zone is set only for polls that ask about times.
 
 CREATE TABLE polls (

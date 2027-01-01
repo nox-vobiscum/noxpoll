@@ -14,7 +14,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2).'/src/store.php';
 
 const NOXPOLL_POLL_KEYS = ['id','title','description','dates','ownerHash','closed','createdAt','closedAt','retentionPolicy','voters',
-    'location','allowMaybe','allowOnline','preferOnsite','onlineDays','withdrawn'];
+    'location','allowMaybe','allowOnline','preferOnsite','onlineDays','timeZone','withdrawn'];
 const NOXPOLL_VOTER_KEYS = ['name','votes','proofHash','codeSalt','updatedAt','online','comment'];
 
 function refuse(string $message): never { throw new UnexpectedValueException($message); }
@@ -30,8 +30,9 @@ function canonical_poll(string $id, mixed $poll): array {
     if (isset($poll['retentionPolicy']) && (!is_string($poll['retentionPolicy']) || !preg_match('/^[a-z0-9_]{1,32}$/D', $poll['retentionPolicy']))) refuse($where.'invalid retention policy.');
     if (!is_array($poll['dates'] ?? null) || !array_is_list($poll['dates']) || count(array_unique($poll['dates'])) !== count($poll['dates'])) refuse($where.'invalid dates.');
     foreach ($poll['dates'] as $date) {
-        if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $part) || !checkdate((int)$part[2], (int)$part[3], (int)$part[1])) refuse($where.'invalid date.');
+        if (!valid_date_option($date)) refuse($where.'invalid date.');
     }
+    if (isset($poll['timeZone']) && valid_time_zone($poll['timeZone']) === null) refuse($where.'invalid time zone.');
     foreach (['allowMaybe','allowOnline','preferOnsite'] as $key) if (isset($poll[$key]) && !is_bool($poll[$key])) refuse($where."invalid $key.");
     if (isset($poll['location']) && !is_string($poll['location'])) refuse($where.'invalid location.');
     if (isset($poll['onlineDays']) && (!is_array($poll['onlineDays']) || array_diff($poll['onlineDays'], $poll['dates']))) refuse($where.'invalid online days.');
@@ -55,7 +56,7 @@ function canonical_poll(string $id, mixed $poll): array {
     if (count(array_unique(array_column($voters, 'proofHash'))) !== count($voters)) refuse($where.'two answers with the same identity.');
     return ['id'=>$id, 'title'=>$poll['title'], 'description'=>$poll['description'], 'dates'=>$poll['dates'], 'ownerHash'=>$poll['ownerHash'],
         'closed'=>$poll['closed'], 'createdAt'=>database_time($poll['createdAt'] ?? null), 'closedAt'=>database_time($poll['closedAt'] ?? null),
-        'retentionPolicy'=>$poll['retentionPolicy'] ?? null, 'withdrawn'=>withdrawn_count($poll), 'voters'=>$voters] + poll_settings($poll);
+        'retentionPolicy'=>$poll['retentionPolicy'] ?? null, 'withdrawn'=>withdrawn_count($poll), 'timeZone'=>$poll['timeZone'] ?? null, 'voters'=>$voters] + poll_settings($poll);
 }
 
 function canonical_polls(mixed $polls): array {
@@ -73,8 +74,9 @@ function tables_from_polls(array $polls): array {
         $tables['polls'][] = poll_row($poll);
         $optionIds = [];
         foreach (option_rows($poll) as $row) {
-            $optionIds[$row['day']] = count($tables['poll_options']) + 1;
-            $tables['poll_options'][] = ['id'=>$optionIds[$row['day']]] + $row;
+            $date = date_from_option($row);
+            $optionIds[$date] = count($tables['poll_options']) + 1;
+            $tables['poll_options'][] = ['id'=>$optionIds[$date]] + $row;
         }
         foreach ($poll['voters'] as $voter) {
             $voterId = count($tables['voters']) + 1;
@@ -89,7 +91,6 @@ function tables_from_polls(array $polls): array {
 function polls_from_tables(array $tables): array {
     $options = $voters = $answers = $pollOfVoter = $pollOfOption = [];
     foreach ($tables['poll_options'] as $row) {
-        if (($row['starts_at'] ?? null) !== null || ($row['ends_at'] ?? null) !== null) refuse('Poll '.$row['poll_id'].': times do not fit into polls.json.');
         $options[$row['poll_id']][] = $row; $pollOfOption[$row['id']] = $row['poll_id'];
     }
     foreach ($tables['voters'] as $row) { $voters[$row['poll_id']][] = $row; $pollOfVoter[$row['id']] = $row['poll_id']; }

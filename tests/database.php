@@ -90,6 +90,9 @@ $full = ['Ab-_0001'=>['id'=>'Ab-_0001','title'=>"Ännchen's \"Runde\"; DROP TABL
     // Case matters in IDs; this one is from before settings, retention and codes existed.
     'ab-_0001'=>['id'=>'ab-_0001','title'=>'Alt','description'=>'','dates'=>['2030-06-05'],'ownerHash'=>str_repeat('e', 64),'closed'=>false,'createdAt'=>'2026-11-20T10:00:00+01:00',
         'voters'=>[['name'=>'Vera','votes'=>['2030-06-05'=>'maybe'],'proofHash'=>str_repeat('2', 64),'updatedAt'=>'2026-11-20T10:05:00+01:00']]],
+    'Zeiten01'=>['id'=>'Zeiten01','title'=>'Mit Uhrzeiten','description'=>'','dates'=>['2030-06-05T00:00','2030-06-05T09:05/23:59','2030-06-06'],'ownerHash'=>str_repeat('9', 64),'closed'=>false,
+        'createdAt'=>'2027-01-01T10:00:00+00:00','retentionPolicy'=>'anonymous_v1','allowOnline'=>true,'onlineDays'=>['2030-06-05T00:00','2030-06-05T09:05/23:59'],'timeZone'=>'Europe/Vienna',
+        'voters'=>[['name'=>'Uli','votes'=>['2030-06-05T00:00'=>'yes','2030-06-05T09:05/23:59'=>'maybe','2030-06-06'=>'no'],'proofHash'=>str_repeat('3', 64),'updatedAt'=>'2027-01-01T10:05:00+00:00']]],
     '12345678'=>['id'=>'12345678','title'=>'Nur Ziffern','description'=>'','dates'=>['2030-06-05'],'ownerHash'=>str_repeat('f', 64),'closed'=>false,'voters'=>[]]];
 bridge_load(database(), $full);
 verify(canonical_polls(bridge_dump(database())) === canonical_polls($full), 'The database holds exactly the imported polls');
@@ -104,7 +107,7 @@ $convert = static function (string ...$arguments): array {
 try {
     file_put_contents("$directory/polls.json", json_encode($full));
     [$code, $report] = $convert('import', "$directory/polls.json", "$directory/import.sql");
-    verify($code === 0 && str_contains($report, "Polls: 3\nDates: 4\nPeople: 3\nAnswers: 5\n") && (fileperms("$directory/import.sql") & 0777) === 0600, 'Import file and report: '.$report);
+    verify($code === 0 && str_contains($report, "Polls: 4\nDates: 7\nPeople: 4\nAnswers: 8\n") && (fileperms("$directory/import.sql") & 0777) === 0600, 'Import file and report: '.$report);
     verify($convert('import', "$directory/polls.json", "$directory/import.sql")[0] === 1, 'Existing files are never overwritten');
     // phpMyAdmin exports every value as text.
     $export = [['type'=>'header','version'=>'5.2.1'], ['type'=>'database','name'=>'noxpoll']];
@@ -124,6 +127,8 @@ try {
         'same identity twice'=>function (&$p) { $p['Ab-_0001']['voters'][1]['proofHash'] = str_repeat('1', 64); },
         'wrong key'=>function (&$p) { $p['Ab-_0001']['id'] = 'Ab-_0002'; },
         'impossible date'=>function (&$p) { $p['12345678']['dates'] = ['2030-02-30']; },
+        'impossible time'=>function (&$p) { $p['Zeiten01']['dates'][1] = '2030-06-05T09:05/08:00'; },
+        'unknown time zone'=>function (&$p) { $p['Zeiten01']['timeZone'] = 'Europe/Nowhere'; },
         'missing state'=>function (&$p) { unset($p['12345678']['closed']); },
     ];
     foreach ($spoil as $what=>$change) {
@@ -133,6 +138,16 @@ try {
         verify($code === 1 && !file_exists("$directory/broken.sql"), 'The converter stops at: '.$what);
     }
 } finally { array_map('unlink', glob("$directory/*")); rmdir($directory); }
+
+// Changing an answer in a poll with times touches only the chosen time.
+$reset();
+$times = ['2030-06-05T14:00/18:00','2030-06-05T19:30','2030-06-06'];
+[$id] = create_poll('Uhrzeiten', '', $times, NOXPOLL_MAX_STORAGE_BYTES, ['timeZone'=>'Europe/Vienna','onlineDays'=>['2030-06-06']]);
+$proof = record_vote($id, 'Uli', array_combine($times, ['yes','no','maybe']), null);
+record_vote($id, 'Uli', array_combine($times, ['yes','yes','maybe']), $proof);
+$poll = find_poll($id);
+verify($poll['dates'] === $times && $poll['timeZone'] === 'Europe/Vienna' && $poll['onlineDays'] === ['2030-06-06'] && $poll['voters'][0]['votes'] === array_combine($times, ['yes','yes','maybe']), 'Times, time zone and answers are stored');
+verify(database()->query('SELECT GROUP_CONCAT(CONCAT_WS("-", starts_at, ends_at) ORDER BY position) FROM poll_options')->fetchColumn() === '840-1080,1170,', 'Times are stored in minutes');
 
 // 6. Maintenance and settings. Everything fails closed, without falling back to the file.
 $reset();
