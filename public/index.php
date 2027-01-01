@@ -734,9 +734,9 @@ $shareText=$t[$descriptionKey];
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>
 <p class="back-row create-back"><a class="secondary link-btn" id="back-link" href="/" data-lang-href hidden><?=$backArrow?><span<?=ti('backToPoll')?>><?=h($t['backToPoll'])?></span></a></p>
-<section class="hero"><h1<?=ti('heroTitle')?>><?=h($t['heroTitle'])?></h1><p lang="en">Great minds think alike. Calendars don’t.</p></section>
+<section class="hero" lang="en"><p class="slogan">Great minds think alike.</p><p>Calendars don’t.</p></section>
 <form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="today" value=""><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
-<p class="create-lead"<?=ti('lead')?>><?=h($t['lead'])?></p>
+<div class="create-lead"><h1<?=ti('heroTitle')?>><?=h($t['heroTitle'])?></h1> <p<?=ti('lead')?>><?=h($t['lead'])?></p></div>
 <section class="create-col" aria-labelledby="create-what"><h2 id="create-what"><span class="num" id="step-what" data-number="1">1</span><span<?=ti('title')?>><?=h($t['title'])?></span></h2>
 <input class="quiet title-field" id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>" aria-labelledby="create-what" data-i18n-attr="placeholder:titlePlaceholder">
 <textarea class="quiet" id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['description'])?>" aria-label="<?=h($t['description'])?>" data-i18n-attr="placeholder:description;aria-label:description"></textarea>

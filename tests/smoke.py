@@ -637,11 +637,11 @@ if __name__ == '__main__':
                 assert f'data-title-key="{title_key}"' in served and f'data-description-key="{text_key}"' in served
                 seen|={title,text}
         assert len(seen)==12, 'Every page and language has its own title and description'
-        # NP-226: one heading with the search term, the slogan as second line, the explanation after the complete form.
+        # NP-226: one heading with the search term, the slogan as the large claim, the explanation after the complete form.
         for lang,heading,step,faq_link in (('de','Terminumfrage erstellen','Link verschicken','Alle Fragen und Antworten'),('en','Create a date poll','Send the link','All questions and answers')):
             served,_=get(client(),'/?lang='+lang)
             assert re.findall('<h1[^>]*>(.*?)</h1>',served)==[heading]
-            assert_contains(served,'<p lang="en">Great minds think alike. Calendars don’t.</p>')
+            assert_contains(served,'<p class="slogan">Great minds think alike.</p><p>Calendars don’t.</p>')
             intro=served.split('</form>')[1].split('</main>')[0]
             assert 'class="intro"' in intro and step in intro and intro.count('<details>')==4
             assert re.search(r'href="/\?page=faq&amp;lang='+lang+r'" data-lang-href[^>]*>'+faq_link,intro)
