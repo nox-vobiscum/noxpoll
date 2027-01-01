@@ -111,7 +111,7 @@ try {
     await writeFile(storage, JSON.stringify({ [id]: { id, title: 'Team-Essen', description: '', dates, ownerHash: '1'.repeat(64), closed: false,
         createdAt: new Date().toISOString().slice(0, 19) + '+00:00', retentionPolicy: 'anonymous_v1', voters: [voter('Max', ['yes', 'maybe', 'no']), voter('Kim', ['no', 'yes', 'yes'], 'Lieber mittags')] } }));
 
-    // Desktop target of docs/UI_DESIGN.md: the code entry must not push the save button down.
+    // The code entry must not push the save button down.
     const ten = Array.from({ length: 10 }, (_, i) => `2030-06-${String(i + 3).padStart(2, '0')}`);
     const stored = JSON.parse(await readFile(storage, 'utf8'));
     stored.TenDates = { ...stored[id], id: 'TenDates', dates: ten, location: 'Wien', description: 'Eine Zeile', voters: Array.from({ length: 12 }, (_, i) => ({ name: `Person ${i + 1}`,
@@ -123,11 +123,17 @@ try {
         const bottom = await evaluate("document.querySelector('#save-button').getBoundingClientRect().bottom+scrollY");
         const without = await evaluate("(()=>{const e=document.querySelector('.enter-code');e.hidden=true;e.style.display='none';const y=document.querySelector('#save-button').getBoundingClientRect().bottom+scrollY;e.style.display='';return y})()");
         assert.equal(bottom, without, `the code entry takes no height of its own (${language})`);
-        console.log(`INFO: save button ends at ${Math.round(bottom)}px, target 650 (${language})`);
+        console.log(`INFO: ten dates, save button ends at ${Math.round(bottom)}px in a 650px window (${language})`);
     }
 
     await open(`/p/${id}?lang=de`, 390);
     assert.equal(await evaluate("document.querySelector('.enter-code').open"), false);
+    const order = () => evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return y('#name')<y('#views')&&y('#views')<y('.answer-head')})()");
+    assert.equal(await order(), true, 'phones: name, view, dates');
+    await viewport(1366, 800);
+    assert.equal(await evaluate("document.querySelector('#views').parentElement.matches('.card-head')"), true, 'the desktop keeps the view next to the heading');
+    await viewport(390);
+    assert.equal(await order(), true, 'and back');
     await shot('1-before-voting-390');
     await evaluate(`document.querySelector('#name').value='Julia';document.querySelector('#name').dispatchEvent(new Event('input'));
         document.querySelectorAll('.vote-row input[value=yes]').forEach(input=>input.click())`);

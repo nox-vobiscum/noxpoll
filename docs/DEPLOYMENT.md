@@ -1,13 +1,27 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-30).** Production was released from `92d62ca847619fe63bcdeff334b4dd25fa2c4c76`; staging was updated from candidate `a7f5dc9` with the same tree. This includes the redesign, the shared Toolbox footer and landing page top, the rewritten information pages and localized error messages. Public-pilot release gates remain open.
+**Current checkpoint (2026-12-31).** Production was released from `969e11ce60b7d2ad032f8cee8a429c738b6cea19`; staging was updated from candidate `3b9f410` with the same tree. This includes the participant code, the link preview, the redesign, the shared Toolbox footer and landing page top, the rewritten information pages and localized error messages. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## Link preview — 2026-12-31
+
+- [PR #40](https://github.com/nox-vobiscum/noxpoll/pull/40), merge commit `969e11c`, adds the preview image, title and invitation for shared links. The runtime inventory grew by `public/assets/share.png` to 18 files; `public/index.php` and the touch icon changed.
+- Staging upload from the one-time branch `ops/noxpoll-link-preview-staging`. The Product Owner asked for staging and production in one go.
+- Live evidence: the Product Owner's WhatsApp screenshot shows the new image, title and text for a production poll. The run logs were not read here.
+- Rollback target, subject to separate Owner authorization: `783f978`.
+
+## Participant code and deleting your own answer — 2026-12-31
+
+- [PR #39](https://github.com/nox-vobiscum/noxpoll/pull/39), merge commit `783f978`, integrated NP-220 and NP-222. Changed runtime files: `public/index.php`, `poll.js`, `styles.css`, `src/info.php` and `src/store.php`. Both stored fields are optional, no migration.
+- Two staging rounds from `ops/noxpoll-participant-code-staging` and `-v2`. The Product Owner accepted the function in the first and the overlay in the second, then asked for production.
+- The Product Owner has used production since for a first real poll. The run logs were not read here, and the final position of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` was not confirmed.
+- Rollback target, subject to separate Owner authorization: `92d62ca`. That version ignores the new fields; people keep access in the browser that holds their cookie.
 
 ## Localized error messages — 2026-12-30
 
 - [PR #38](https://github.com/nox-vobiscum/noxpoll/pull/38) integrated NP-306. Two runtime files changed: `public/index.php` and `src/store.php`. The merge commit has the same tree as the staging candidate.
-- **The staging run is red, the upload itself worked.** [Staging run #52639630343](https://github.com/nox-vobiscum/noxpoll/actions/runs/52639630343) from `ops/noxpoll-localized-errors-staging` failed in its last step. The script uploads and verifies `public/index.php` last, and staging served the new texts afterwards. The other live checks (title, one of the four information pages, private paths) passed when repeated from outside. This leaves the new check for the localized error message, which posts right after the upload; a briefly cached old PHP version is the likely cause, but the run log was not read. The next upload script should retry that check.
+- **The staging run is red, the upload itself worked.** [Staging run #52639630343](https://github.com/nox-vobiscum/noxpoll/actions/runs/52639630343) from `ops/noxpoll-localized-errors-staging` failed in its last step. The script uploads and verifies `public/index.php` last, and staging served the new texts afterwards. The other live checks (title, one of the four information pages, private paths) passed when repeated from outside. **Corrected 2026-12-31:** the script itself was wrong. It requested every changed file over HTTPS, including `src/store.php`, which is private and must not be reachable. Later upload scripts request only files under `public/assets/`.
 - The Product Owner tested a vote on a deleted poll on staging and saw the message in German and English.
 - [Production run #52642243336](https://github.com/nox-vobiscum/noxpoll/actions/runs/52642243336) passed, and production served the new texts when read from outside. `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` was set to `true` for the run and back to `false` afterwards.
 - The repository has been public since 2026-12-30 (Product Owner decision). A pattern search over all branches and their history found no keys, passwords or poll data; old Actions logs were not reviewed.

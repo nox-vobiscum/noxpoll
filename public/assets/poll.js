@@ -54,6 +54,8 @@
   const currentVoters = () => dirty() ? [...others, draft()] : data.voters;
   const rank = voters => rankDates(dates, voters, settings, voters.map((voter, i) => required.has(voter) ? i : -1).filter(i => i >= 0));
 
+  // One favourite only, on a tie the earliest; details behind the chevron stay open while answering.
+  let opened = false;
   function renderVerdict(voters, result) {
     const box = $('verdict');
     if (!voters.length) {
@@ -61,32 +63,33 @@
       box.replaceChildren(closed ? el('p', { class: 'verdict-note' }, copy.closedShort) : '', el('p', { class: 'verdict-empty' }, copy.none));
       return;
     }
-    const top = result.ranked[0], tie = result.winners.length > 1, gap = top.no > 0, preview = dirty();
-    // Open answers are neither a yes nor a "No". Equal favourites can differ in yes and in open answers.
-    const favourites = result.ranked.slice(0, result.winners.length);
-    const confirmed = favourites.map(day => day.can), unanswered = favourites.map(day => voters.length - day.total);
-    const least = Math.min(...confirmed), open = Math.max(...unanswered);
+    const top = result.ranked[0], gap = top.no > 0, preview = dirty(), open = voters.length - top.total, equal = result.winners.length - 1;
+    // Open answers are neither a yes nor a "No".
     let text = gap && !result.ranked.some(day => !day.no) ? copy.noneFits + ' ' : '';
-    if (open) text += sprintf(least !== Math.max(...confirmed) ? copy.confirmedMin : copy.confirmed, least, voters.length);
-    else text += gap ? sprintf(copy.canSome, top.can, voters.length) : sprintf(copy.canAll, voters.length);
-    text += !tie && top.net ? copy.netResult : !tie && top.online ? sprintf(copy.ofOnline, top.online) : '.';
-    if (open) text += ' ' + sprintf(Math.min(...unanswered) !== open ? copy.openMax : copy.openShort, open) + '.';
-    const lead = closed ? copy.closedShort : tie ? copy.tie : copy.leading;
-    const dots = tie ? null : el('span', { class: 'dots', 'aria-hidden': 'true' }, ...voters.map(voter => {
+    text += open ? sprintf(copy.confirmed, top.can, voters.length) : gap ? sprintf(copy.canSome, top.can, voters.length) : sprintf(copy.canAll, voters.length);
+    text += top.net ? copy.netResult : top.online ? sprintf(copy.ofOnline, top.online) : '.';
+    if (open) text += ' ' + sprintf(copy.openShort, open) + '.';
+    if (gap) text += ' ' + sprintf(copy.cannot, joined(top.names.no));
+    const dots = el('span', { class: 'dots', 'aria-hidden': 'true' }, ...voters.map(voter => {
       const kind = answerKind(voter, top.date, settings);
       return kind ? el('i', { class: kind, title: `${voter.name}: ${copy[KEYS[kind]]}` }) : null;
     }));
-    const extra = [];
-    if (!tie && gap) extra.push(sprintf(copy.cannot, joined(top.names.no)));
-    const rest = result.ranked.filter(day => !result.winners.includes(day.date)).slice(0, 2);
-    if (rest.length) extra.push(sprintf(copy.otherwise, rest.map(day => `${shortDate(day.date)} ${day.can}/${voters.length}` + (voters.length > day.total ? ', ' + sprintf(copy.openShort, voters.length - day.total) : '')).join(' · ')));
-    const comments = voters.filter(voter => voter.comment).length;
+    const rest = result.ranked.slice(1), comments = voters.filter(voter => voter.comment).length;
+    const item = day => el('li', { class: result.winners.includes(day.date) && 'equal' }, el('span', {}, shortDate(day.date)), ' ',
+      el('b', {}, `${day.can}/${voters.length}` + (voters.length > day.total ? ', ' + sprintf(copy.openShort, voters.length - day.total) : '')));
     box.dataset.tone = gap ? 'gap' : 'fits';
     box.classList.toggle('draft', preview);
-    box.replaceChildren(
-      el('p', { class: 'verdict-note' }, `${lead} · ${preview ? copy.previewNote : counted(data.voters.length, copy.responses)}`),
-      el('p', { class: 'verdict-headline' }, el('strong', {}, tie ? joined(result.winners.map(shortDate)) : longDate(top.date)), ' ', el('span', {}, text), dots ? ' ' : '', dots),
-      el('p', { class: 'verdict-sub' }, extra.join(' '), comments ? el('strong', {}, ` · ${counted(comments, copy.commentNotes)}`) : null));
+    const details = el('details', { class: 'verdict-fold', open: opened },
+      el('summary', {},
+        el('span', { class: 'verdict-note' }, `${closed ? copy.closedShort : copy.leading} · ${preview ? copy.previewNote : counted(data.voters.length, copy.responses)}`),
+        el('span', { class: 'verdict-headline' }, el('strong', {}, longDate(top.date))),
+        el('span', { class: 'verdict-dots' }, dots, el('span', { class: 'sr-only' }, text), equal ? el('span', { class: 'verdict-equal' }, sprintf(copy.tiedMore, equal)) : null),
+        el('span', { class: 'verdict-chevron', 'aria-hidden': 'true' })),
+      el('div', { class: 'verdict-details' }, el('p', {}, text),
+        comments ? el('p', { class: 'verdict-comments' }, counted(comments, copy.commentNotes)) : null,
+        rest.length ? el('p', { class: 'verdict-rest' }, copy.otherwise) : null, rest.length ? el('ul', {}, ...rest.map(item)) : null));
+    details.addEventListener('toggle', () => { opened = details.open; });
+    box.replaceChildren(details);
   }
 
   function renderRows(result) {
@@ -94,7 +97,7 @@
     const mine = draft(), preview = dirty();
     result.days.forEach(day => {
       const row = rows.get(day.date);
-      row.classList.toggle('best', result.winners.includes(day.date) && day.total > 0);
+      row.classList.toggle('best', result.winners[0] === day.date && day.total > 0);
       row.classList.toggle('out', day.missing > 0);
       row.querySelector('.count').textContent = `${day.can}/${day.total}`;
       const ownKind = answerKind(mine, day.date, settings).replace('maybe-online', 'maybe');
@@ -116,7 +119,7 @@
   function renderMatrix(result) {
     const list = form ? [draft(), ...others] : data.voters;
     if (!list.length) return;
-    const win = date => result.winners.includes(date) && result.days.some(day => day.total) ? 'win' : null;
+    const win = date => result.winners[0] === date && result.days.some(day => day.total) ? 'win' : null;
     const head = el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'sr-only' }, copy.participants)), ...dates.map(date => {
       const p = parts(date);
       return el('th', { scope: 'col', 'data-day': date, class: win(date) }, copy.shortDays[p.w], el('small', {}, `${p.d}.${p.m}.${isNet(date) ? ' ○' : ''}`));
@@ -147,16 +150,6 @@
     $('comments').replaceChildren(...list.map(voter => el('p', {}, el('b', {}, form && voter.own ? copy.you : voter.name), ' ' + voter.comment)));
   }
 
-  function renderRequired() {
-    if (!form) return;
-    if (!data.host) return;
-    $('required-chips').replaceChildren(...candidates.map(voter => {
-      const chip = el('button', { type: 'button', 'data-voter': candidates.indexOf(voter), 'aria-pressed': String(required.has(voter)) }, voter.name);
-      chip.addEventListener('click', () => toggleRequired(voter));
-      return chip;
-    }));
-  }
-
   // --- Calendar view ---
   function cycle(date) {
     const steps = ['', 'yes', ...(settings.allowOnline && !isNet(date) ? ['online'] : []), ...(settings.allowMaybe ? ['maybe'] : []), 'no'];
@@ -177,7 +170,7 @@
         const info = result.days.find(entry => entry.date === date);
         if (!info) { grid.append(el('span', {}, String(day.getUTCDate()))); continue; }
         const kind = answerKind(draft(), date, settings);
-        const button = el('button', { type: 'button', 'data-day': date, class: `${kind}${result.winners.includes(date) ? ' best' : ''}`, 'aria-label': `${shortDate(date)}: ${info.can}/${info.total}, ${copy[KEYS[kind]]}` },
+        const button = el('button', { type: 'button', 'data-day': date, class: `${kind}${result.winners[0] === date ? ' best' : ''}`, 'aria-label': `${shortDate(date)}: ${info.can}/${info.total}, ${copy[KEYS[kind]]}` },
           `${day.getUTCDate()}.${day.getUTCMonth() + 1}.${isNet(date) ? ' ○' : ''}`, el('b', {}, `${info.can}/${info.total} ${kind ? SIGNS[kind] : ''}`));
         button.addEventListener('click', () => { cycle(date); $('vote-calendar').querySelector(`button[data-day="${date}"]`).focus(); });
         grid.append(button);
@@ -198,7 +191,7 @@
 
   function render() {
     const voters = currentVoters(), result = rank(voters);
-    renderVerdict(voters, result); renderRows(result); renderMatrix(result); renderComments(); renderRequired(); renderCalendar(result); renderActions();
+    renderVerdict(voters, result); renderRows(result); renderMatrix(result); renderComments(); renderCalendar(result); renderActions();
     if (!form) document.querySelectorAll('[data-short-date]').forEach(node => { node.textContent = shortDate(node.dataset.shortDate); });
   }
   // What is typed but not saved yet stays in this tab, so leaving the page does not lose it.
@@ -250,9 +243,9 @@
     transition.finished.finally(() => rows.forEach(row => { row.style.viewTransitionName = ''; }));
   }
   function toggleRequired(voter) {
-    const list = document.activeElement?.closest('#required-chips, #matrix')?.id;
+    const focused = $('matrix').contains(document.activeElement);
     required.has(voter) ? required.delete(voter) : required.add(voter);
-    reorder(list && (() => $(list).querySelector(`[data-voter="${candidates.indexOf(voter)}"]`)?.focus({ preventScroll: true })));
+    reorder(focused ? () => $('matrix').querySelector(`[data-voter="${candidates.indexOf(voter)}"]`)?.focus({ preventScroll: true }) : null);
   }
 
   if (form) {
@@ -299,15 +292,11 @@
     // Required radios cannot be focused while the calendar hides them.
     $('save-button').addEventListener('click', () => { if (view === 'cal' && answered() < dates.length) setView('date'); });
     $('views').hidden = false;
-    if (candidates.length) {
-      $('required-toggle').hidden = false;
-      $('required-toggle').addEventListener('click', () => {
-        const open = $('required-chips').hidden;
-        $('required-chips').hidden = !open;
-        $('required-toggle').setAttribute('aria-expanded', String(open));
-        $('required-toggle').lastElementChild.textContent = open ? '▴' : '▾';
-      });
-    }
+    // Phones: the name comes first, the choice of view sits directly above the dates.
+    const phone = matchMedia('(max-width:560px)'), head = $('views').parentElement;
+    const placeViews = () => phone.matches ? form.querySelector('.answer-head').before($('views')) : head.append($('views'));
+    phone.addEventListener('change', placeViews);
+    placeViews();
   }
 
   // Without JavaScript the same code stands in the box above the form.

@@ -4,13 +4,13 @@
 
 ## Participant code and deleting your own answer (2026-12-31)
 
-**State:** implemented on `feature/participant-code`, not released ([NP-220 and NP-222](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)). [UI_DESIGN.md](UI_DESIGN.md#participant-code-and-withdrawing-an-answer) owns the behaviour.
+**State:** released to staging and production on 2026-12-31 ([record](DEPLOYMENT.md#participant-code-and-deleting-your-own-answer--2026-12-31)), followed by the [link preview](DEPLOYMENT.md#link-preview--2026-12-31) ([NP-220 and NP-222](BACKLOG.md#po-direction-2026-12-28--open-follow-ups)). [UI_DESIGN.md](UI_DESIGN.md#participant-code-and-withdrawing-an-answer) owns the behaviour.
 
 - **Security:** a code has 40 random bits. The cookie is the code plus an HMAC of it with a random salt stored next to the answer, and storage keeps only the hash of that cookie value. The code alone therefore does not work as a cookie, so guesses have to pass the code form, which allows 20 entries per connection in 10 minutes. The code travels only in the POST body and in the owner's page, never in a URL. Somebody holding a copy of the storage file could compute codes from it; that copy already contains all names and answers.
 - **Stored fields added, both optional:** answer `codeSalt`, poll `withdrawn` (counter). Older polls and answers work without conversion, and the previous release ignores both fields.
 - **Known limit:** a tab that still shows an answer withdrawn elsewhere creates a new answer when it saves.
 
-**Verification (local):** `verify-staging.sh`, `tests/participant_code_browser.mjs` and `tests/menu_browser.mjs` in headless Chromium. NOT RUN: CI, staging, real devices, Firefox, Safari, screen readers.
+**Verification (local):** `verify-staging.sh`, `tests/participant_code_browser.mjs` and `tests/menu_browser.mjs` in headless Chromium. The Product Owner tested the flow on staging. NOT RUN: Firefox, Safari and screen readers.
 
 ## Localized error messages (2026-12-30)
 

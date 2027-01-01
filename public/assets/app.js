@@ -223,8 +223,8 @@ const menuStatus = document.getElementById('menu-status');
 const languageLinks = [...document.querySelectorAll('[data-language-option]')];
 const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2 };
 const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError',
-  'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tie', 'closedShort', 'previewNote',
-  'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'confirmedMin', 'openShort', 'openMax', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
+  'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tiedMore', 'closedShort', 'previewNote',
+  'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'openShort', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
   'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update'];
 const isText = value => typeof value === 'string' && value !== '';
 function targetKeys() {
