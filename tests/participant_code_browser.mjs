@@ -122,7 +122,7 @@ try {
         await viewport(1366, 650);
         const bottom = await evaluate("document.querySelector('#save-button').getBoundingClientRect().bottom+scrollY");
         const without = await evaluate("(()=>{const e=document.querySelector('.enter-code');e.hidden=true;e.style.display='none';const y=document.querySelector('#save-button').getBoundingClientRect().bottom+scrollY;e.style.display='';return y})()");
-        assert.equal(bottom, without, `the code entry takes no height of its own (${language})`);
+        assert.ok(bottom - without < 20, `the code entry shares the line of the heading (${language})`);
         console.log(`INFO: ten dates, save button ends at ${Math.round(bottom)}px in a 650px window (${language})`);
     }
 
@@ -131,8 +131,14 @@ try {
     const order = () => evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return y('#name')<y('#views')&&y('#views')<y('.answer-head')})()");
     assert.equal(await order(), true, 'phones: name, view, dates');
     await viewport(1366, 800);
-    assert.equal(await evaluate("document.querySelector('#views').parentElement.matches('.card-head')"), true, 'the desktop keeps the view next to the heading');
+    await viewport(1536, 800);
+    await wait("document.querySelector('.card-head .enter-code')!==null", 'the code entry moves up');
+    const sameLine = (a, b) => evaluate(`(()=>{const [x,y]=[${JSON.stringify(a)},${JSON.stringify(b)}].map(s=>document.querySelector(s).getBoundingClientRect());return x.top<y.bottom&&y.top<x.bottom&&x.right<=y.left})()`);
+    assert.equal(await sameLine('#name', '#views'), true, 'desktop: the view stands beside the name');
+    assert.equal(await sameLine('#vote-title', '.enter-code summary'), true, 'desktop: the code entry stands beside the heading');
+    await viewport(1366, 800);
     await viewport(390);
+    await wait("document.querySelector('.name-row .enter-code')!==null", 'the code entry moves back');
     assert.equal(await order(), true, 'and back');
     await shot('1-before-voting-390');
     await evaluate(`document.querySelector('#name').value='Julia';document.querySelector('#name').dispatchEvent(new Event('input'));
@@ -163,6 +169,8 @@ try {
 
     await evaluate("document.querySelector('[data-language-option=en]').click()");
     await wait("document.documentElement.lang==='en'");
+    assert.doesNotMatch(await text('.own-code'), /In another browser/, 'the explanation starts closed');
+    await evaluate("document.querySelector('.code-why summary').click()");
     assert.match(await text('.own-code'), /Your participant code:[\s\S]*In another browser/);
     assert.equal(await evaluate("document.querySelector('#own-code').value"), code);
     for (const width of [320, 1366]) {
@@ -170,12 +178,46 @@ try {
         assert.ok(await fits(), `no sideways scrolling at ${width}`);
         await shot(`3-saved-${width}`);
     }
+    await viewport(1536, 800);
+    assert.equal(await sameLine('#vote-title', '.card-head .saved-note'), true, 'desktop: "saved" stands beside the heading');
+    await viewport(1366);
     await evaluate("document.querySelector('[data-theme-option=dark]').click()");
     await shot('3-saved-1366-dark');
     await evaluate("document.querySelector('[data-theme-option=light]').click()");
     await open(`/p/${id}?lang=de`, 1366);
     assert.ok(await evaluate("document.querySelector('.own-code').getBoundingClientRect().top>document.querySelector('#save-button').getBoundingClientRect().top"), 'below the form on later visits');
     await shot('4-later-visit-1366');
+    for (const width of [1366, 390]) {
+        await viewport(width, 800);
+        await delay(150);
+        const places = () => evaluate("[...document.querySelectorAll('.own-actions summary')].map(e=>Math.round(e.getBoundingClientRect().top+scrollY))");
+        const before = await places();
+        assert.equal(before.length, 2); assert.equal(before[0], before[1], `${width}: both explanations stand side by side`);
+        for (const index of [0, 1]) {
+            await evaluate(`document.querySelectorAll('.own-actions summary')[${index}].click()`);
+            await wait(`[...document.querySelectorAll('.own-actions details')].filter(d=>d.open).length===1&&document.querySelectorAll('.own-actions details')[${index}].open`, 'one explanation at a time');
+            assert.deepEqual(await places(), before, `${width}: opening one moves neither heading`);
+            assert.ok(await evaluate(`(()=>{const c=document.querySelector('.own-actions').getBoundingClientRect(),p=document.querySelectorAll('.own-actions details')[${index}].querySelector('p').getBoundingClientRect();return Math.abs(p.left-c.left)<2&&Math.abs(p.right-c.right)<2})()`), `${width}: the text uses the full width`);
+        }
+        await evaluate("document.querySelectorAll('.own-actions summary')[1].click()");
+    }
+    pass('The two explanations below the code share one line and open one at a time');
+
+    // Sharing: the share sheet on phones, copying elsewhere and as a fallback.
+    await open(`/p/${id}?lang=de`, 390);
+    const link = await evaluate("document.querySelector('.copy-link input').value");
+    await evaluate("window.calls=[];Object.defineProperty(navigator,'share',{value:async data=>{window.calls.push(['share',data.title,data.url]);if(window.failing)throw new DOMException('',window.failing)},configurable:true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.calls.push(['copy',value])}},configurable:true})");
+    const press = async () => { await evaluate("window.calls.length=0;document.querySelector('.copy-link summary').click()"); await delay(100); return evaluate('window.calls'); };
+    assert.deepEqual(await press(), [['share', 'Team-Essen', link]]);
+    await evaluate("window.failing='AbortError'");
+    assert.equal((await press()).length, 1, 'closing the share sheet does nothing else');
+    await evaluate("window.failing='NotAllowedError'");
+    assert.deepEqual((await press())[1], ['copy', link], 'a refused share sheet falls back to copying');
+    assert.ok(await evaluate("(()=>{const b=document.querySelector('.copy-link summary').getBoundingClientRect(),h=document.querySelector('h1').getBoundingClientRect();return b.width>=44&&b.height>=44&&b.top<h.bottom&&b.bottom>h.top})()"), 'the button stands beside the title');
+    await viewport(1366, 800);
+    await delay(2100);
+    assert.deepEqual(await press(), [['copy', link]]);
+    pass('The participant link opens the share sheet on phones and is copied elsewhere');
     pass('The code follows a language switch and moves below the form on later visits');
 
     // Another device: no participant cookie.

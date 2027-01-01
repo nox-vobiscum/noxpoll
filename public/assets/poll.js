@@ -292,11 +292,10 @@
     // Required radios cannot be focused while the calendar hides them.
     $('save-button').addEventListener('click', () => { if (view === 'cal' && answered() < dates.length) setView('date'); });
     $('views').hidden = false;
-    // Phones: the name comes first, the choice of view sits directly above the dates.
-    const phone = matchMedia('(max-width:560px)'), head = $('views').parentElement;
-    const placeViews = () => phone.matches ? form.querySelector('.answer-head').before($('views')) : head.append($('views'));
-    phone.addEventListener('change', placeViews);
-    placeViews();
+    // Wider screens: the code entry moves up beside the heading, so the choice of view fits beside the name.
+    const phone = matchMedia('(max-width:560px)'), entry = form.querySelector('.enter-code');
+    const placeEntry = () => phone.matches ? $('name').after(entry) : document.querySelector('.votes .card-head').append(entry);
+    if (entry) { phone.addEventListener('change', placeEntry); placeEntry(); }
   }
 
   // Without JavaScript the same code stands in the box above the form.

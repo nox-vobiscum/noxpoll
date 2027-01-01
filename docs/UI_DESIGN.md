@@ -56,7 +56,7 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 ### "Vote now" card (left)
 
 - The name field sits at the top, prefilled when this browser already voted (editable). The host chooses who has to attend in the table only.
-- On phones the name comes first and the views sit directly above the dates; on wider screens the views stand next to the heading.
+- Phones: name, code entry, views, dates, one below the other. Wider screens: the code entry (or "saved") stands beside the heading, the views beside the name.
 - Views in this order: **Chronological** (default, also without JavaScript), **Best first**, **Calendar**.
 - One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
 - The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
@@ -84,9 +84,9 @@ Name, answers and comment that are not saved yet stay in sessionStorage of the t
 
 ### Participant code and withdrawing an answer
 
-- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). When a code is issued, an overlay shows it large with a copy button and the explanation; it opens once and closes with its button or Escape. After that, and after later changes, it stands above the form with a copy button and its explanation; on later visits in the same browser it is one line below the form. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving.
-- A browser without an own answer offers "Already voted? Enter your code" as an outlined button next to the name field (full width on phones) as soon as somebody has answered. Case, hyphen and spaces do not matter. The code opens the own answer for changing and deleting.
-- "Delete my answer" sits below the form, opens a warning and needs a second click. It works while the poll is open, also for answers without a code.
+- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). When a code is issued, an overlay shows it large with a copy button and the explanation; it opens once and closes with its button or Escape. After that, and after later changes, it stands above the form with a copy button; on later visits in the same browser it is below the form. "What is the code for?" opens the explanation; below the form it shares one line with "Delete my answer", and only one of the two is open at a time. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving.
+- A browser without an own answer offers "Already voted? Enter your code" as an outlined button beside the heading (below the name on phones) as soon as somebody has answered. Case, hyphen and spaces do not matter. The code opens the own answer for changing and deleting.
+- "Delete my answer" opens a warning and needs a second click. It works while the poll is open, also for answers without a code.
 - Everyone sees "1 answer was withdrawn" below the comments: a counter without name or time.
 - Answers saved before codes existed keep their long browser secret and have no code.
 
@@ -94,13 +94,13 @@ Name, answers and comment that are not saved yet stay in sessionStorage of the t
 
 Both are secondary, also for the host, and must not push result or board down.
 
-- Only sharing stays on the page: **Copy participant link** as a small action in the poll title row, for everyone. There is no share block below the board.
+- Only sharing stays on the page: **Copy participant link** as a small action in the poll title row, for everyone. On phones it is a share icon beside the title that opens the system's share sheet; where there is none, it copies. There is no share block below the board.
 - All host administration lives in a side drawer, the Facilitator Toolbox pattern (Planning Poker round history, EasyTimer Facilitator Panel): private host link with its keep-it-safe warning and copy, close/reopen, delete with `DELETE` confirmation.
 - From 1000 px wide the drawer opens from an edge tab on the right ("Manage"), which does not cover content; below that from a header button. Scrim, rounded left corners, heading, close button; Escape and scrim close it; focus moves in and back; modal dialog.
 - Right after creation a small filled hint in the title row says "Poll created — save your host link now" and opens the drawer. A failed host action reopens the drawer with its message.
 - Without JavaScript the same controls are rendered below the board. The delete page of an expired poll is unchanged.
 - No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
-- The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
+- The "answers saved" confirmation stands in the heading of the "Vote now" card. The visibility notice is the last, small line of that card.
 
 ### Spacing
 
@@ -153,7 +153,7 @@ An open answer is not a "No". "Online only" is an acceptance. There are no other
 
 ## Kept from the current application
 
-Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice above the voting form (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
+Participant and host links, close and reopen, delete with confirmation, retention note and FAQ link, visibility notice at the end of the voting card (names, answers and comments are visible to anyone with the link), capacity and rate limits, CSRF, strict CSP. A closed poll shows the result and the matrix without answer controls. A poll without responses says so in the result field.
 
 ## Not part of this step
 
