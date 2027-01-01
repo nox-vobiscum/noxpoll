@@ -2,6 +2,12 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## Tighter voting card (2027-01-01)
+
+**State:** released to staging and production on 2027-01-01 ([record](DEPLOYMENT.md#tighter-voting-card--2027-01-01)). [UI_DESIGN.md](UI_DESIGN.md) owns the behaviour. Result of the Product Owner's first phone test of the airy layout: share button beside the title and lower answer rows on phones, folded code explanation, rearranged desktop rows, neutral sample code, automatic footer year.
+
+**Verification (local):** all test suites and the layout check in headless Chromium. NOT RUN by the agent: real devices, Firefox, Safari and screen readers.
+
 ## Airy layout and one favourite (2027-01-01)
 
 **State:** released to production on 2027-01-01 ([record](DEPLOYMENT.md#airy-layout-and-one-favourite--2027-01-01)). [UI_DESIGN.md](UI_DESIGN.md#result-field-top) owns the behaviour.

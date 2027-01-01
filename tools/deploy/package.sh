@@ -8,7 +8,9 @@ target="${1:?Usage: bash tools/deploy/package.sh NEW_DIRECTORY}"
 files=(
   public/.htaccess
   public/index.php
+  public/robots.txt
   public/router.php
+  public/sitemap.xml
   public/assets/app.js
   public/assets/apple-touch-icon.png
   public/assets/favicon-32.png

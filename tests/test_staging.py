@@ -109,6 +109,12 @@ class StagingTests(unittest.TestCase):
         self.assertTrue((self.sessions / ("sess_" + cookie.split("=", 1)[1])).is_file())
         self.assertEqual(list(self.default_sessions.iterdir()), [])
         self.assertIn("Test environment", self.request("/?lang=en")[2])
+        for path, expected in (("/", 200), ("/?page=faq&lang=de", 200), ("/?page=internal", 404), ("/p/Unknown1", 404), ("/p/Unknown1?manage=x", 404)):
+            status, headers, page = self.request(path)
+            self.assertEqual(status, expected, path)
+            self.assertEqual(headers.get_all("X-Robots-Tag"), ["noindex, nofollow"], path)
+            self.assertNotIn('rel="canonical"', page)
+            self.assertNotIn("hreflang", page)
 
         status, headers, _ = self.submit_poll(html=body, cookie=cookie)
         self.assertEqual(status, 303)
@@ -143,6 +149,7 @@ class StagingTests(unittest.TestCase):
             cwd=self.root, env=self.env, capture_output=True, text=True, check=True,
         )
         self.assertIn('id="create-form"', production.stdout)
+        self.assertIn('<link rel="canonical" href="https://noxpoll.at/">', production.stdout)
         self.assertNotIn("[STAGING]", production.stdout)
 
     def test_configured_staging_checks_exact_host(self):

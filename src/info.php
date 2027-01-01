@@ -74,7 +74,7 @@ HTML,
 </details>
 <details><summary>Wie findet NoxPoll den besten Termin?</summary>
 <div>
-<p>Vorne liegt der Tag, an dem die wenigsten fehlen. Mit „Vor Ort bevorzugen“ zählen zwei Antworten „nur online“ so viel wie eine Absage. Bei Gleichstand zeigt NoxPoll alle besten Tage. Die Entscheidung triffst du.</p></div>
+<p>Vorne liegt der Tag, an dem die wenigsten fehlen. Mit „Vor Ort bevorzugen“ zählen zwei Antworten „nur online“ so viel wie eine Absage. Bei Gleichstand steht der früheste Tag oben, die anderen siehst du mit einem Klick auf das Ergebnis. Die Entscheidung triffst du.</p></div>
 </details>
 <details><summary>Bekomme ich eine Nachricht, wenn jemand abstimmt?</summary>
 <div>
@@ -239,7 +239,7 @@ HTML,
 </details>
 <details><summary>How does NoxPoll find the best date?</summary>
 <div>
-<p>The day with the fewest people missing comes first. With “Prefer on site”, two “online only” answers weigh as much as one “No”. If there is a tie, NoxPoll shows all the best days. The decision is yours.</p></div>
+<p>The day with the fewest people missing comes first. With “Prefer on site”, two “online only” answers weigh as much as one “No”. If there is a tie, the earliest day is at the top; click the result to see the others. The decision is yours.</p></div>
 </details>
 <details><summary>Do I get a message when someone votes?</summary>
 <div>

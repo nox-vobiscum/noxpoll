@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from xml.etree import ElementTree
 
 BASE = Path(__file__).resolve().parents[1]
 with socket.socket() as sock:
@@ -35,19 +36,30 @@ def client():
 def safe_path(path):
     return re.sub(r'(?i)([?&]manage=)[^&#\s]*',r'\1[redacted]',path)
 
-def open_url(c, request, path, method, timeout=HTTP_TIMEOUT):
+def assert_robots(headers, url):
+    """NP-224: poll pages and addresses with a host token carry noindex, every other page stays indexable."""
+    parts=urllib.parse.urlsplit(url)
+    private=parts.path=='/p' or parts.path.startswith('/p/') or 'manage' in urllib.parse.parse_qs(parts.query,keep_blank_values=True)
+    assert headers.get_all('X-Robots-Tag',[])==(['noindex'] if private else []), f'Unexpected X-Robots-Tag for {safe_path(url)}'
+
+def open_url(c, request, path, method, timeout=HTTP_TIMEOUT, expect=200):
     try:
         with c.open(request, timeout=timeout) as response:
+            assert response.status==expect, f'HTTP {method} {safe_path(path)}: expected {expect}, got {response.status}'
+            assert_robots(response.headers,response.geturl())
             return response.read().decode(),response.geturl()
     except urllib.error.HTTPError as error:
+        if error.code==expect:
+            assert_robots(error.headers,error.geturl())
+            return error.read().decode(),error.geturl()
         raise RuntimeError(f'HTTP {method} {safe_path(path)} returned status {error.code}') from None
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         reason = error.reason if isinstance(error, urllib.error.URLError) else error
         detail = 'timed out' if isinstance(reason, TimeoutError) else f'failed ({type(reason).__name__})'
         raise RuntimeError(f'HTTP {method} {safe_path(path)} {detail}') from None
 
-def get(c, path='/', timeout=HTTP_TIMEOUT):
-    return open_url(c,URL+path,path,'GET',timeout)
+def get(c, path='/', timeout=HTTP_TIMEOUT, expect=200):
+    return open_url(c,URL+path,path,'GET',timeout,expect)
 
 def get_response(c, path):
     """GET that returns status and body, including 4xx/5xx."""
@@ -115,9 +127,9 @@ def poll_url(poll_id, **query):
     path = poll_path(poll_id)
     return path+('?' + urllib.parse.urlencode(query) if query else '')
 
-def post(c, path, payload):
+def post(c, path, payload, expect=200):
     request = urllib.request.Request(URL+path, data=urllib.parse.urlencode(payload).encode(), method='POST')
-    return open_url(c,request,path,'POST')
+    return open_url(c,request,path,'POST',expect=expect)
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
@@ -146,8 +158,10 @@ def post_response(c, path, payload, headers=None):
     request=urllib.request.Request(URL+path,data=urllib.parse.urlencode(payload).encode(),headers=headers or {},method='POST')
     try:
         with opener.open(request,timeout=HTTP_TIMEOUT) as response:
+            assert_robots(response.headers,URL+path)
             return response.status,response.headers,response.read().decode()
     except urllib.error.HTTPError as error:
+        assert_robots(error.headers,URL+path)
         return error.code,error.headers,error.read().decode()
     except (urllib.error.URLError,TimeoutError,OSError) as error:
         reason=error.reason if isinstance(error,urllib.error.URLError) else error
@@ -329,22 +343,22 @@ if __name__ == '__main__':
         about_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',about_de).group(1))
         about_switch_page,_=get(client(),about_switch_en)
         assert_contains(about_switch_page,'About NoxPoll')
-        missing_de,_=get(client(),'/p/missing-poll?lang=de')
+        missing_de,_=get(client(),'/p/missing-poll?lang=de',expect=404)
         assert_contains(missing_de,'Die Umfrage wurde nicht gefunden.')
         assert_contains(missing_de,'Neue Umfrage erstellen')
         assert 'Warning:' not in missing_de and '\nNotice: ' not in missing_de and '<b>Notice</b>' not in missing_de
         assert 'Undefined array key "back"' not in missing_de
-        missing_en,_=get(client(),'/p/missing-poll?lang=en')
+        missing_en,_=get(client(),'/p/missing-poll?lang=en',expect=404)
         assert_contains(missing_en,'Poll not found.')
         assert_contains(missing_en,'Create a new poll')
         assert 'Warning:' not in missing_en and '\nNotice: ' not in missing_en and '<b>Notice</b>' not in missing_en
         assert 'Undefined array key "back"' not in missing_en
-        bare_poll_page,_=get(client(),'/p?lang=en')
+        bare_poll_page,_=get(client(),'/p?lang=en',expect=404)
         assert_contains(bare_poll_page,'Poll not found.')
         assert_contains(bare_poll_page,'Create a new poll')
         assert 'Warning:' not in bare_poll_page and '\nNotice: ' not in bare_poll_page and '<b>Notice</b>' not in bare_poll_page
         for invalid_path in ['/p/','/p/short','/p/invalid%20id']:
-            invalid_page,_=get(client(),invalid_path)
+            invalid_page,_=get(client(),invalid_path,expect=404)
             assert_contains(invalid_page,'Die Umfrage wurde nicht gefunden.')
             assert 'Warning:' not in invalid_page and '\nNotice: ' not in invalid_page and '<b>Notice</b>' not in invalid_page
         # Invalid calendar dates must fail without redirecting to a new poll.
@@ -411,7 +425,7 @@ if __name__ == '__main__':
         assert info_destinations
         assert '/?page=faq&amp;lang=de#retention' in page
         assert all(token not in html.unescape(destination) for destination in info_destinations)
-        invalid_info,_=get(client(),f'/?page=internal&poll={pid}&manage={token}')
+        invalid_info,_=get(client(),f'/?page=internal&poll={pid}&manage={token}',expect=404)
         assert_contains(invalid_info,'Die Umfrage wurde nicht gefunden.')
         assert 'Test meeting' not in invalid_info and token not in invalid_info
         assert f'page=internal' not in invalid_info
@@ -558,16 +572,80 @@ if __name__ == '__main__':
 
         # Link previews: absolute image, escaped title and never the management token.
         for path,title,text in ((poll_url(hybrid_id),'Hybrid','Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'),
-                ('/','NoxPoll — Finde einen Termin. Ganz einfach.','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.'),
-                ('/?page=faq&lang=de','Häufige Fragen','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.')):
+                ('/','Terminumfrage erstellen: kostenlos, ohne Anmeldung · NoxPoll','Termine im Kalender auswählen, Link teilen und gemeinsam abstimmen. Kostenlos, ohne Konto, ohne Werbung und ohne Tracking.'),
+                ('/?page=faq&lang=de','Häufige Fragen zur Terminumfrage · NoxPoll','Antworten zu NoxPoll: abstimmen, Antworten ändern oder löschen, Umfragen verwalten und wann sie automatisch gelöscht werden.')):
             preview,_=get(client(),path)
             meta=dict(re.findall(r'<meta property="og:([a-z:_]+)" content="([^"]*)">',preview))
             assert (meta['title'],meta['description'])==(title,text), meta
-            assert meta['image']==f'http://127.0.0.1:{PORT}/assets/share.png' and meta['url']==URL+path.removesuffix('&lang=de')
+            assert meta['image']==f'http://127.0.0.1:{PORT}/assets/share.png' and html.unescape(meta['url'])==URL+path
         with urllib.request.urlopen(meta['image'],timeout=HTTP_TIMEOUT) as response:
             assert response.headers['Content-Type']=='image/png' and len(response.read())<300_000, 'Messengers skip large images'
         host_view,_=get(host,poll_url(pid,manage=token))
         assert token not in host_view.split('</head>')[0], 'The head never contains the management token'
+
+        # NP-224/NP-228: fixed addresses only on pages meant for search engines, a 404 for everything that does not exist.
+        def search_links(page):
+            head=page.split('</head>')[0]
+            return ([html.unescape(u) for u in re.findall(r'<link rel="canonical" href="([^"]+)">',head)],
+                {code:html.unescape(u) for code,u in re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">',head)},
+                html.unescape(re.search(r'<meta property="og:url" content="([^"]+)">',head).group(1)))
+        indexable=[]
+        for base in ('/?','/?page=about&','/?page=faq&'):
+            address={code:f'{URL}{base}lang={code}' for code in ('de','en')}
+            if base=='/?': address['de']=URL+'/'
+            indexable+=address.values()
+            english=client(); get(english,'/?lang=en')
+            plain=base.rstrip('?&')
+            for visitor,path,code in ((client(),base+'lang=de','de'),(client(),base+'lang=en','en'),(client(),base+'lang=fr','de'),
+                    (client(),plain,'de'),(english,plain,'en'),(client(),base+'lang=en&created=1','en')):
+                served,_=get(visitor,path)
+                assert search_links(served)==([address[code]],{**address,'x-default':address['de']},address[code]), path
+        for path,expect in (('/?page=imprint&lang=de',200),('/?page=privacy&lang=en',200),('/?manage=x',200),('/?manage[]=x',200),('/?page=faq&manage=x',200),
+                (poll_url(pid),200),(poll_url(pid,manage=token),200),('/p/Unknown1',404),('/p/Unknown1?manage=x',404),('/?page=internal',404),('/?page=',404),('/?page[]=faq',404)):
+            if '[]' in path:
+                status,headers,served=security_response(path,headers={'Host':f'127.0.0.1:{PORT}'})
+                assert status==expect and headers['X-Robots-Tag']==('noindex' if 'manage' in path else None), path
+            else: served,_=get(client(),path,expect=expect)
+            assert search_links(served)[:2]==([],{}), path
+            assert 'og:image' in served, 'Link previews stay'
+        page,_=get(host,'/')
+        assert search_links(post(host,'/',{'csrf':csrf(page),'action':'create','title':' '})[0])[:2]==([],{}), 'No canonical on an error page'
+        # Every other spelling of a poll address and every early exit carry the header as well.
+        for path in ('/%70/'+pid,'//p/'+pid,'/p/'+pid+':80','/p?i18n=1&lang=en','/p/x?i18n=1&lang=fr','/?i18n=1&lang=de&manage=x'):
+            assert security_response(path,headers={'Host':f'127.0.0.1:{PORT}'})[1].get_all('X-Robots-Tag')==['noindex'], path
+        for path,value in ((poll_path(pid),['noindex']),('/',None)):
+            status,headers,_=security_response(path,'POST',{'Host':f'127.0.0.1:{PORT}'},b'x'*65537)
+            assert status==413 and headers.get_all('X-Robots-Tag')==value, path
+            status,headers,_=security_response(path,headers={'Host':'other.example'})
+            assert status==400 and headers.get_all('X-Robots-Tag')==value, path
+        status,headers,body=security_response('/robots.txt',headers={'Host':f'127.0.0.1:{PORT}'})
+        assert status==200 and headers['Content-Type'].startswith('text/plain')
+        rules=[line for line in body.splitlines() if line and not line.startswith('#')]
+        assert rules==['User-agent: *','Disallow:','Sitemap: https://noxpoll.at/sitemap.xml'], 'Blocking /p/ would hide its noindex from crawlers'
+        status,headers,body=security_response('/sitemap.xml',headers={'Host':f'127.0.0.1:{PORT}'})
+        assert status==200 and 'xml' in headers['Content-Type']
+        listed=[node.text for node in ElementTree.fromstring(body).iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+        assert listed==[url.replace(URL,'https://noxpoll.at') for url in indexable], 'The sitemap lists exactly the canonical addresses'
+        # NP-225: own title and description per page and language, both reachable for the in-place switch.
+        seen=set()
+        for lang in ('de','en'):
+            dictionary=json.loads(get(client(),f'/?i18n=1&lang={lang}')[0])['dict']
+            for path,title_key,text_key in (('/?','pageTitle','homeDescription'),('/?page=faq&','faqTitle','faqDescription'),('/?page=about&','aboutTitle','aboutDescription')):
+                served,_=get(client(),path+'lang='+lang)
+                title=html.unescape(re.search('<title>(.*?)</title>',served).group(1)); text=html.unescape(re.search('<meta name="description" content="([^"]*)">',served).group(1))
+                assert (title,text)==(dictionary[title_key],dictionary[text_key]) and 'NoxPoll' in title and len(title)<=65 and len(text)<=160, (title,text)
+                assert f'data-title-key="{title_key}"' in served and f'data-description-key="{text_key}"' in served
+                seen|={title,text}
+        assert len(seen)==12, 'Every page and language has its own title and description'
+        # NP-226: one heading with the search term, the slogan as the large claim, the explanation after the complete form.
+        for lang,heading,step,faq_link in (('de','Terminumfrage erstellen','Link verschicken','Alle Fragen und Antworten'),('en','Create a date poll','Send the link','All questions and answers')):
+            served,_=get(client(),'/?lang='+lang)
+            assert re.findall('<h1[^>]*>(.*?)</h1>',served)==[heading]
+            assert_contains(served,'<p class="slogan">Great minds think alike.</p><p>Calendars don’t.</p>')
+            intro=served.split('</form>')[1].split('</main>')[0]
+            assert 'class="intro"' in intro and step in intro and intro.count('<details>')==4
+            assert re.search(r'href="/\?page=faq&amp;lang='+lang+r'" data-lang-href[^>]*>'+faq_link,intro)
+        for path in ('/?page=faq&lang=de',poll_url(hybrid_id)): assert 'class="intro"' not in get(client(),path)[0], 'Start page only'
 
         # NP-222/NP-220: change and withdraw an answer on another device with the participant code.
         reset_rate_limits()
@@ -585,7 +663,11 @@ if __name__ == '__main__':
         page,_=get(laptop,code_path+'?lang=en')
         assert_contains(page,'<div class="own-code">'); assert_contains(page,code)
         assert_contains(page,'In another browser or on another device you need this code to do so.')
+        # NP-227: the invitation follows an own answer, below the form, and never appears in the host view.
+        assert page.index('class="own-poll"')>page.index('id="save-button"') and 'Create your own poll</a>' in page
+        assert 'class="own-poll"' not in get(laptop,poll_url(code_id,manage=code_manage))[0], 'Not for the host, even with an own answer'
         phone=client(); page,_=get(phone,code_path)
+        assert 'class="own-poll"' not in page, 'Not before an own answer'
         assert code not in page and code.replace('-','') not in page and 'class="withdraw"' not in page, 'Nobody else sees the code'
         host_page,_=get(host,poll_url(code_id,manage=code_manage)); assert code not in host_page, 'The host does not see the code either'
         # Neither the code as a cookie nor a wrong code opens the answer.
@@ -628,7 +710,7 @@ if __name__ == '__main__':
         assert_contains(page,'Deine Antworten wurden gespeichert.')
         reset_rate_limits()
 
-        conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de')
+        conflict_page,_=get(client(),poll_url('notfound')+'?poll='+pid+'&lang=de',expect=404)
         assert_contains(conflict_page,'Die Umfrage wurde nicht gefunden.')
         assert_contains(conflict_page,'Neue Umfrage erstellen')
         page,_=get(host, '/')
@@ -696,7 +778,7 @@ if __name__ == '__main__':
         page,_=post(guest2,poll_path(pid),{'csrf':csrf(participant_page),'action':'delete','confirmation':'DELETE'})
         assert_alert(page,'notAuthorized')
         page,_=get(host,'/')
-        page,_=post(host,poll_url('notfound',manage=token,lang='de'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
+        page,_=post(host,poll_url('notfound',manage=token,lang='de'),{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'},expect=404)
         assert_alert(page,'notFound','de')
         assert storage.read_bytes()==storage_before_rejected_deletes
 
@@ -763,7 +845,7 @@ if __name__ == '__main__':
             for path,fields,key in cases:
                 reset_rate_limits()
                 status,_,body=post_response(errors,path,fields)
-                assert status==200, f'{language} {key}: status {status}'
+                assert status==(404 if key=='notFound' else 200), f'{language} {key}: status {status}'
                 assert_alert(body,key,language)
                 assert 'Request rejected' not in body and 'Exception' not in body, 'Internal messages stay internal'
             assert storage.read_bytes()==before_errors, 'Rejected requests must not change storage'
@@ -829,14 +911,14 @@ if __name__ == '__main__':
         assert 'The poll and its answers have been deleted from active storage.' not in forged_home
         assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in forged_home
 
-        deleted_participant_en,_=get(guest1,poll_url(pid,lang='en'))
+        deleted_participant_en,_=get(guest1,poll_url(pid,lang='en'),expect=404)
         assert_contains(deleted_participant_en,'Poll not found.')
-        deleted_participant_de,_=get(guest1,poll_url(pid,lang='de'))
+        deleted_participant_de,_=get(guest1,poll_url(pid,lang='de'),expect=404)
         assert_contains(deleted_participant_de,'Die Umfrage wurde nicht gefunden.')
         assert 'Test meeting' not in deleted_participant_en and 'Test meeting' not in deleted_participant_de
-        stale_post,_=post(guest1,poll_url(pid,lang='en'),{'csrf':guest1_csrf,'action':'vote','name':'Julia','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'})
+        stale_post,_=post(guest1,poll_url(pid,lang='en'),{'csrf':guest1_csrf,'action':'vote','name':'Julia','vote[2030-06-05]':'yes','vote[2030-06-07]':'yes'},expect=404)
         assert_contains(stale_post,'Poll not found.')
-        deleted_host,_=get(host,poll_url(pid,manage=token))
+        deleted_host,_=get(host,poll_url(pid,manage=token),expect=404)
         assert_contains(deleted_host,'Poll not found.')
         survivor_after_delete_en,_=get(survivor_guest,poll_url(survivor_id,lang='en'))
         assert_contains(survivor_after_delete_en,'Survivor poll')
@@ -884,13 +966,13 @@ if __name__ == '__main__':
         survivor_before_expired_delete=polls[survivor_id].copy()
         storage.write_text(json.dumps(polls),encoding='utf-8')
         expired_storage_before_rejection=storage.read_bytes()
-        expired_guest_page,_=get(expired_guest,poll_url(expired_id,lang='en'))
+        expired_guest_page,_=get(expired_guest,poll_url(expired_id,lang='en'),expect=404)
         assert_contains(expired_guest_page,'Poll not found.')
         assert 'Expired Secret Participant' not in expired_guest_page
         assert 'class="results"' not in expired_guest_page
         assert 'name="action" value="vote"' not in expired_guest_page
         assert storage.read_bytes()==expired_storage_before_rejection
-        expired_vote,_=post(expired_guest,poll_url(expired_id,lang='en'),{'csrf':expired_guest_csrf,'action':'vote','name':'Morgan','vote[2030-06-05]':'yes'})
+        expired_vote,_=post(expired_guest,poll_url(expired_id,lang='en'),{'csrf':expired_guest_csrf,'action':'vote','name':'Morgan','vote[2030-06-05]':'yes'},expect=404)
         assert_contains(expired_vote,'Poll not found.')
         assert storage.read_bytes()==expired_storage_before_rejection
         expired_host_page,_=get(host,expired_host_url)
@@ -903,12 +985,12 @@ if __name__ == '__main__':
         assert 'name="action" value="vote"' not in expired_host_page
         assert 'name="action" value="close"' not in expired_host_page
         assert len(re.findall(r'<form\b',expired_host_page))==1
-        expired_not_owner,_=get(host,poll_url(expired_id,manage='0'*48,lang='en'))
+        expired_not_owner,_=get(host,poll_url(expired_id,manage='0'*48,lang='en'),expect=404)
         assert_contains(expired_not_owner,'Poll not found.')
         assert 'Delete poll' not in expired_not_owner
         assert 'name="action" value="delete"' not in expired_not_owner
         assert 'Expired Secret Participant' not in expired_not_owner
-        expired_unauthorized_delete,_=post(host,poll_url(expired_id,manage='0'*48,lang='en'),{'csrf':expired_csrf,'action':'delete','confirmation':'DELETE'})
+        expired_unauthorized_delete,_=post(host,poll_url(expired_id,manage='0'*48,lang='en'),{'csrf':expired_csrf,'action':'delete','confirmation':'DELETE'},expect=404)
         assert_contains(expired_unauthorized_delete,'Poll not found.')
         assert storage.read_bytes()==expired_storage_before_rejection
         expired_close,_=post(host,expired_host_url,{'csrf':expired_csrf,'action':'close','closed':'1'})
@@ -1439,7 +1521,7 @@ if __name__ == '__main__':
         status,body=get_response(client(),poll_url(lost_poll_id,lang='en'))
         assert status==200 and 'Restorable poll' in body and 'Restored voter' in body, 'Restored poll and votes are served again'
         status,body=get_response(client(),poll_url('Unknown9',lang='en'))
-        assert status==200 and 'Poll not found.' in body and unavailable['en'] not in body, 'Unknown poll ID behaves normally with healthy storage'
+        assert status==404 and 'Poll not found.' in body and unavailable['en'] not in body, 'Unknown poll ID behaves normally with healthy storage'
         assert storage.read_bytes()==lost_backup, 'Reads after restore do not modify restored storage'
 
         # An unopenable lock (path occupied by a directory) must not leak native PHP warnings.

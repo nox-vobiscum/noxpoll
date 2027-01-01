@@ -61,7 +61,16 @@ function validate_host(bool $staging): void {
     exit("Bad Request: Invalid Host header.\n");
 }
 
+/** Poll pages and addresses with a host token stay out of search engines, whatever the answer is. */
+function private_address(): bool {
+    $path = rawurldecode(explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0]);
+    return preg_match('~^(?:https?://[^/]*)?/+p(?:/|$)~i', $path) === 1 || array_key_exists('manage', $_GET);
+}
+
 $staging = staging_enabled();
+// Sent before anything can end the request, so that early errors carry it too.
+$robots = $staging ? 'noindex, nofollow' : (private_address() ? 'noindex' : '');
+if ($robots !== '') header('X-Robots-Tag: '.$robots);
 validate_host($staging);
 
 if (!empty($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > 65536) {
@@ -89,7 +98,6 @@ if ($staging) {
     session_name('NOXPOLLSTAGINGSESSID');
     $sessionOptions += ['save_handler'=>'files','save_path'=>$sessions,'cookie_domain'=>'','cookie_path'=>'/'];
     if (!@session_start($sessionOptions)) staging_unavailable();
-    header('X-Robots-Tag: noindex, nofollow');
 }
 
 try {
@@ -169,8 +177,8 @@ if (isset($_GET['i18n']) && !in_array($_GET['lang']??null,['de','en'],true)) {
 $language=locale();
 if (isset($_GET['lang'])) setcookie('noxpoll_lang',$language,['expires'=>time()+31536000,'path'=>'/','httponly'=>true,'secure'=>is_https(),'samesite'=>'Lax']);
 $copy=[
- 'de'=>['brand'=>'NoxPoll','new'=>'Neue Umfrage','pageTitle'=>'Finde einen Termin. Ganz einfach.','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','back'=>'Neue Umfrage erstellen','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Wenn nötig','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','participants'=>'Teilnehmende','totals'=>'Gesamt','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','visibilityNotice'=>'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden.','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person gibt pro Termin an: Ja, Wenn nötig oder Nein.','people'=>['Person','Personen'],'daysCount'=>['Termin','Termine']],
- 'en'=>['brand'=>'NoxPoll','new'=>'New poll','pageTitle'=>'Find a date. Without the hassle.','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'If needed','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','participants'=>'Participants','totals'=>'Totals','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','visibilityNotice'=>'Notice: Your name and answers will be visible to anyone with the participant link. The link can be forwarded.','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person answers Yes, If needed or No for every date.','people'=>['person','people'],'daysCount'=>['date','dates']]
+ 'de'=>['brand'=>'NoxPoll','new'=>'Neue Umfrage','pageTitle'=>'Terminumfrage erstellen: kostenlos, ohne Anmeldung · NoxPoll','lead'=>'Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.','create'=>'Umfrage erstellen','title'=>'Worum geht es?','titlePlaceholder'=>'Zum Beispiel: Unser nächstes Treffen','description'=>'Beschreibung (optional)','descriptionPlaceholder'=>'Wichtige Infos für die Teilnehmenden','dates'=>'Welche Tage kommen infrage?','picked'=>'Ausgewählte Termine','pickHint'=>'Wähle im Kalender einen oder mehrere Tage aus.','noDates'=>'Noch keine Termine ausgewählt','prev'=>'Vorheriger Monat','next'=>'Nächster Monat','formCreate'=>'Umfrage erstellen','participant'=>'Teilnahme-Link','manage'=>'Privater Verwaltungslink','saveLinks'=>'Bewahre den Verwaltungslink sicher auf. Wer ihn kennt, kann die Umfrage schließen.','copy'=>'Kopieren','copied'=>'Kopiert','openPoll'=>'Zur Abstimmung','back'=>'Neue Umfrage erstellen','name'=>'Dein Name','namePlaceholder'=>'Zum Beispiel: Julia','vote'=>'Deine Verfügbarkeit','yes'=>'Ja','maybe'=>'Wenn nötig','no'=>'Nein','save'=>'Stimmen speichern','update'=>'Antworten aktualisieren','saved'=>'Deine Antworten wurden gespeichert. Du kannst sie hier später ändern, solange du diesen Browser verwendest.','results'=>'Zwischenergebnis','voters'=>'Teilnehmende','participants'=>'Teilnehmende','totals'=>'Gesamt','most'=>'Meiste Zusagen','none'=>'Noch keine Stimmen','change'=>'Deine Stimmen sind auf diesem Gerät wieder aufrufbar.','closed'=>'Diese Umfrage ist geschlossen.','close'=>'Umfrage schließen','reopen'=>'Wieder öffnen','manageLabel'=>'Host-Verwaltung','share'=>'Link teilen','notFound'=>'Die Umfrage wurde nicht gefunden.','error'=>'Das hat leider nicht geklappt.','secret'=>'Privater Host-Zugang','visibilityNotice'=>'Hinweis: Dein Name und deine Antworten sind für alle sichtbar, die den Teilnahme-Link haben. Der Link kann weitergeleitet werden.','months'=>['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],'weekdays'=>['Mo','Di','Mi','Do','Fr','Sa','So'],'how'=>'Jede Person gibt pro Termin an: Ja, Wenn nötig oder Nein.','people'=>['Person','Personen'],'daysCount'=>['Termin','Termine']],
+ 'en'=>['brand'=>'NoxPoll','new'=>'New poll','pageTitle'=>'Create a date poll: free, no account needed · NoxPoll','lead'=>'Pick dates, share a link, find a time together. No account needed.','create'=>'Create poll','title'=>'What are you planning?','titlePlaceholder'=>'For example: Our next meetup','description'=>'Description (optional)','descriptionPlaceholder'=>'Anything participants should know','dates'=>'Which dates work?','picked'=>'Selected dates','pickHint'=>'Pick one or more dates in the calendar.','noDates'=>'No dates selected yet','prev'=>'Previous month','next'=>'Next month','formCreate'=>'Create poll','participant'=>'Participant link','manage'=>'Private host link','saveLinks'=>'Keep your host link safe. Anyone with it can close the poll.','copy'=>'Copy','copied'=>'Copied','openPoll'=>'Open poll','name'=>'Your name','namePlaceholder'=>'For example: Julia','vote'=>'Your availability','yes'=>'Yes','maybe'=>'If needed','no'=>'No','save'=>'Save votes','update'=>'Update responses','saved'=>'Your responses were saved. You can edit them later in this browser.','results'=>'Current results','voters'=>'Participants','participants'=>'Participants','totals'=>'Totals','most'=>'Most yes votes','none'=>'No responses yet','change'=>'You can revisit your responses on this device.','closed'=>'This poll is closed.','close'=>'Close poll','reopen'=>'Reopen poll','manageLabel'=>'Host controls','share'=>'Share link','notFound'=>'Poll not found.','back'=>'Create a new poll','error'=>'Something went wrong.','secret'=>'Private host access','visibilityNotice'=>'Notice: Your name and answers will be visible to anyone with the participant link. The link can be forwarded.','months'=>['January','February','March','April','May','June','July','August','September','October','November','December'],'weekdays'=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'how'=>'Each person answers Yes, If needed or No for every date.','people'=>['person','people'],'daysCount'=>['date','dates']]
 ];
 $copy['de'] += ['delete'=>'Umfrage löschen','deleteWarning'=>'Die Umfrage und alle abgegebenen Antworten werden aus dem aktiven Speicher entfernt. Diese Aktion kann nicht rückgängig gemacht werden.','deleteType'=>'Zur Bestätigung DELETE eingeben.','deleteConfirm'=>'Endgültig löschen','deleteInvalid'=>'Gib DELETE ein, um die Löschung zu bestätigen.','deleted'=>'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.'];
 $copy['en'] += ['delete'=>'Delete poll','deleteWarning'=>'The poll and all submitted answers will be removed from active storage. This action cannot be undone.','deleteType'=>'Type DELETE to confirm.','deleteConfirm'=>'Permanently delete','deleteInvalid'=>'Type DELETE to confirm deletion.','deleted'=>'The poll and its answers have been deleted from active storage.'];
@@ -189,10 +197,10 @@ $copy['en'] += [
  'storageUnavailable'=>'Poll data is currently unavailable. Please try again later.'
 ];
 $copy['de'] += ['retentionNote'=>'Anonyme Umfragen laufen nach 180 Tagen ab; geschlossene Umfragen 30 Tage nach dem Schließen.','learnMore'=>'Mehr erfahren.',
- 'retentionLink'=>'Informationen zur Aufbewahrungsdauer','faqTitle'=>'Häufige Fragen','aboutTitle'=>'Über NoxPoll',
+ 'retentionLink'=>'Informationen zur Aufbewahrungsdauer','faqTitle'=>'Häufige Fragen zur Terminumfrage · NoxPoll','aboutTitle'=>'Über NoxPoll: Terminumfrage ohne Konto und Werbung',
 ];
 $copy['en'] += ['retentionNote'=>'Anonymous polls expire after 180 days; closed polls 30 days after closing.','learnMore'=>'Learn more.',
- 'retentionLink'=>'Retention information','faqTitle'=>'Frequently asked questions','aboutTitle'=>'About NoxPoll',
+ 'retentionLink'=>'Retention information','faqTitle'=>'Date poll: frequently asked questions · NoxPoll','aboutTitle'=>'About NoxPoll: date polls without an account or ads',
 ];
 $copy['de'] += [
  'menuToggle'=>'Menü','menuNew'=>'Neue Umfrage','menuLanguage'=>'Sprache','menuAppearance'=>'Darstellung','menuInformation'=>'Information',
@@ -302,6 +310,51 @@ $copy['en'] += [
 ];
 $copy['de'] += ['shareText'=>'Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'];
 $copy['en'] += ['shareText'=>'Which date suits you? Just vote, no account needed.'];
+// Start page: heading, search result texts and the section below the form. Claims match src/info.php.
+$copy['de'] += [
+ 'heroTitle'=>'Terminumfrage erstellen',
+ 'homeDescription'=>'Termine im Kalender auswählen, Link teilen und gemeinsam abstimmen. Kostenlos, ohne Konto, ohne Werbung und ohne Tracking.',
+ 'faqDescription'=>'Antworten zu NoxPoll: abstimmen, Antworten ändern oder löschen, Umfragen verwalten und wann sie automatisch gelöscht werden.',
+ 'aboutDescription'=>'So geht es mit NoxPoll: Umfrage erstellen, Link verschicken, den passenden Tag finden. Ein privates, nichtkommerzielles Projekt aus Österreich.',
+ 'introSteps'=>'So geht es',
+ 'introStep1'=>'Umfrage erstellen','introStep1Text'=>'Gib oben einen Titel ein und wähle im Kalender die Tage, die infrage kommen.',
+ 'introStep2'=>'Link verschicken','introStep2Text'=>'Alle, die den Teilnahme-Link haben, können abstimmen. Den privaten Verwaltungslink behältst du für dich.',
+ 'introStep3'=>'Ergebnis ansehen','introStep3Text'=>'NoxPoll zeigt, welcher Tag am besten passt und wer wann kann.',
+ 'introGood'=>'Gut zu wissen',
+ 'introGood1'=>'Kostenlos und ohne Konto, auch für alle, die abstimmen.',
+ 'introGood2'=>'Keine Werbung und kein Tracking.',
+ 'introGood3'=>'Auf Wunsch gibt es neben Ja und Nein auch „Wenn nötig“ und „nur online“.',
+ 'introGood4'=>'Umfragen werden automatisch gelöscht: offene laufen 180 Tage nach dem Erstellen ab, geschlossene 30 Tage nach dem Schließen.',
+ 'introFaq'=>'Häufige Fragen',
+ 'introAsk1'=>'Kann ich auch Uhrzeiten abfragen?','introAnswer1'=>'Nein, NoxPoll fragt ganze Tage ab. Eine Uhrzeit kannst du in die Beschreibung schreiben.',
+ 'introAsk2'=>'Kann ich meine Antwort ändern?','introAnswer2'=>'Ja, solange die Umfrage offen ist. Öffne einfach wieder den Teilnahme-Link. In einem anderen Browser oder auf einem anderen Gerät brauchst du deinen Teilnahme-Code.',
+ 'introAsk3'=>'Wer sieht, was ich eintrage?','introAnswer3'=>'Alle, die den Teilnahme-Link haben, sehen Namen, Antworten und Kommentare. Ein Vorname oder Spitzname reicht.',
+ 'introAsk4'=>'Wie viele Termine und Personen sind möglich?','introAnswer4'=>'Bis zu 24 Tage und 100 Personen pro Umfrage.',
+ 'introMore'=>'Alle Fragen und Antworten',
+ 'ownPoll'=>'Eigene Umfrage erstellen',
+];
+$copy['en'] += [
+ 'heroTitle'=>'Create a date poll',
+ 'homeDescription'=>'Pick dates in the calendar, share the link and vote together. Free, without an account, without ads and without tracking.',
+ 'faqDescription'=>'Answers about NoxPoll: voting, changing or deleting your answer, managing polls and when they are deleted automatically.',
+ 'aboutDescription'=>'How NoxPoll works: create a poll, send the link, find the day that suits. A private, non-commercial project from Austria.',
+ 'introSteps'=>'How it works',
+ 'introStep1'=>'Create a poll','introStep1Text'=>'Enter a title above and pick the possible days in the calendar.',
+ 'introStep2'=>'Send the link','introStep2Text'=>'Everyone who has the participant link can vote. Keep the private host link to yourself.',
+ 'introStep3'=>'See the result','introStep3Text'=>'NoxPoll shows which day suits best and who is available when.',
+ 'introGood'=>'Good to know',
+ 'introGood1'=>'Free and without an account, also for everyone who votes.',
+ 'introGood2'=>'No advertising and no tracking.',
+ 'introGood3'=>'If you like, people can also answer “If needed” and “online only”, not just Yes and No.',
+ 'introGood4'=>'Polls are deleted automatically: open ones expire 180 days after creation, closed ones 30 days after closing.',
+ 'introFaq'=>'Common questions',
+ 'introAsk1'=>'Can I ask about times as well?','introAnswer1'=>'No, NoxPoll asks about whole days. You can put a time in the description.',
+ 'introAsk2'=>'Can I change my answer?','introAnswer2'=>'Yes, as long as the poll is open. Simply open the participant link again. In another browser or on another device you need your participant code.',
+ 'introAsk3'=>'Who sees what I enter?','introAnswer3'=>'Everyone who has the participant link sees names, answers and comments. A first name or nickname is enough.',
+ 'introAsk4'=>'How many dates and people are possible?','introAnswer4'=>'Up to 24 days and 100 people per poll.',
+ 'introMore'=>'All questions and answers',
+ 'ownPoll'=>'Create your own poll',
+];
 // Keys are the reasons of PollRequestException.
 $copy['de'] += [
  'codeUnknown'=>'Zu diesem Code gibt es in dieser Umfrage keine Antwort. Bitte prüfe die Eingabe.',
@@ -490,6 +543,8 @@ if ($storageUnavailable) {
         $enLanguageUrl=poll_url($pollId,['lang'=>'en']);
     }
 }
+// An expired poll still exists for its host, who can delete it. Errors such as 429 or 503 keep their status.
+if (($invalidInfoPage || ($pollId!=='' && !$poll && !$expiredHost)) && http_response_code()===200) http_response_code(404);
 $counts=$poll?tally($poll):[];
 // `saved` is only a redirect hint; never confirm saving on closed polls or alongside a rejected submission.
 $showSaved=$poll && !$poll['closed'] && $error==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['saved']);
@@ -602,20 +657,32 @@ if ($pollId==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_SESSION['delet
 }
 ?>
 <?php
-$titleKey=$poll?'':($infoPage==='faq'?'faqTitle':($infoPage==='about'?'aboutTitle':($infoPage==='imprint'?'imprintTitle':($infoPage==='privacy'?'privacyTitle':'pageTitle'))));
-$titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':'');
+// Pages without own search texts (unknown poll, invalid address) only carry the brand.
+$isStart=$pollId===''&&$infoPage===''&&!$invalidInfoPage;
+$titleKey=$poll?'':($infoPage!==''?$infoPage.'Title':($isStart?'pageTitle':'brand'));
+$descriptionKey=$poll?'shareText':($infoPage==='faq'||$infoPage==='about'?$infoPage.'Description':($isStart?'homeDescription':'lead'));
+$titlePrefix=$staging?'[STAGING] ':'';
 // Link previews in messengers. The address never contains the request's query, so a management token cannot end up in it.
 $siteUrl=rtrim(current_url($staging),'/');
 $shareUrl=$siteUrl.($poll?poll_path($pollId):'/').($infoPage!==''?'?page='.$infoPage:'');
+// Only pages meant for search engines name their fixed address per language. `/` is the German start page: crawlers send no language cookie.
+$languageUrls=[];
+if ($robots==='' && $pollId==='' && in_array($infoPage,['','about','faq'],true) && $_SERVER['REQUEST_METHOD']!=='POST' && (http_response_code()?:200)===200) {
+    foreach (['de','en'] as $code) $languageUrls[$code]=$siteUrl.'/?'.($infoPage!==''?'page='.$infoPage.'&':'').'lang='.$code;
+    if ($infoPage==='') $languageUrls['de']=$siteUrl.'/';
+    $shareUrl=$languageUrls[$language];
+}
 $shareTitle=$poll?($staging?'[STAGING] ':'').$poll['title']:$titlePrefix.$t[$titleKey];
-$shareText=$t[$poll?'shareText':'lead'];
+$shareText=$t[$descriptionKey];
 ?>
 <!doctype html>
-<html lang="<?=h($language)?>" data-theme="system"<?=$titleKey!==''?' data-title-key="'.h($titleKey).'" data-title-prefix="'.h($titlePrefix).'"':''?>>
+<html lang="<?=h($language)?>" data-theme="system"<?=$titleKey!==''?' data-title-key="'.h($titleKey).'" data-title-prefix="'.h($titlePrefix).'"':''?> data-description-key="<?=h($descriptionKey)?>">
 <head>
 <meta charset="utf-8"><?php if($infoPage==='imprint'||$infoPage==='privacy'): ?><meta name="robots" content="noindex"><?php endif; ?><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=h($poll?($staging?'[STAGING] ':'').$poll['title'].' · NoxPoll':$titlePrefix.$t[$titleKey])?></title>
 <meta name="description" content="<?=h($shareText)?>"><meta property="og:type" content="website"><meta property="og:site_name" content="NoxPoll"><meta property="og:title" content="<?=h($shareTitle)?>"><meta property="og:description" content="<?=h($shareText)?>"><meta property="og:url" content="<?=h($shareUrl)?>"><meta property="og:image" content="<?=h($siteUrl)?>/assets/share.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NoxPoll"><meta name="twitter:card" content="summary_large_image">
+<?php if($languageUrls): ?><link rel="canonical" href="<?=h($languageUrls[$language])?>"><link rel="alternate" hreflang="de" href="<?=h($languageUrls['de'])?>"><link rel="alternate" hreflang="en" href="<?=h($languageUrls['en'])?>"><link rel="alternate" hreflang="x-default" href="<?=h($languageUrls['de'])?>">
+<?php endif; ?>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script><?php if($poll): ?><script defer src="/assets/rank.js"></script><script defer src="/assets/poll.js"></script><?php endif; ?>
 </head>
 <body data-lang="<?=h($language)?>"<?=$isHost&&$poll?' class="has-manage"':''?>>
@@ -667,9 +734,9 @@ $shareText=$t[$poll?'shareText':'lead'];
 <?php elseif(!$pollId): ?>
 <?php if($deletedMessage!==null): ?><div class="success" role="status"<?=ti('deleted')?>><?=h($deletedMessage)?></div><?php endif; ?>
 <p class="back-row create-back"><a class="secondary link-btn" id="back-link" href="/" data-lang-href hidden><?=$backArrow?><span<?=ti('backToPoll')?>><?=h($t['backToPoll'])?></span></a></p>
-<section class="hero" lang="en"><h1>Great minds think alike.</h1><p>Calendars don’t.</p></section>
+<section class="hero" lang="en"><p class="slogan">Great minds think alike.</p><p>Calendars don’t.</p></section>
 <form method="post" id="create-form" class="surface create"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="create"><input type="hidden" name="settings" value="1"><input type="hidden" name="today" value=""><input type="hidden" name="dates" id="date-values" value="[]"><input type="hidden" name="online_days" id="online-values" value="[]">
-<p class="create-lead"<?=ti('lead')?>><?=h($t['lead'])?></p>
+<div class="create-lead"><h1<?=ti('heroTitle')?>><?=h($t['heroTitle'])?></h1> <p<?=ti('lead')?>><?=h($t['lead'])?></p></div>
 <section class="create-col" aria-labelledby="create-what"><h2 id="create-what"><span class="num" id="step-what" data-number="1">1</span><span<?=ti('title')?>><?=h($t['title'])?></span></h2>
 <input class="quiet title-field" id="title" name="title" required maxlength="110" placeholder="<?=h($t['titlePlaceholder'])?>" aria-labelledby="create-what" data-i18n-attr="placeholder:titlePlaceholder">
 <textarea class="quiet" id="description" name="description" rows="2" maxlength="800" placeholder="<?=h($t['description'])?>" aria-label="<?=h($t['description'])?>" data-i18n-attr="placeholder:description;aria-label:description"></textarea>
@@ -685,6 +752,17 @@ $shareText=$t[$poll?'shareText':'lead'];
 <p class="tip"><span<?=ti('pickHint')?>><?=h($t['pickHint'])?></span> <span<?=ti('netHint')?>><?=h($t['netHint'])?></span></p>
 <div class="picked"><h3 class="sr-only"><span<?=ti('picked')?>><?=h($t['picked'])?></span> <span id="selected-count">0</span></h3><p id="empty-dates" class="tip"<?=ti('noDates')?>><?=h($t['noDates'])?></p><div id="selected-dates"></div></div></section>
 <div class="create-footer"><p id="create-status" role="status"></p><button class="primary" type="submit" id="create-button" disabled><span<?=ti('formCreate')?>><?=h($t['formCreate'])?></span> <span aria-hidden="true">→</span></button></div></form>
+<div class="intro">
+<section aria-labelledby="intro-steps"><h2 id="intro-steps"<?=ti('introSteps')?>><?=h($t['introSteps'])?></h2><ol class="intro-steps">
+<?php foreach([1,2,3] as $n): ?><li><h3<?=ti("introStep$n")?>><?=h($t["introStep$n"])?></h3><p<?=ti("introStep{$n}Text")?>><?=h($t["introStep{$n}Text"])?></p></li>
+<?php endforeach; ?></ol></section>
+<section aria-labelledby="intro-good"><h2 id="intro-good"<?=ti('introGood')?>><?=h($t['introGood'])?></h2><ul>
+<?php foreach([1,2,3,4] as $n): ?><li<?=ti("introGood$n")?>><?=h($t["introGood$n"])?></li>
+<?php endforeach; ?></ul></section>
+<section aria-labelledby="intro-faq"><h2 id="intro-faq"<?=ti('introFaq')?>><?=h($t['introFaq'])?></h2>
+<?php foreach([1,2,3,4] as $n): ?><details><summary<?=ti("introAsk$n")?>><?=h($t["introAsk$n"])?></summary><p<?=ti("introAnswer$n")?>><?=h($t["introAnswer$n"])?></p></details>
+<?php endforeach; ?><a class="intro-more" href="<?=h($faqUrl)?>" data-lang-href<?=ti('introMore')?>><?=h($t['introMore'])?></a></section>
+</div>
 <?php elseif($storageUnavailable): ?><section class="surface center"><h1<?=ti('storageUnavailable')?>><?=h($t['storageUnavailable'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
 <?php elseif($expiredHost): ?><section class="surface center"><h1<?=ti('delete')?>><?=h($t['delete'])?></h1><p class="alert"<?=ti('deleteWarning')?>><?=h($t['deleteWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="delete"><div class="fields"><label for="delete-confirmation"<?=ti('deleteType')?>><?=h($t['deleteType'])?></label><input id="delete-confirmation" name="confirmation" required pattern="DELETE" autocomplete="off"></div><button type="submit" class="secondary"<?=ti('deleteConfirm')?>><?=h($t['deleteConfirm'])?></button></form></section>
 <?php elseif(!$poll): ?><section class="surface center"><h1<?=ti('notFound')?>><?=h($t['notFound'])?></h1><a href="/" class="primary link-btn"<?=ti('back')?>><?=h($t['back'])?></a></section>
@@ -719,6 +797,7 @@ foreach($poll['dates'] as $date): $day=$days[$date]; $net=$day['net']; $own=$exi
 <div class="vote-footer"><input id="comment" name="comment" maxlength="200" placeholder="<?=h($t['commentPlaceholder'])?>" aria-label="<?=h($t['comment'])?>" value="<?=h($existing['comment']??'')?>" data-i18n-attr="placeholder:commentPlaceholder;aria-label:comment"><button type="button" id="fill-no" class="fill-no" hidden></button><button type="submit" class="primary" id="save-button"><span<?=ti($existing?'update':'save')?>><?=h($existing?$t['update']:$t['save'])?></span></button></div></form>
 <?php if($participantCode!==null && !$showSaved) render_own_code($participantCode,false,$t); ?>
 <?php if($existing!==null): $pair=$participantCode!==null && !$showSaved; ?><div class="own-actions<?=$pair?' pair':''?>"><?php if($pair): ?><details name="own-action"><summary<?=ti('codeWhy')?>><?=h($t['codeWhy'])?></summary><p<?=ti('codeHelp')?>><?=h($t['codeHelp'])?></p></details><?php endif; ?><details class="withdraw" name="own-action"><summary<?=ti('withdraw')?>><?=h($t['withdraw'])?></summary><p<?=ti('withdrawWarning')?>><?=h($t['withdrawWarning'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="action" value="withdraw"><button type="submit" class="secondary"<?=ti('withdrawConfirm')?>><?=h($t['withdrawConfirm'])?></button></form></details></div><?php endif; ?>
+<?php if($existing!==null && !$isHost): ?><p class="own-poll"><a href="/"<?=ti('ownPoll')?>><?=h($t['ownPoll'])?></a></p><?php endif; ?>
 <p class="visibility-notice" data-i18n="visibilityNotice"><?=h($t['visibilityNotice'])?></p>
 <?php endif; ?></section>
 <section class="surface results" aria-labelledby="results-title"><div class="card-head"><h2 id="results-title"<?=ti('whoWhen')?>><?=h($t['whoWhen'])?></h2><?php if($isHost): ?><p id="must-hint" hidden<?=ti('mustHint')?>><?=h($t['mustHint'])?></p><?php endif; ?></div>

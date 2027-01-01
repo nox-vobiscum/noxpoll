@@ -4,6 +4,13 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Tighter voting card — 2027-01-01
+
+- [PR #42](https://github.com/nox-vobiscum/noxpoll/pull/42), merge commit `3a034c4`. Changed runtime files: `public/index.php`, `app.js`, `poll.js` and `styles.css`. No stored data changed, no migration.
+- Staging in two steps from the one-time branches `ops/noxpoll-phone-finetuning-staging` (accepted by the Product Owner) and `ops/noxpoll-code-sample-staging` (neutral sample code, automatic footer year). The Product Owner released the second step for staging and production together.
+- The Product Owner confirmed the production release as finished. The run logs were not read here, and the final position of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` was not confirmed separately.
+- Rollback target, subject to separate Owner authorization: `94f198b`.
+
 ## Airy layout and one favourite — 2027-01-01
 
 - [PR #41](https://github.com/nox-vobiscum/noxpoll/pull/41), merge commit `94f198b`. Changed runtime files: `public/index.php`, `app.js`, `poll.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.
@@ -110,6 +117,8 @@ The staging account uses the same runtime package as production. Point the domai
 Use permissions that let the staging PHP user read the marker and write its private storage and sessions. Keep private paths, credentials and poll data out of Git and the runtime package. Use synthetic data, independent directories and no shared symlinks. The staging profile uses its own JSON path even if a generic `NOXPOLL_DATA_PATH` is set. Restore missing or corrupt data from the appropriate staging backup if the installation already held polls.
 
 Without a marker the conventional production and loopback behavior applies. Staging requires the exact Host `np.rbsnet.at` and HTTPS as reported by PHP. Share links use the fixed `https://np.rbsnet.at/` origin. The application marks staging on every page and sends `X-Robots-Tag: noindex, nofollow`. Invalid configuration or unavailable session storage returns HTTP 503. A missing poll file remains unavailable until deliberately provisioned.
+
+`robots.txt` and `sitemap.xml` are static and identical on both hosts. They name only `https://noxpoll.at` addresses. Staging allows crawling as well, so that crawlers can read the `noindex, nofollow` header of each page. `.htaccess` keeps the two files themselves out of search results. After a release, check on the host that `/robots.txt` and `/sitemap.xml` answer 200 with `X-Robots-Tag: noindex`, and that an unknown `/p/` address shows the application's page with status 404.
 
 Run `python3 tests/test_staging.py` for the isolated loopback checks before the initial deployment. The checks use a synthetic PHP HTTPS context. Verify the actual host's PHP boundary (STG-07), runtime configuration, and JSON persistence (STG-08) separately. The staging workflow, first upload and target-host acceptance are separate steps.
 

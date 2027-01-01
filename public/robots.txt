@@ -1,0 +1,5 @@
+# Poll pages are not listed here on purpose: crawlers must be able to read their noindex header.
+User-agent: *
+Disallow:
+
+Sitemap: https://noxpoll.at/sitemap.xml
