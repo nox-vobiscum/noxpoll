@@ -18,14 +18,25 @@ document.querySelectorAll('.copy-btn').forEach(button => button.addEventListener
   try { await navigator.clipboard.writeText(input.value); icon.textContent = '✓'; label.textContent = copy.copied; setTimeout(() => { icon.textContent = '⧉'; label.textContent = copy[label.dataset.i18n]; }, 2000); } catch { input.select(); }
 }));
 
-// Small "copy link" actions: with JavaScript one click copies; without it, or if the clipboard
-// refuses, the disclosure opens and shows the link.
+// The participant link: phones open the share sheet of the system, everything else copies with one click.
+// Without JavaScript, or if the clipboard refuses, the disclosure opens and shows the link.
 document.querySelectorAll('details.copy-link').forEach(box => box.querySelector('summary').addEventListener('click', async event => {
   if (box.open) return;
   event.preventDefault();
-  const input = box.querySelector('input'); const label = box.querySelector('[data-i18n]');
-  try { await navigator.clipboard.writeText(input.value); label.textContent = '✓ ' + copy.copied; setTimeout(() => { label.textContent = copy[label.dataset.i18n]; }, 2000); }
-  catch { box.open = true; input.select(); }
+  const input = box.querySelector('input'), labels = [...box.querySelectorAll('[data-i18n]')];
+  if (navigator.share && matchMedia('(max-width:560px)').matches) {
+    try { await navigator.share({ title: document.querySelector('h1').textContent, url: input.value }); return; }
+    catch (error) { if (error.name === 'AbortError') return; } // closed by the visitor; any other failure falls back to copying
+  }
+  try {
+    await navigator.clipboard.writeText(input.value);
+    box.classList.add('done'); labels.forEach(label => { label.textContent = '✓ ' + copy.copied; });
+    setTimeout(() => { box.classList.remove('done'); labels.forEach(label => { label.textContent = copy[label.dataset.i18n]; }); }, 2000);
+  } catch { box.open = true; input.select(); }
+}));
+// One explanation at a time next to each other, also where the name attribute of details is unknown.
+document.querySelectorAll('.own-actions details').forEach(box => box.addEventListener('toggle', () => {
+  if (box.open) box.parentElement.querySelectorAll('details').forEach(other => { if (other !== box) other.open = false; });
 }));
 // Host drawer. Without JavaScript the same controls sit in the page below the board.
 const drawer = document.getElementById('manage-drawer');

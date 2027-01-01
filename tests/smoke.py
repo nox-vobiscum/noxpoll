@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -307,6 +308,7 @@ if __name__ == '__main__':
             assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
             assert 'id="back-link"' in legal
             footer=re.search(r'<footer class="tbx">.*?</footer>',legal,re.S).group(0)
+            assert re.search(r'© (\d{4})</span>',footer).group(1)==datetime.now(ZoneInfo('Europe/Vienna')).strftime('%Y')
             assert f'href="/?page=imprint&amp;lang={lang}"' in footer and f'href="/?page=privacy&amp;lang={lang}"' in footer
             assert 'easyTimer' not in re.search(r'<main.*?</main>',legal,re.S).group(0), 'Legal texts are adapted to NoxPoll'
         about_de,_=get(client(),'/?page=about&lang=de')
@@ -434,7 +436,7 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?saved=1&amp;lang=en"' in page
         assert_contains(page, '<p class="visibility-notice" data-i18n="visibilityNotice">')
         assert_contains(page, 'Name, Antworten und Kommentar sehen alle mit dem (weiterleitbaren) Teilnahme-Link.</p>')
-        assert page.index('visibility-notice') < page.index('<form method="post" id="vote-form">', page.index('visibility-notice'))
+        assert page.index('id="save-button"') < page.index('visibility-notice') < page.index('id="results-title"'), 'The notice closes the voting card'
         assert_contains(page, '<th scope="col" data-i18n="participants">Teilnehmende</th>')
         first_date_header = re.search(r'<th scope="col" data-short-date="2030-06-05"(?: class="win")?>Mi, 5\. Jun</th>', page)
         second_date_header = re.search(r'<th scope="col" data-short-date="2030-06-07"(?: class="win")?>Fr, 7\. Jun</th>', page)

@@ -144,7 +144,6 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .segmented{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
 .segmented button{border:0;background:transparent;color:var(--text);font-weight:650}
 .segmented button+button{border-left:1px solid var(--border)}.segmented button[aria-pressed="true"]{background:var(--selected);color:var(--accent)}
-.visibility-notice{flex:0 1 540px;color:var(--muted)}
 
 .name-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
 .name-row input{flex:1;max-width:300px;min-width:150px;border:2px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--text);padding:3px 10px}
@@ -213,7 +212,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 .poll-tools{position:relative;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;gap:6px}
 .created-state{align-self:center;font-size:.8rem;font-weight:700;color:var(--accent)}
 .copy-link summary{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:.78rem;font-weight:650;list-style:none;cursor:pointer}
-.copy-link summary::-webkit-details-marker{display:none}
+.copy-link summary::-webkit-details-marker{display:none}.copy-link svg{display:none;width:20px;height:20px}.copy-link .share-label{display:none}
 .copy-link summary:hover{border-color:var(--accent);background:var(--selected)}
 .copy-link.main-action summary{border-color:var(--accent);color:var(--accent)}
 .copy-link input{display:block;width:min(320px,80vw);margin-top:4px;min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:2px 8px;font-size:.76rem}
@@ -304,7 +303,7 @@ footer{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap
 /* Low desktop windows (for example 1366x650): tighter, so a ten-date poll fits including the save button. */
 @media(min-width:1000px) and (max-height:700px) and (not (pointer:coarse)){
 
-.visibility-notice,.saved-note{margin-bottom:2px;line-height:1.25}
+.saved-note{margin-bottom:2px;line-height:1.25}
 
 .vote-footer input{flex-basis:150px}
 }
@@ -343,8 +342,13 @@ body:has(.board) .header{--header-max:1320px}
 .own-code input{width:10.5ch;min-height:32px;padding:0;border:0;background:none;color:var(--text);font:700 1rem ui-monospace,Consolas,monospace;letter-spacing:.05em}
 .own-code.fresh input{font-size:1.2rem}
 .own-code .copy-btn{min-height:32px;padding:2px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:.76rem;font-weight:650}
-.own-code p{margin:6px 0 0;line-height:1.4}.own-code details{color:var(--muted);font-size:.78rem}.own-code details p{margin:2px 0 4px;color:var(--text)}
-.own-code details summary{min-height:28px;align-content:center;cursor:pointer}
+.own-code p{margin:6px 0 0;line-height:1.4}
+.card-head .saved-note{margin:0;font-size:.82rem;color:var(--accent)}.code-why{margin-top:calc(var(--u)*2)}.code-why summary{min-height:32px;align-content:center;cursor:pointer;color:var(--muted)}
+/* Two short explanations side by side. An opened one uses the full width below both headings, so nothing jumps. */
+.own-actions{margin-top:calc(var(--u)*2);font-size:.84rem;color:var(--muted)}
+.own-actions summary{min-height:32px;align-content:center;cursor:pointer}.own-actions p{margin:2px 0 8px;color:var(--text);line-height:1.5}
+.own-actions.pair{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:10px;align-items:start}
+.own-actions.pair>details>:not(summary){width:calc(220% + 10px)}.own-actions.pair>.withdraw>:not(summary){width:calc(183.333% + 10px);margin-left:calc(-83.333% - 10px)}
 .enter-code{font-size:.8rem}.enter-code[open]{flex-basis:100%}
 .enter-code summary{display:inline-flex;align-items:center;gap:7px;padding:0 12px;border:1px solid var(--accent);border-radius:8px;background:var(--selected);color:var(--accent);font-weight:700;list-style:none}
 .enter-code summary::-webkit-details-marker{display:none}.enter-code summary::after{content:"▾"}.enter-code[open] summary::after{content:"▴"}
@@ -357,23 +361,24 @@ body:has(.board) .header{--header-max:1320px}
 .code-dialog button{width:100%;min-height:44px;margin:0}
 .code-dialog p:not(.saved-note){margin:14px 0;font-size:.88rem;line-height:1.5}
 .enter-code>div{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-.name-row .enter-code input{flex:0 1 170px;width:auto;min-width:0;min-height:40px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:700 1rem ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.enter-code input{flex:0 1 170px;width:auto;min-width:0;min-height:40px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:700 1rem ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.enter-code input::placeholder{color:var(--muted);font-weight:400;opacity:1}
 .enter-code .secondary,.withdraw .secondary{min-height:40px;padding-block:4px}
-.withdraw{margin-top:8px;font-size:.78rem;color:var(--muted)}.withdraw[open] p{margin:4px 0 8px;color:var(--text);line-height:1.4}
 .withdraw .secondary{border-color:var(--error);color:var(--error)}
 .withdrawn-note{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
-@media(pointer:coarse){.own-code details summary,.enter-code summary,.withdraw summary,.own-code .copy-btn,.enter-code .secondary,.name-row .enter-code input,.withdraw .secondary{min-height:44px}}
+@media(pointer:coarse){.own-actions summary,.code-why summary,.enter-code summary,.own-code .copy-btn,.enter-code .secondary,.enter-code input,.withdraw .secondary{min-height:44px}}
 
 /* Spacing of the poll and create pages. --u is one step of the grid, --row a date row, --cell an answer button.
    Windows decide how much air there is: low desktop windows get less, phones get the tallest rows. */
 :root{--u:5px;--row:54px;--cell:40px}
 /* Shared: text that was too small, and the same distance between equal things */
-.visibility-notice,.saved-note{font-size:.8rem;line-height:1.5}
+.saved-note{font-size:.8rem;line-height:1.5}
+.visibility-notice{margin:calc(var(--u)*4) 0 0;font-size:.74rem;line-height:1.5}
 .meta{gap:calc(var(--u)*1) calc(var(--u)*5);font-size:.86rem}
 .segmented button{min-height:38px;padding:0 calc(var(--u)*3.5);font-size:.82rem}
 .poll-retention{margin:calc(var(--u)*2) 0 calc(var(--u)*6);line-height:1.6}
 .comments p{line-height:1.5}
-.own-code,.withdraw{font-size:.84rem}
+.own-code{font-size:.84rem}
 .own-code.fresh{padding:calc(var(--u)*4) calc(var(--u)*5);border-radius:12px}
 .own-code-row{gap:calc(var(--u)*2) calc(var(--u)*3)}
 .own-code .copy-btn{min-height:38px;padding:4px 14px;font-size:.82rem}
@@ -385,14 +390,14 @@ body:has(.board) .header{--header-max:1320px}
 .poll-tools .copy-link summary,.created-hint{min-height:40px;padding-inline:16px;font-size:.84rem}
 .board{gap:calc(var(--u)*7)}.board>.surface{padding:calc(var(--u)*6) calc(var(--u)*7)}
 .card-head{margin-bottom:calc(var(--u)*4);gap:calc(var(--u)*3)}.create h2,.card-head h2{font-size:1.15rem}
-.visibility-notice{margin-bottom:calc(var(--u)*4)}.saved-note{margin-bottom:calc(var(--u)*3)}.own-code.fresh{margin-bottom:calc(var(--u)*5)}
+.saved-note{margin-bottom:calc(var(--u)*3)}.own-code.fresh{margin-bottom:calc(var(--u)*5)}
 .name-row{margin-bottom:calc(var(--u)*5);gap:calc(var(--u)*3)}.name-row>input{min-height:44px;padding:6px 14px}.enter-code summary{min-height:40px;padding-inline:16px;font-size:.84rem}
 .answer-head>div{padding:6px 10px;gap:6px}.answer-head>div span{width:50px;font-size:.68rem;letter-spacing:-.01em;overflow:visible}
 .vote-row,.vote-row:is(fieldset){min-height:var(--row);grid-template-columns:104px minmax(30px,1fr) 44px auto;gap:calc(var(--u)*3.5);padding-left:calc(var(--u)*2.5)}
 .row-date,.count{font-size:.9rem}.bar{height:10px;gap:2px}
 .answers{gap:6px;padding:4px 10px;min-height:calc(var(--row) - 1px)}.answer{width:50px}.answer>span{height:var(--cell);border-radius:8px}
 .vote-footer{padding-top:calc(var(--u)*5);margin-top:0;gap:calc(var(--u)*3)}.vote-footer input,.vote-footer .primary,.fill-no{min-height:44px;font-size:.9rem}.vote-footer input{padding-inline:14px}.vote-footer .primary{padding-inline:20px}
-.own-code:not(.fresh){margin-top:calc(var(--u)*5);padding-top:calc(var(--u)*4);border-top:1px solid var(--border)}.withdraw{margin-top:calc(var(--u)*2)}
+.own-code:not(.fresh){margin-top:calc(var(--u)*5);padding-top:calc(var(--u)*4);border-top:1px solid var(--border)}
 .results-matrix{font-size:.84rem;border-spacing:6px 0}.results-matrix tbody th button{font-size:.84rem}
 .results-matrix th,.results-matrix td,.results-matrix td.win{padding-block:calc(var(--u)*.75)}.results-matrix thead th{padding-block:6px}.results-matrix th:first-child{padding-left:4px}.tile{line-height:calc(var(--cell) - 6px);border-radius:6px}
 .results-matrix tbody tr:last-child td.win{padding-bottom:calc(var(--u)*.75 + 1px)}
@@ -408,7 +413,7 @@ body:has(.board) .header{--header-max:1320px}
 @media(min-width:1000px) and (max-height:700px){
 :root{--u:3.5px;--row:38px;--cell:30px}
 .board>.surface{padding-block:calc(var(--u)*4)}.card-head{margin-bottom:calc(var(--u)*3)}.poll-heading h1{font-size:1.6rem}.poll-heading p{margin-top:4px}.main.wide:has(.board){padding-top:calc(var(--u)*4)}
-.name-row>input,.vote-footer input,.vote-footer .primary,.fill-no{min-height:38px}.enter-code summary{min-height:36px}.segmented button{min-height:34px}.vote-footer{padding-top:calc(var(--u)*4)}.visibility-notice{margin-bottom:calc(var(--u)*3)}.name-row{margin-bottom:calc(var(--u)*4)}
+.name-row>input,.vote-footer input,.vote-footer .primary,.fill-no{min-height:38px}.enter-code summary{min-height:36px}.segmented button{min-height:34px}.vote-footer{padding-top:calc(var(--u)*4)}.name-row{margin-bottom:calc(var(--u)*4)}
 }
 /* Create page, desktop */
 @media(min-width:760px){
@@ -436,20 +441,20 @@ body:has(.board) .header{--header-max:1320px}
 .manage-state .secondary,.delete-poll .secondary{min-height:42px;padding-inline:18px;font-size:.88rem}
 /* Phones */
 @media(max-width:560px){
-:root{--row:86px;--cell:48px}
+:root{--row:74px;--cell:44px}
 .main.wide{width:min(100% - 28px,1320px);padding-top:calc(var(--u)*6);padding-bottom:calc(var(--u)*10)}
 .poll-heading{margin-bottom:calc(var(--u)*6);row-gap:calc(var(--u)*4)}.poll-title-row{row-gap:calc(var(--u)*3)}.poll-heading p{margin-top:calc(var(--u)*3);line-height:1.5}
 .board{gap:calc(var(--u)*6)}.board>.surface{padding:calc(var(--u)*6) calc(var(--u)*4)}
 .card-head{margin-bottom:calc(var(--u)*5);row-gap:calc(var(--u)*4)}.card-head h2{font-size:1.2rem}
 .segmented{width:100%}.segmented button{flex:1 1 auto;min-height:44px;padding-inline:6px}
-.visibility-notice{margin-bottom:calc(var(--u)*5)}.saved-note{margin-bottom:calc(var(--u)*3)}.own-code.fresh{margin-bottom:calc(var(--u)*5)}
-.name-row{margin-bottom:calc(var(--u)*7);gap:calc(var(--u)*3)}.name-row>input{max-width:none;flex:1 1 100%;min-height:48px;padding-inline:14px}
+.saved-note{margin-bottom:calc(var(--u)*3)}.own-code.fresh{margin-bottom:calc(var(--u)*5)}
+.name-row{margin-bottom:calc(var(--u)*5);gap:calc(var(--u)*3)}.name-row>input{max-width:none;flex:1 1 100%;min-height:48px;padding-inline:14px}
 .vote-row,.vote-row:is(fieldset){min-height:var(--row);gap:calc(var(--u)*1.5) calc(var(--u)*2);padding-left:calc(var(--u)*2)}
 .row-date,.count{font-size:.9rem}.bar{height:10px;gap:2px;margin-top:4px}
-.vote-row .answers{padding:calc(var(--u)*2.5) 6px;min-height:calc(var(--row) - 1px)}.answers{gap:4px}.answer,.answer-head>div span{width:42px}.answer>span{height:var(--cell);border-radius:9px}
+.vote-row .answers{padding:calc(var(--u)*2) 6px;min-height:calc(var(--row) - 1px)}.answers{gap:4px}.answer,.answer-head>div span{width:42px}.answer>span{height:var(--cell);border-radius:9px}
 .answer-head>div{padding:6px;gap:4px}.answer-head>div span{font-size:.59rem;letter-spacing:-.03em;overflow:visible}.answer-head>b{font-size:.82rem}
 .vote-footer{padding-top:calc(var(--u)*6);margin-top:0;gap:calc(var(--u)*4)}.vote-footer input{flex:1 1 100%;min-height:48px;padding-inline:14px;font-size:1rem}.vote-footer .primary{flex:1 1 auto;min-height:50px;font-size:1rem}.fill-no{flex:1 1 100%;min-height:46px;font-size:.88rem}
-.own-code:not(.fresh){margin-top:calc(var(--u)*6);padding-top:calc(var(--u)*5);border-top:1px solid var(--border)}.withdraw{margin-top:calc(var(--u)*2)}
+.own-code:not(.fresh){margin-top:calc(var(--u)*6);padding-top:calc(var(--u)*5);border-top:1px solid var(--border)}
 .results-matrix{font-size:.84rem}.results-matrix th,.results-matrix td,.results-matrix td.win{padding-block:calc(var(--u)*1.25)}.results-matrix thead th{padding-block:8px}.tile{line-height:28px;border-radius:6px}.results-matrix tbody tr:last-child td.win{padding-bottom:8px}
 .comments{margin-top:calc(var(--u)*6);padding-top:calc(var(--u)*2);font-size:.9rem}.comments p{margin-top:calc(var(--u)*3);padding:calc(var(--u)*3) calc(var(--u)*4);border-radius:10px}.comments b{font-size:.82rem;margin-bottom:3px}
 .poll-retention{padding-inline:12px}
@@ -464,6 +469,17 @@ body:has(.board) .header{--header-max:1320px}
 @media(max-width:360px){.enter-code summary{min-height:44px;padding-inline:8px;font-size:.78rem;white-space:nowrap}.board>.surface{padding-inline:12px}.answers{gap:3px}.answer-head>div{gap:3px}.answer,.answer-head>div span{width:33px}.answer-head>div span{font-size:.5rem}.segmented button{font-size:.76rem}.with-online .answer,.with-online .answer-head>div span{width:30px}.with-online .answers,.with-online .answer-head>div{gap:2px;padding-inline:3px}.with-online .answer-head>div span{font-size:.45rem}.with-online .row-date,.with-online .count{font-size:.76rem}.with-online .answer-head>b{font-size:.72rem}}
 @media(max-width:340px){.board .answer,.board .answer-head>div span{width:28px}.board .answers,.board .answer-head>div{gap:2px;padding-inline:3px}.board .row-date,.board .count{font-size:.7rem;letter-spacing:-.02em}.board .vote-row{column-gap:4px;padding-left:4px}.board .answer-head>div span{font-size:.43rem}}
 
+/* Smaller desktops: name and view, heading and code entry still share a line. */
+@media(min-width:1000px) and (max-width:1279px){.segmented button{padding-inline:9px;font-size:.8rem}.enter-code summary{padding-inline:10px;font-size:.78rem}.name-row>input{min-width:140px}}
+/* Phones: sharing is an icon beside the title, and the code has its copy button next to it. */
+@media(max-width:560px){
+.poll-heading{position:relative}.poll-tools{display:contents}.poll-title-row h1{display:flex;align-items:center;min-height:44px;padding-right:56px}
+.copy-link{position:absolute;top:0;right:0;z-index:1}.copy-link summary{justify-content:center;width:44px;min-height:44px;padding:0;margin-left:auto}.copy-link svg{display:block}.copy-link .copy-label{display:none}.copy-link .share-label{display:block}
+.card-head .saved-note{flex-basis:100%}
+.copy-link.done summary{background:var(--accent);color:var(--on-accent)}
+.own-code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.own-code-row label,.own-code-row input{grid-column:1}.own-code-row .copy-btn{grid-column:2;grid-row:1/3}.own-code-row input{font-size:1.2rem}.own-code-row label{white-space:nowrap}.own-code.fresh{padding-inline:14px}
+.own-actions.pair{font-size:.78rem}
+}
 /* Result field: one favourite in three lines, everything else behind the chevron. */
 .verdict{padding:0;text-align:center;margin-bottom:calc(var(--u)*6)}
 .verdict.draft{border-style:dashed;border-width:2px}.verdict.draft .verdict-fold{margin:-1px}
@@ -489,7 +505,7 @@ body:has(.board) .header{--header-max:1320px}
 .verdict-fold summary{justify-items:start;padding:calc(var(--u)*4) 58px calc(var(--u)*4) 16px;text-align:left}.verdict-chevron{right:12px}.verdict-headline strong{font-size:1.25rem}
 .verdict-dots,.dots{justify-content:flex-start}.verdict-details{margin-inline:16px;text-align:left}
 .verdict-details ul{display:grid;grid-template-columns:1fr 1fr}.verdict-details li{display:flex;flex-wrap:wrap;justify-content:space-between}
-#vote-form .segmented{margin-bottom:calc(var(--u)*5)}
+#vote-form .segmented{margin-top:calc(var(--u)*3)}
 }
 @media(max-width:360px){.verdict-headline strong{font-size:1.15rem}.verdict-fold .verdict-note{letter-spacing:.06em;font-size:.68rem}.verdict-dots{gap:6px 8px}.dots{gap:2px}.verdict-equal{font-size:.7rem;padding-inline:7px}}
 /* Touch on larger screens keeps finger-sized targets. */

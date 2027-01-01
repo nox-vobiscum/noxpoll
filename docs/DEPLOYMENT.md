@@ -1,8 +1,16 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2026-12-31).** Production was released from `969e11ce60b7d2ad032f8cee8a429c738b6cea19`; staging was updated from candidate `3b9f410` with the same tree. This includes the participant code, the link preview, the redesign, the shared Toolbox footer and landing page top, the rewritten information pages and localized error messages. Public-pilot release gates remain open.
+**Current checkpoint (2027-01-01).** Production was released from `94f198b6290cc5fa410e14aa120399d24efe963a`; the staging upload of candidate `55e13b0` (same tree) was started, its result was not read here. This includes the airy layout with one favourite, the participant code, the link preview, the redesign, the shared Toolbox footer and landing page top, the rewritten information pages and localized error messages. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## Airy layout and one favourite — 2027-01-01
+
+- [PR #41](https://github.com/nox-vobiscum/noxpoll/pull/41), merge commit `94f198b`. Changed runtime files: `public/index.php`, `app.js`, `poll.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.
+- The Product Owner chose the "Großzügig" variant from an interactive preview and released the step for deployment. Staging upload from the one-time branch `ops/noxpoll-airy-layout-staging`.
+- The first production attempt never started: the pull request had not been created, so there was no merge SHA and GitHub rejected the dispatch. Production stayed on `969e11c` until the second attempt.
+- The Product Owner confirmed the second run as finished. The run logs were not read here, and the final position of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` was not confirmed separately.
+- Rollback target, subject to separate Owner authorization: `969e11c`.
 
 ## Link preview — 2026-12-31
 
