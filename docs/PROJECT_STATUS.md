@@ -2,9 +2,9 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
-## MariaDB storage (in preparation)
+## MariaDB storage (2027-01-01)
 
-**State 2027-01-01:** staging runs on MariaDB (steps 1 and 2 of 4; restore test waived by the Product Owner); production still uses `polls.json`. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. `polls.json` stays in use until `database.conf` is uploaded; [the procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the open checks.
+**State 2027-01-01:** staging and production run on MariaDB (steps 1 to 3 of 4; restore test waived by the Product Owner). Step 4 from mid-January 2027: remove the file storage code and delete `polls.json.before-database` on both servers. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. [The procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the records of both switches.
 
 **Local measurement** (one computer, not the host): with 2,000 stored polls and 242,000 answers, reading a poll took 1.5 to 2.5 ms and saving an answer 2 to 5 ms, about the same as with 200 polls. The limit of 200 polls is unchanged; raising it is part of NP-230.
 

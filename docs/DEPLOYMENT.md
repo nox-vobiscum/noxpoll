@@ -81,7 +81,7 @@ The redesign needed no data migration: the new poll and answer fields are option
 
 ## Moving polls to MariaDB (STORAGE-001)
 
-**State 2027-01-01:** staging runs on MariaDB, production still on `polls.json`. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
+**State 2027-01-01:** staging and production run on MariaDB. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
 
 | Part | Place |
 | --- | --- |
@@ -107,6 +107,10 @@ The redesign needed no data migration: the new poll and answer fields are option
 **Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8 and in GitHub Actions on 10.11; the release workflow repeats them before every production upload.
 
 **Staging switch, 2027-01-01.** The code was uploaded first with the file still in use (`ops/noxpoll-mariadb-code-staging`, candidate `1b0e535`; run reported as successful by the Product Owner). The Product Owner then created the database in the staging account (MariaDB 10.11.20, access from `localhost`) and followed the steps above: 5 polls, 13 dates, 10 people and 28 answers converted. A poll created during maintenance appeared in the table `polls`. The Product Owner confirmed the remaining checks: an imported poll with its answers, a change by participant code, and access after maintenance ended.
+
+**Production switch, 2027-01-01.** Code released first with the file still in use ([PR #44](https://github.com/nox-vobiscum/noxpoll/pull/44), merge commit `d7a6ee8`, [run 53209544821](https://github.com/nox-vobiscum/noxpoll/actions/runs/53209544821), upload step successful). The Product Owner then followed the steps above with a separate database: 3 polls, 16 dates, 7 people and 51 answers converted. A poll created during maintenance appeared in the production database. After maintenance ended, the Product Owner confirmed normal operation and access to a real, imported poll.
+
+**Lesson.** The check link did not work at first, because the uploaded `maintenance` was not the one that belonged to the link; uploading the files again solved it. A matching key redirects to `/`. If `?maintenance=…` stays in the address bar, the key on the server is missing or different. Check this before looking for database problems.
 
 **Restore test waived.** A restore of all tables from the provider's backup was planned before production. The Product Owner knowingly released the production switch without it on 2027-01-01, based on successful restores at the same provider in other projects. At the switch itself the renamed `polls.json.before-database` remains as a complete copy.
 
