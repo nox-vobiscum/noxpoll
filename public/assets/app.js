@@ -244,6 +244,7 @@ function targetKeys() {
   document.querySelectorAll('[data-i18n-attr]').forEach(el => el.dataset.i18nAttr.split(';').forEach(pair => keys.add(pair.split(':')[1])));
   document.querySelectorAll('[data-date-suffix]').forEach(el => keys.add(el.dataset.dateSuffix));
   if (root.dataset.titleKey) keys.add(root.dataset.titleKey);
+  keys.add(root.dataset.descriptionKey);
   return keys;
 }
 function validate(payload, target) {
@@ -292,6 +293,7 @@ function applyLanguage(dict, target) {
   document.querySelectorAll('[data-lang-href]').forEach(el => el.setAttribute('href', withLanguage(el.getAttribute('href'), target)));
   languageLinks.forEach(link => { const active = link.dataset.languageOption === target; link.classList.toggle('active', active); if (active) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
   if (root.dataset.titleKey) document.title = root.dataset.titlePrefix + dict[root.dataset.titleKey];
+  document.querySelector('meta[name="description"]').content = dict[root.dataset.descriptionKey];
   root.lang = target; document.body.dataset.lang = target; lang = target; copy = dict;
   const url = new URL(location.href); url.searchParams.set('lang', target);
   history.replaceState(history.state, '', url.pathname + url.search + url.hash);
