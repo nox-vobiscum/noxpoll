@@ -4,6 +4,13 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Tighter voting card — 2027-01-01
+
+- [PR #42](https://github.com/nox-vobiscum/noxpoll/pull/42), merge commit `3a034c4`. Changed runtime files: `public/index.php`, `app.js`, `poll.js` and `styles.css`. No stored data changed, no migration.
+- Staging in two steps from the one-time branches `ops/noxpoll-phone-finetuning-staging` (accepted by the Product Owner) and `ops/noxpoll-code-sample-staging` (neutral sample code, automatic footer year). The Product Owner released the second step for staging and production together.
+- The Product Owner confirmed the production release as finished. The run logs were not read here, and the final position of `NOXPOLL_PRODUCTION_DEPLOY_ENABLED` was not confirmed separately.
+- Rollback target, subject to separate Owner authorization: `94f198b`.
+
 ## Airy layout and one favourite — 2027-01-01
 
 - [PR #41](https://github.com/nox-vobiscum/noxpoll/pull/41), merge commit `94f198b`. Changed runtime files: `public/index.php`, `app.js`, `poll.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.
