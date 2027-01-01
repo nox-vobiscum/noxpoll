@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -307,6 +308,7 @@ if __name__ == '__main__':
             assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
             assert 'id="back-link"' in legal
             footer=re.search(r'<footer class="tbx">.*?</footer>',legal,re.S).group(0)
+            assert re.search(r'© (\d{4})</span>',footer).group(1)==datetime.now(ZoneInfo('Europe/Vienna')).strftime('%Y')
             assert f'href="/?page=imprint&amp;lang={lang}"' in footer and f'href="/?page=privacy&amp;lang={lang}"' in footer
             assert 'easyTimer' not in re.search(r'<main.*?</main>',legal,re.S).group(0), 'Legal texts are adapted to NoxPoll'
         about_de,_=get(client(),'/?page=about&lang=de')

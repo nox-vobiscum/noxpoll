@@ -128,6 +128,8 @@ try {
 
     await open(`/p/${id}?lang=de`, 390);
     assert.equal(await evaluate("document.querySelector('.enter-code').open"), false);
+    assert.deepEqual(await evaluate("(()=>{const i=document.querySelector('.enter-code input[name=code]');return [i.placeholder,i.value,getComputedStyle(i,'::placeholder').fontWeight]})()"),
+        ['XXXX-YYYY', '', '400'], 'the sample must not look like a filled-in code');
     const order = () => evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return y('#name')<y('#views')&&y('#views')<y('.answer-head')})()");
     assert.equal(await order(), true, 'phones: name, view, dates');
     await viewport(1366, 800);
