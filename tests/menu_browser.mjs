@@ -334,12 +334,12 @@ try {
     }
     await cdp('Network.clearBrowserCookies');
     await open(`${openPoll}?lang=de`);
-    const headline = () => evaluate("document.querySelector('.verdict-headline').textContent");
+    const headline = () => evaluate("document.querySelector('.verdict-details p').textContent");
     // The visitor answers only the second date, so the first one has two acceptances and one open answer.
     await evaluate("document.querySelectorAll('.vote-row')[1].querySelector('.answer.no input').click()");
     assert.match(await headline(), /2 von 3 zugesagt\. 1 offen\./);
     assert.doesNotMatch(await headline(), /Alle|Nein/);
-    assert.match(await evaluate("document.querySelector('.verdict-sub').textContent"), /2\/3(?!,)/);
+    assert.match(await evaluate("document.querySelector('.verdict-details ul').textContent"), /2\/3(?!,)/);
     assert.match(await evaluate("document.querySelector('.visibility-notice').textContent"), /Kommentar sehen alle mit dem \(weiterleitbaren\) Teilnahme-Link/);
     await openMenu();
     await evaluate("document.querySelector('[data-language-option=en]').click()");
@@ -375,9 +375,30 @@ try {
     assert.match(await headline(), /1 von 3 zugesagt\. 1 offen\./);
     pass('A "No" is never counted as an open answer, saved or in the preview');
 
+    // A tie names one favourite, the earliest, and says how many are equally good. Both dates of this poll have two acceptances.
+    await open(`${openPoll}?lang=de`);
+    await evaluate('sessionStorage.clear()'); // no draft from above
+    await open(`${openPoll}?lang=de`);
+    const result = () => evaluate("(()=>{const d=document.querySelector('.verdict-fold');return {open:d.open,favourite:d.querySelector('.verdict-headline').textContent,equal:d.querySelector('.verdict-equal')?.textContent??null,rest:d.querySelectorAll('li.equal').length,best:document.querySelectorAll('.vote-row.best').length,win:document.querySelectorAll('thead th.win').length}})()");
+    const rendered = await result();
+    assert.deepEqual([rendered.open, rendered.equal, rendered.rest, rendered.best, rendered.win], [false, '+1 gleichauf', 1, 1, 1]);
+    assert.equal(await evaluate("document.querySelector('.vote-row.best')===document.querySelector('.vote-row')"), true, 'the earliest date is the favourite');
+    const plain = value => value.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const fromServer = await evaluate("fetch(location.href).then(r=>r.text()).then(t=>new DOMParser().parseFromString(t,'text/html').querySelector('#verdict').innerHTML)");
+    assert.equal(plain(fromServer), plain(await evaluate("document.querySelector('#verdict').innerHTML")), 'server and browser render the same result');
+    await evaluate("document.querySelector('.verdict-fold summary').focus()");
+    await key('Enter', 'Enter', 13, '\r');
+    await wait("document.querySelector('.verdict-fold').open", 'Enter opens the details');
+    await delay(100);
+    await evaluate("document.querySelectorAll('.vote-row')[0].querySelector('.answer.no input').click()");
+    const answered = await result();
+    assert.deepEqual([answered.open, answered.equal], [true, null], 'the details stay open while answering and the tie is gone');
+    assert.notEqual(answered.favourite, rendered.favourite);
+    pass('A tie shows the earliest favourite, the number of equal dates and the rest on request; server and browser agree');
+
     // Participants get no attendance filter.
     await open(`${openPoll}?lang=de`);
-    assert.equal(await evaluate("document.querySelectorAll('#required-toggle, #required-chips, #must-hint, #matrix button').length"), 0, 'no attendance filter for participants');
+    assert.equal(await evaluate("document.querySelectorAll('#must-hint, #matrix button').length"), 0, 'no attendance filter for participants');
     // The host's filter changes the favourite, open and closed, without storing anything.
     await open('/?lang=de');
     await evaluate("sessionStorage.removeItem('noxpoll-draft')");
@@ -419,8 +440,7 @@ try {
     // The host of the first poll, for keyboard focus in the filter.
     await open(`${openHost}&lang=en`);
     await evaluate("document.querySelector('#menu').hidden || document.querySelector('#menu-button').click()");
-    await evaluate("document.querySelector('#required-toggle').click()");
-    for (const [list, activation] of [['#required-chips', ['Enter', 'Enter', 13, '\r']], ['#matrix', [' ', 'Space', 32, ' ']]]) {
+    for (const [list, activation] of [['#matrix', ['Enter', 'Enter', 13, '\r']], ['#matrix', [' ', 'Space', 32, ' ']]]) {
         const selector = `${list} button[data-voter="1"]`;
         await evaluate(`document.querySelector('${selector}').focus()`);
         for (const pressed of ['true', 'false']) {
@@ -435,7 +455,7 @@ try {
         await evaluate(`document.querySelector('${list} button[data-voter="0"]').click()`);
         await delay(400);
     }
-    pass('Toggling required attendance keeps the focus on that person, from the chips and from the table, and Tab continues from there');
+    pass('Toggling required attendance keeps the focus on that person, with Enter and with Space, and Tab continues from there');
 
     // Leaving the poll page keeps unsaved input, and the start page offers the way back.
     await cdp('Network.clearBrowserCookies');

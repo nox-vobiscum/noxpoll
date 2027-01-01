@@ -39,6 +39,11 @@ HTML,
 <div>
 <p>„Wenn nötig“ heißt: Der Tag passt dir nicht gut, du könntest aber. „Online“ heißt: Du kannst teilnehmen, aber nicht vor Ort. Beides gibt es nur, wenn die Umfrage es zulässt.</p></div>
 </details>
+<details><summary>Was bedeuten die Punkte beim Ergebnis?</summary>
+<div>
+<p>Jeder Punkt ist eine Person. Grün: kann. Gelb: wenn nötig. Roter Ring: kann nicht. Blauer Ring: nur online. Gelber Ring: wenn nötig, nur online. Wer zu diesem Tag noch nichts angegeben hat, bekommt keinen Punkt.</p>
+<p>Oben steht immer nur ein Favorit. Sind mehrere Tage gleich gut, ist es der früheste, und daneben steht zum Beispiel „+2 gleichauf“. Ein Klick auf das Ergebnis zeigt alle anderen Tage.</p></div>
+</details>
 <details><summary>Kann ich meine Antwort ändern?</summary>
 <div>
 <p>Ja, solange die Umfrage offen ist. Öffne einfach wieder den Teilnahme-Link. Im selben Browser erkennt dich NoxPoll von selbst.</p>
@@ -198,6 +203,11 @@ HTML,
 <details><summary>What do “If needed” and “Online” mean?</summary>
 <div>
 <p>“If needed” means: the day does not suit you well, but you could make it. “Online” means: you can take part, but not on site. Both only appear if the poll allows them.</p></div>
+</details>
+<details><summary>What do the dots in the result mean?</summary>
+<div>
+<p>Each dot is one person. Green: can. Yellow: if needed. Red ring: cannot. Blue ring: online only. Yellow ring: if needed, online only. Anyone who has not answered for this day yet gets no dot.</p>
+<p>The top always shows one favourite only. If several days are equally good, it is the earliest one, with a note such as “+2 equally good” next to it. Click the result to see all other days.</p></div>
 </details>
 <details><summary>Can I change my answer?</summary>
 <div>

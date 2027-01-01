@@ -164,7 +164,7 @@ try {
         await open(`${pollPath}?lang=de`);
         await evaluate(`(() => { document.querySelector('#name').value = ${JSON.stringify(name)}; document.querySelectorAll('.vote-row').forEach((row, i) => row.querySelector(i ? '.answer.no input' : '.answer.yes input').click()); })()`);
         await evaluate("document.querySelector('#vote-form .primary').click()");
-        await wait("location.search.includes('saved=1')");
+        await wait("location.search.includes('saved=1')&&document.readyState==='complete'"); // the page drops the sent draft while loading
         await cdp('Network.clearBrowserCookies');
     };
     await cdp('Network.enable');

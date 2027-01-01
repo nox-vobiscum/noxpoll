@@ -27,7 +27,7 @@ The two current mockups are static, self-contained snapshots generated from the 
 
 ## Desktop target
 
-With up to 10 dates, a location, a one-line description, 12 responses and 2 comments, the whole voting card including the save button is visible in a 1366×650 viewport without scrolling; only the page footer lies below. Longer titles or descriptions may need scrolling; the hero may push the create page further. More than 10 dates may scroll. No horizontal page scrolling from 320 px upwards.
+Room to breathe comes before fitting everything on one screen (PO decision 2027-01-01, replaces the earlier target of ten dates in 1366×650). A poll with five dates still shows its save button without scrolling in a 1536×800 window; longer polls and lower windows scroll. No horizontal page scrolling from 320 px upwards.
 
 ## Create page
 
@@ -43,15 +43,20 @@ With up to 10 dates, a location, a one-line description, 12 responses and 2 comm
 
 ### Result field (top)
 
-Tinted field, no coloured side bar. Green if a favourite has no "No", very soft amber otherwise. Shows the favourite date(s), "All N can" or "N of M can", how many of them online only, one dot per person, the next best dates, and "N comments to consider". Equal favourites are all named, never silently picked.
+Tinted field, no coloured side bar. Green if the favourite has no "No", very soft amber otherwise. Three lines: "In the lead · N answers", the favourite date, one dot per person. The dots stand alone; the FAQ explains them and screen readers get the sentence.
 
-Open answers are shown apart from "No": while anyone included has not answered, the field says "N of M confirmed" and "K open" instead of "All N can". The next best dates count all included people and name their open answers. Equal favourites with different numbers say "At least N of M confirmed, up to K open".
+**One favourite only** (PO decision 2027-01-01): on a tie it is the earliest date, and "+N equally good" next to the dots says that it is not the only one. Few answers on many dates otherwise named most of the poll as favourites. The list, the calendar and the table mark the same single date.
+
+The whole field is the button; a chevron shows it. Opened, it says "All N can" or "N of M can", how many of them online only, who cannot, "N comments to consider" on its own line, and all other dates in ranking order, equally good ones outlined. It starts closed and stays open while answering.
+
+Open answers are shown apart from "No": while anyone included has not answered, the details say "N of M confirmed" and "K open" instead of "All N can". The other dates count all included people and name their open answers.
 
 The field follows the visitor's selection **immediately**. While unsaved it has a dashed border and says so.
 
 ### "Vote now" card (left)
 
-- The name field sits at the top, prefilled when this browser already voted (editable). Next to it, for the host only: "Who has to attend?" (chips, with chevron).
+- The name field sits at the top, prefilled when this browser already voted (editable). The host chooses who has to attend in the table only.
+- On phones the name comes first and the views sit directly above the dates; on wider screens the views stand next to the heading.
 - Views in this order: **Chronological** (default, also without JavaScript), **Best first**, **Calendar**.
 - One row per date: date, result bar, count, answer buttons. The bar segment of the own answer is outlined.
 - The answer buttons form one tinted lane headed "Your answer →" with the labels Yes / If needed / No, and **Online** in its own slightly separated column.
@@ -65,7 +70,7 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 
 - Own row "Du / You" is there from the start, so nothing shifts while answering.
 - One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
-- The favourite column(s) get a closed frame with a filled head, the same favourite(s) as in the result field.
+- The favourite column gets a closed frame with a filled head, the same favourite as in the result field.
 - Tiles: ✓ green, ? amber, × red, ○ blue (online), ○? amber with a blue outline, · open.
 - **Host only, open and closed:** clicking a name means "has to attend" and changes the favourite in the host's view. It is a way to compare combinations; nothing is stored and participants neither see the control nor the result of it. While the poll is open, the host's own row is not selectable. Keyboard focus stays on that person. Comments are listed below the table with the name.
 
@@ -79,7 +84,7 @@ Name, answers and comment that are not saved yet stay in sessionStorage of the t
 
 ### Participant code and withdrawing an answer
 
-- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). When a code is issued, an overlay shows it large with a copy button and the explanation; it opens once and closes with its button or Escape. After that, and after later changes, it stands above the form with a copy button and its explanation; on later visits in the same browser it is one line below the form. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving; every other state keeps the desktop target.
+- Every new answer gets a code such as `K7QM-4XPD` (capital letters and digits without 0/O and 1/I). When a code is issued, an overlay shows it large with a copy button and the explanation; it opens once and closes with its button or Escape. After that, and after later changes, it stands above the form with a copy button and its explanation; on later visits in the same browser it is one line below the form. Only the owner of the answer sees it, not the host. That box pushes the save button down once, right after saving.
 - A browser without an own answer offers "Already voted? Enter your code" as an outlined button next to the name field (full width on phones) as soon as somebody has answered. Case, hyphen and spaces do not matter. The code opens the own answer for changing and deleting.
 - "Delete my answer" sits below the form, opens a warning and needs a second click. It works while the poll is open, also for answers without a code.
 - Everyone sees "1 answer was withdrawn" below the comments: a counter without name or time.
@@ -96,12 +101,11 @@ Both are secondary, also for the host, and must not push result or board down.
 - Without JavaScript the same controls are rendered below the board. The delete page of an expired poll is unchanged.
 - No URL is visible on the page by default; if the clipboard refuses, the copy action shows the link.
 - The "answers saved" confirmation and the visibility notice are single small lines inside the "Vote now" card, above the inputs.
-- The 1366x650 target applies to host and participant alike, in both languages and themes, also with the "× N open" button showing. Measured results are in [PROJECT_STATUS.md](PROJECT_STATUS.md#ui-redesign-on-featureui-redesign-2026-12-28).
 
-### Desktop spacing
+### Spacing
 
-- On the desktop the page gets room below the header and the result field (verdict) is the most generous element: large headline and dots, clear distance to the board.
-- Spacing follows the window height: up to 700px compact enough that a 10-date board still fits a 650px window, above 700px more air, above 960px generous. Widths below the desktop breakpoints are unaffected.
+- All distances on the poll and create pages are multiples of one step, `--u` in `styles.css`; `--row` is the height of a date row, `--cell` of an answer button.
+- The step follows the window: 5 px by default and on phones, 4.25 px in desktop windows up to 900 px high, 3.5 px up to 700 px. Phones have the tallest rows. Touch devices keep targets of at least 40 px, 44 px for most controls.
 
 ### Link previews
 
