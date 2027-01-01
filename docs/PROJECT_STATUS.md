@@ -4,7 +4,7 @@
 
 ## MariaDB storage (in preparation)
 
-**State 2027-01-01:** staging runs on MariaDB (steps 1 and 2 of 4, restore test still open); production still uses `polls.json`. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. `polls.json` stays in use until `database.conf` is uploaded; [the procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the open checks.
+**State 2027-01-01:** staging runs on MariaDB (steps 1 and 2 of 4; restore test waived by the Product Owner); production still uses `polls.json`. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. `polls.json` stays in use until `database.conf` is uploaded; [the procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the open checks.
 
 **Local measurement** (one computer, not the host): with 2,000 stored polls and 242,000 answers, reading a poll took 1.5 to 2.5 ms and saving an answer 2 to 5 ms, about the same as with 200 polls. The limit of 200 polls is unchanged; raising it is part of NP-230.
 

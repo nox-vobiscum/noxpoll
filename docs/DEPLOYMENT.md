@@ -108,7 +108,7 @@ The redesign needed no data migration: the new poll and answer fields are option
 
 **Staging switch, 2027-01-01.** The code was uploaded first with the file still in use (`ops/noxpoll-mariadb-code-staging`, candidate `1b0e535`; run reported as successful by the Product Owner). The Product Owner then created the database in the staging account (MariaDB 10.11.20, access from `localhost`) and followed the steps above: 5 polls, 13 dates, 10 people and 28 answers converted. A poll created during maintenance appeared in the table `polls`. The Product Owner confirmed the remaining checks: an imported poll with its answers, a change by participant code, and access after maintenance ended.
 
-**Open before production:** a restore of all tables from the provider's backup on staging. The new database has no backup before the next nightly run.
+**Restore test waived.** A restore of all tables from the provider's backup was planned before production. The Product Owner knowingly released the production switch without it on 2027-01-01, based on successful restores at the same provider in other projects. At the switch itself the renamed `polls.json.before-database` remains as a complete copy.
 
 ## STAGING-001 — target-host verification (2026-12-23)
 
