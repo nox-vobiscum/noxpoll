@@ -241,13 +241,44 @@ def assert_counts(page, *expected):
     found = dict(pairs)
     assert [found[date] for date in sorted(found)] == list(expected), found
 
+class DatabaseStorage:
+    """Stands in for polls.json when the same scenarios run against MariaDB (tests/test_database.py)."""
+    def __init__(self, path, config): self.path=path; self.config=config; self.original=config.read_text(encoding='utf-8')
+    def __str__(self): return str(self.path)
+    def bridge(self, *arguments, data=None):
+        result=subprocess.run(['php','tests/database_bridge.php',*arguments],cwd=BASE,input=data,capture_output=True,env={**os.environ,'NOXPOLL_DATABASE_CONFIG':str(self.config)})
+        if result.returncode: raise RuntimeError(result.stderr.decode()+result.stdout.decode())
+        return result.stdout
+    def read_bytes(self): return self.bridge('dump')
+    def read_text(self, encoding='utf-8'): return self.read_bytes().decode(encoding)
+    def write_text(self, text, encoding='utf-8'): self.bridge('load',data=text.encode(encoding))
+    def exists(self): return True
+
+class DatabaseCleanupMarker:
+    def __init__(self, storage): self.storage=storage
+    def read_bytes(self): return self.storage.bridge('state')
+    def read_text(self, encoding='utf-8'): return self.read_bytes().decode(encoding)
+    def write_text(self, text, encoding='utf-8'): self.storage.bridge('state',text.strip())
+    def exists(self): return True
+    def unlink(self, missing_ok=False): self.write_text('')
+    def mkdir(self): self.write_text('-')
+    def rmdir(self): self.write_text('')
+    def is_dir(self): return self.read_bytes()==b''
+    def is_file(self): return self.read_bytes()==datetime.now(timezone.utc).strftime('%Y-%m-%d').encode()
+
 if __name__ == '__main__':
     directory = tempfile.TemporaryDirectory(prefix='noxpoll-test-')
     storage = Path(directory.name)/'polls.json'
     session_directory = Path(directory.name)/'sessions'
     session_directory.mkdir()
-    storage.write_text('[]',encoding='utf-8')  # documented explicit first installation
+    database_config=os.environ.get('NOXPOLL_DATABASE_CONFIG')
     environment = os.environ.copy()
+    if database_config:
+        config=Path(directory.name)/'database.conf'
+        config.write_text(Path(database_config).read_text(encoding='utf-8'),encoding='utf-8')
+        environment.pop('NOXPOLL_DATABASE_CONFIG')
+        storage=DatabaseStorage(storage,config)
+    storage.write_text('[]',encoding='utf-8')  # documented explicit first installation
     environment['NOXPOLL_DATA_PATH'] = str(storage)
     rate_limit_state = Path(str(storage)+'.ratelimit.json')
     def reset_rate_limits():
@@ -1073,7 +1104,7 @@ if __name__ == '__main__':
             'voters':[{'name':'Expired cleanup response','votes':{'2030-06-05':'yes'},'proofHash':'1'*64,'updatedAt':'2026-01-01T00:00:00+00:00'}]
         })
         storage.write_text(json.dumps(polls),encoding='utf-8')
-        cleanup_marker=Path(str(storage)+'.retention-cleanup-date')
+        cleanup_marker=DatabaseCleanupMarker(storage) if database_config else Path(str(storage)+'.retention-cleanup-date')
         cleanup_marker.write_text((datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()+'\n',encoding='utf-8')
         cleanup_home,_=get(host,'/')
         assert_contains(cleanup_home,'Create poll')
@@ -1482,10 +1513,12 @@ if __name__ == '__main__':
         lost_csrf=csrf(lost_home)
         lost_manage_url=poll_url(lost_poll_id,manage=lost_token)
         storage_aside=Path(directory.name)/'polls.json.restore-test'
-        storage.rename(storage_aside)
-        cleanup_marker.unlink(missing_ok=True)
+        if database_config: config.write_text(storage.original.replace('password = ','password = wrong-'),encoding='utf-8')
+        else:
+            storage.rename(storage_aside)
+            cleanup_marker.unlink(missing_ok=True)
         unavailable={'de':'Die Umfragedaten sind derzeit nicht verfügbar. Bitte versuche es später erneut.','en':'Poll data is currently unavailable. Please try again later.'}
-        leak_terms=[directory.name,str(storage),'polls.json','Exception','Stack trace','Fatal error','Warning:',lost_token]
+        leak_terms=['noxpoll_test','database.conf','SQLSTATE',directory.name,str(storage),'polls.json','Exception','Stack trace','Fatal error','Warning:',lost_token]
         def assert_no_leak(body):
             for term in leak_terms:
                 assert term not in body, f'Storage failure response must not leak {term!r}'
@@ -1511,12 +1544,16 @@ if __name__ == '__main__':
         status,_,body=post_response(lost_client,lost_manage_url,{'csrf':lost_csrf,'action':'close'})
         assert status==503, 'Host close fails with 503 without poll storage'
         assert_no_leak(body)
-        assert not storage.exists(), 'Missing poll storage must not be recreated by HTTP requests'
-        assert not cleanup_marker.exists(), 'Failed automatic cleanup must not record a successful marker'
+        if not database_config:
+            assert not storage.exists(), 'Missing poll storage must not be recreated by HTTP requests'
+            assert not cleanup_marker.exists(), 'Failed automatic cleanup must not record a successful marker'
         assert list(Path(directory.name).glob('.polls-*'))==[], 'Failed storage access leaves no temporary replacement file'
         server_text=server_log_text(server_log)
         assert 'NoxPoll poll storage unavailable' in server_text and 'Stack trace' not in server_text, 'Storage failures are logged generically'
-        storage_aside.rename(storage)
+        if database_config:
+            assert 'Access denied' not in server_text and 'noxpoll_test' not in server_text, 'The log names neither server nor user'
+            config.write_text(storage.original,encoding='utf-8')
+        else: storage_aside.rename(storage)
         assert storage.read_bytes()==lost_backup, 'Restored storage keeps original bytes'
         status,body=get_response(client(),poll_url(lost_poll_id,lang='en'))
         assert status==200 and 'Restorable poll' in body and 'Restored voter' in body, 'Restored poll and votes are served again'
@@ -1525,7 +1562,8 @@ if __name__ == '__main__':
         assert storage.read_bytes()==lost_backup, 'Reads after restore do not modify restored storage'
 
         # An unopenable lock (path occupied by a directory) must not leak native PHP warnings.
-        lock_path=Path(str(storage)+'.lock')
+        # With the database, unreadable settings must not fall back to the file.
+        lock_path=config if database_config else Path(str(storage)+'.lock')
         lock_path.unlink(missing_ok=True)
         lock_path.mkdir()
         try:
@@ -1537,12 +1575,25 @@ if __name__ == '__main__':
                     assert_no_leak(body)
                     for term in ('fopen','Failed to open','<b>Warning</b>','.lock',str(BASE)):
                         assert term not in body, f'Lock failure must not leak native warning detail {term!r}'
-            assert storage.read_bytes()==lost_backup, 'Lock failure leaves poll data unchanged'
+            if not database_config: assert storage.read_bytes()==lost_backup, 'Lock failure leaves poll data unchanged'
         finally:
             lock_path.rmdir()
+            if database_config: config.write_text(storage.original,encoding='utf-8')
         status,body=get_response(client(),poll_url(lost_poll_id,lang='en'))
         assert status==200 and 'Restorable poll' in body, 'Normal operation resumes after the lock path is restored'
         assert storage.read_bytes()==lost_backup
+        # Maintenance: everybody gets the 503 page, only the browser that opened the key address may check the site.
+        maintenance=Path(directory.name)/'maintenance'; key='check-before-opening-1'
+        maintenance.write_text(key+'\n',encoding='utf-8')
+        status,body=get_response(client(),poll_url(lost_poll_id,lang='en')); assert status==503 and unavailable['en'] in body
+        status,body=get_response(client(),'/?page=faq&lang=de'); assert status==200 and unavailable['de'] not in body
+        wrong=client(); get_response(wrong,'/?maintenance=wrong-key-wrong-key')
+        status,_=get_response(wrong,poll_url(lost_poll_id,lang='en')); assert status==503
+        owner=client(); get(owner,'/?maintenance='+key)
+        status,body=get_response(owner,poll_url(lost_poll_id,lang='en')); assert status==200 and 'Restorable poll' in body and key not in body
+        status,_=get_response(client(),poll_url(lost_poll_id,lang='en')); assert status==503, 'Other browsers stay out'
+        maintenance.unlink()
+        status,_=get_response(client(),poll_url(lost_poll_id,lang='en')); assert status==200
         print('PASS: missing poll storage returns DE/EN 503 without leaks or replacement storage, informational pages stay available, restore preserves polls and votes')
         print('PASS: creation, poll/participant capacity and DE/EN feedback, rate limits with 429/Retry-After and fail-closed limiter, vote editing/totals, close/reopen, retention expiry/cleanup and host-only deletion, authorization/CSRF/confirmation, secret-free redirects, unrelated-data preservation and DE/EN FAQ/About')
     finally:

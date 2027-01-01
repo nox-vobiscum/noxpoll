@@ -1,0 +1,8 @@
+# NoxPoll database access. Copy to database.conf, fill in and upload next to polls.json:
+#   production: var/database.conf        staging: var/staging/database.conf
+# As soon as the file exists, NoxPoll uses the database only. Never commit or send it.
+# Everything after the first "=" counts as the value, without quotes.
+host = localhost
+name =
+user =
+password =

@@ -24,6 +24,7 @@ files=(
   public/assets/styles.css
   public/assets/toolbox-easytimer.ico
   public/assets/toolbox-planning-poker.png
+  src/database.php
   src/info.php
   src/store.php
 )

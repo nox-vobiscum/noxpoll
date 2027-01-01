@@ -79,6 +79,33 @@ The redesign needed no data migration: the new poll and answer fields are option
 
 **Historical deployment status (2026-11-25):** Experimental POC deployment of commit `00ab16889b8caabeb0cc4fc0e6a717881b3ab38f` to `https://noxpoll.at/`, performed by the owner (see [Deployment evidence](#deployment-evidence-2026-11-25)). Public reachability is **not** MVP release approval; the release gates in [MVP_001.md](MVP_001.md) and [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) remain in force.
 
+## Moving polls to MariaDB (STORAGE-001)
+
+**State 2027-01-01:** code prepared and tested locally, nothing switched. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
+
+| Part | Place |
+| --- | --- |
+| Tables | `tools/storage/schema.sql`, imported once into an empty database |
+| Settings | `tools/storage/database.conf.example`, copied to `var/database.conf` (staging: `var/staging/database.conf`) |
+| Conversion | `tools/storage/convert.php` on the owner's computer: `import`, `restore` (way back), `count` |
+| Maintenance | file `maintenance` next to `polls.json` |
+
+**Rules.** Both storages run the same domain code; only loading and saving one poll differs (`with_poll`). A broken or unreachable database, missing tables and unreadable settings answer 503. There is no fallback to the file. Messages and logs contain neither server, user nor SQL.
+
+**Switching**
+
+1. Create the database (access from `localhost` only), import `schema.sql`, prepare `database.conf` locally. Credentials never go into Git, chats or tickets.
+2. Upload `maintenance` with a random key of at least 16 characters. Everybody sees the 503 text, information pages stay available. Wait one minute for running requests.
+3. Download `polls.json` and run `php tools/storage/convert.php import polls.json import.sql`. The program compares the result with the original and stops at anything unknown.
+4. Import `import.sql` in phpMyAdmin. Its last line shows the numbers of polls, dates, people and answers; they must equal the report.
+5. Rename `polls.json` on the server to `polls.json.before-database`, then upload `database.conf`. The renaming matters: if the settings ever got lost, NoxPoll would otherwise silently continue with the old file.
+6. Open `/?maintenance=KEY` and check an existing poll and a complete test poll. Other visitors still see the 503 text.
+7. Delete `maintenance`. Delete the local copies of `polls.json` and `import.sql`; they contain real names.
+
+**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist.
+
+**Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8. Open before the switch: the host's version (10.11 on 2026-12-09), a real connection there, a restore of all tables on staging, and the same tests in GitHub Actions.
+
 ## STAGING-001 — target-host verification (2026-12-23)
 
 - **First staging deployment:** The [verification-only workflow](https://github.com/nox-vobiscum/noxpoll/actions/runs/51279233438) passed on `bb7add81db4c3dbe161cb6695f634081449e04e8`. The [one-time staging upload](https://github.com/nox-vobiscum/noxpoll/actions/runs/51283327119) confirmed the dedicated FTPS account, HTTPS document root `/public/` and private staging paths before uploading the same candidate. All 12 runtime files matched their uploaded SHA-256 digests. The regular `develop` workflow remains verification-only.

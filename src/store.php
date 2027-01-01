@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/database.php';
 
 const NOXPOLL_MAX_STORED_POLLS = 200;
 const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
@@ -199,11 +200,33 @@ function mutation_storage_limit(int $maxStorageBytes): int {
 }
 
 /**
+ * While var/maintenance exists (next to polls.json) nothing is read or written. Its content is a key of at least
+ * 16 characters; a browser that opened /?maintenance=KEY may still use the site to check a storage change.
+ */
+function maintenance_path(): string { return dirname(data_path()).'/maintenance'; }
+function maintenance_key(): ?string {
+    clearstatcache(true, maintenance_path());
+    if (!file_exists(maintenance_path())) return null;
+    $key = trim((string)@file_get_contents(maintenance_path(), false, null, 0, 256));
+    return strlen($key) >= 16 ? $key : '';
+}
+function maintenance_key_matches(mixed $input): bool {
+    $key = maintenance_key();
+    return $key !== null && $key !== '' && is_string($input) && hash_equals($key, $input);
+}
+function require_open_storage(): void {
+    if (maintenance_key() !== null && !maintenance_key_matches($_COOKIE['noxpoll_maintenance'] ?? null)) {
+        throw new PollStorageUnavailableException('Maintenance.');
+    }
+}
+
+/**
  * All readers and writers use one stable lock, independent of the replaced data file.
  * Storage must already exist: a missing directory or polls.json is never treated as an empty
  * database. First installation explicitly creates polls.json containing [] (docs/DEPLOYMENT.md).
  */
 function with_polls(callable $action, bool $write = false, ?callable $writeWhen = null, ?callable $afterAction = null, ?callable $replace = null, ?int $maxStorageBytes = null): mixed {
+    require_open_storage();
     $path = data_path();
     if (!is_dir(dirname($path))) throw new PollStorageUnavailableException('Poll storage directory missing.');
     // Expected filesystem failures become typed exceptions; @ keeps native warnings (with paths) out of responses.
@@ -231,6 +254,29 @@ function with_polls(callable $action, bool $write = false, ?callable $writeWhen 
         if ($afterAction !== null) $afterAction($result);
         return $result;
     } finally { flock($lock, LOCK_UN); fclose($lock); }
+}
+
+/**
+ * One poll, whichever storage is in use. $action receives it by reference, or null if it does not exist;
+ * setting it to null deletes it. The optional storage limit applies to the file only.
+ */
+function with_poll(string $id, callable $action, bool $write = false, ?int $maxStorageBytes = null): mixed {
+    if (database_enabled()) return with_database_poll($id, $action, $write);
+    return with_polls(static function (array &$polls) use ($id, $action): mixed {
+        $poll = $polls[$id] ?? null;
+        $result = $action($poll);
+        if ($poll === null) unset($polls[$id]); else $polls[$id] = $poll;
+        return $result;
+    }, $write, null, null, null, $maxStorageBytes);
+}
+
+/** @param callable(string): bool $used */
+function unused_poll_id(callable $used): string {
+    for ($attempt = 0; $attempt < 10; ++$attempt) {
+        $candidate = new_poll_id();
+        if (!$used($candidate)) return $candidate;
+    }
+    throw new RuntimeException('Cannot generate a unique poll ID.');
 }
 
 function purge_expired_polls(DateTimeImmutable $now, ?callable $replace = null): int {
@@ -262,6 +308,7 @@ function retention_cleanup_marker_date(string $path): ?string {
 
 function run_daily_retention_cleanup(DateTimeImmutable $now, ?callable $replace = null): int {
     $utcNow = $now->setTimezone(new DateTimeZone('UTC'));
+    if (database_enabled()) return database_daily_cleanup($utcNow);
     $today = $utcNow->format('Y-m-d');
     $marker = retention_cleanup_marker_path();
     if (retention_cleanup_marker_date($marker) === $today) return 0;
@@ -482,34 +529,37 @@ function rank_dates(array $poll, array $required = []): array {
 
 /** The optional lower storage limit is a deterministic boundary-test seam. */
 function create_poll(string $title, string $description, array $dates, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES, array $options = []): array {
-    return with_polls(function (&$polls) use ($title, $description, $dates, $options): array {
-        if (count($polls) >= NOXPOLL_MAX_STORED_POLLS) throw new CapacityLimitException('polls');
-        $id = null;
-        for ($attempt = 0; $attempt < 10; ++$attempt) {
-            $candidate = new_poll_id();
-            if (!array_key_exists($candidate, $polls)) { $id = $candidate; break; }
-        }
-        if ($id === null) throw new RuntimeException('Cannot generate a unique poll ID.');
-        $manage = new_token(24);
+    $manage = new_token(24);
+    $build = static function (string $id) use ($title, $description, $dates, $options, $manage): array {
         $settings = poll_settings($options + ['dates'=>$dates]);
         $settings['location'] = clean_line($settings['location'], NOXPOLL_MAX_LOCATION_LENGTH);
-        $polls[$id] = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
+        return ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
             'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]] + $settings;
+    };
+    $limit = mutation_storage_limit($maxStorageBytes);
+    if (database_enabled()) return [database_create_poll($build)['id'], $manage];
+    return with_polls(static function (&$polls) use ($build, $manage): array {
+        if (count($polls) >= NOXPOLL_MAX_STORED_POLLS) throw new CapacityLimitException('polls');
+        $id = unused_poll_id(static fn(string $candidate): bool => array_key_exists($candidate, $polls));
+        $polls[$id] = $build($id);
         return [$id, $manage];
-    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
+    }, true, null, null, null, $limit);
 }
 function find_poll(string $id, ?DateTimeImmutable $now = null): ?array {
     if (!valid_poll_id($id)) return null;
-    return with_polls(function ($polls) use ($id, $now): ?array {
-        if (!isset($polls[$id]) || poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) return null;
-        return $polls[$id];
-    });
+    return with_poll($id, static fn(?array $poll): ?array =>
+        $poll === null || poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'))) ? null : $poll);
+}
+/** An expired poll stays deletable for its host until the daily cleanup removes it. */
+function is_expired_poll_of(string $id, string $manage, ?DateTimeImmutable $now = null): bool {
+    return with_poll($id, static fn(?array $poll): bool => $poll !== null && is_string($poll['ownerHash'] ?? null)
+        && hash_equals($poll['ownerHash'], token_hash($manage))
+        && poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'))));
 }
 /** The optional lower storage limit is a deterministic boundary-test seam. */
 function record_vote(string $pollId, string $name, array $votes, ?string $proof, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES, array $online = [], string $comment = ''): string {
-    return with_polls(function (&$polls) use ($pollId, $name, $votes, $proof, $now, $online, $comment) {
-        if (!isset($polls[$pollId])) throw new PollRequestException('notFound');
-        $poll = &$polls[$pollId];
+    return with_poll($pollId, function (?array &$poll) use ($name, $votes, $proof, $now, $online, $comment) {
+        if ($poll === null) throw new PollRequestException('notFound');
         if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
         if ($poll['closed']) throw new PollClosedException('This poll is closed.');
         $submittedDates = array_keys($votes);
@@ -551,7 +601,7 @@ function record_vote(string $pollId, string $name, array $votes, ?string $proof,
             $poll['voters'][$found] += $extras;
         }
         return $proof;
-    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
+    }, true, mutation_storage_limit($maxStorageBytes));
 }
 /** Returns the cookie value for a code typed in on another device. Reads only. */
 function redeem_participant_code(string $pollId, mixed $input, ?DateTimeImmutable $now = null): string {
@@ -565,9 +615,8 @@ function redeem_participant_code(string $pollId, mixed $input, ?DateTimeImmutabl
 }
 /** Removes the participant's own answer completely; only a counter without name or time remains. */
 function withdraw_vote(string $pollId, ?string $proof, ?DateTimeImmutable $now = null): void {
-    with_polls(function (&$polls) use ($pollId, $proof, $now): void {
-        if (!isset($polls[$pollId])) throw new PollRequestException('notFound');
-        $poll = &$polls[$pollId];
+    with_poll($pollId, function (?array &$poll) use ($proof, $now): void {
+        if ($poll === null) throw new PollRequestException('notFound');
         if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
         if ($poll['closed']) throw new PollClosedException('This poll is closed.');
         if ($proof) foreach ($poll['voters'] as $i=>$voter) {
@@ -581,11 +630,10 @@ function withdraw_vote(string $pollId, ?string $proof, ?DateTimeImmutable $now =
 }
 function withdrawn_count(array $poll): int { return max(0, is_int($poll['withdrawn'] ?? null) ? $poll['withdrawn'] : 0); }
 function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {
-    with_polls(function (&$polls) use ($id,$manage,$closed,$now): void {
-        if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
+    with_poll($id, function (?array &$poll) use ($manage,$closed,$now): void {
+        if ($poll === null || !hash_equals($poll['ownerHash'], token_hash($manage))) {
             throw new PollRequestException('notAuthorized');
         }
-        $poll = &$polls[$id];
         $evaluationTime = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
         if (($poll['retentionPolicy'] ?? null) === 'anonymous_v1' && !is_bool($poll['closed'] ?? null)) {
             throw new DomainException('Invalid poll state.');
@@ -607,24 +655,24 @@ function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable
 }
 /** Host edit of title, description and location. Dates, answer settings, votes and retention timestamps stay as they are. */
 function update_poll_info(string $id, string $manage, string $title, string $description, string $location, ?DateTimeImmutable $now = null, int $maxStorageBytes = NOXPOLL_MAX_STORAGE_BYTES): void {
-    with_polls(function (&$polls) use ($id,$manage,$title,$description,$location,$now): void {
-        if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
+    with_poll($id, function (?array &$poll) use ($manage,$title,$description,$location,$now): void {
+        if ($poll === null || !hash_equals($poll['ownerHash'], token_hash($manage))) {
             throw new PollRequestException('notAuthorized');
         }
-        if (poll_expired($polls[$id], $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
+        if (poll_expired($poll, $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))) throw new PollRequestException('expired');
         if ($title === '') throw new PollRequestException('titleMissing');
-        $polls[$id]['title'] = $title;
-        $polls[$id]['description'] = $description;
-        $polls[$id]['location'] = clean_line($location, NOXPOLL_MAX_LOCATION_LENGTH);
-    }, true, null, null, null, mutation_storage_limit($maxStorageBytes));
+        $poll['title'] = $title;
+        $poll['description'] = $description;
+        $poll['location'] = clean_line($location, NOXPOLL_MAX_LOCATION_LENGTH);
+    }, true, mutation_storage_limit($maxStorageBytes));
 }
 function delete_poll(string $id, string $manage): void {
-    with_polls(function (&$polls) use ($id,$manage): void {
-        if (!isset($polls[$id]) || !hash_equals($polls[$id]['ownerHash'], token_hash($manage))) {
+    with_poll($id, function (?array &$poll) use ($manage): void {
+        if ($poll === null || !hash_equals($poll['ownerHash'], token_hash($manage))) {
             throw new PollRequestException('notAuthorized');
         }
-        unset($polls[$id]);
-    },true);
+        $poll = null;
+    }, true);
 }
 function tally(array $poll): array {
     $totals = [];
