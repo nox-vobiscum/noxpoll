@@ -111,6 +111,13 @@ Both are secondary, also for the host, and must not push result or board down.
 
 Shared links show `public/assets/share.png` (1200×630, readable when cropped to a square), the poll title and a short invitation in the page language. The poll description, names and answers are left out. The Apple touch icon fills the whole square because iOS rounds it itself; transparent corners turned white in messengers.
 
+### Search engines
+
+- Every `/p/…` response and every address with a `manage` parameter sends `X-Robots-Tag: noindex`, including errors and redirects. `robots.txt` does not block `/p/`, because crawlers could then not read that header. Link previews are unaffected.
+- Unknown polls and invalid `?page=` values answer 404 with the same page as before. An expired poll opened with its host link stays 200, since it can still be deleted there. The language switch loads its texts from `/?i18n=1` and therefore works on 404 pages too.
+- Start page, About and FAQ name one fixed address per language: `/?lang=de`, `/?page=faq&lang=de` and so on, as canonical, hreflang and `og:url`. `/` is not canonical, because it shows the language stored in the cookie (German without one). `x-default` is the German address for the same reason. Imprint, Privacy, polls, error pages and all of staging have no canonical.
+- A new page for search engines belongs in `public/sitemap.xml` as well; `tests/smoke.py` compares the sitemap with the canonical addresses.
+
 ### Back from the info pages
 
 - FAQ, About, Imprint and Privacy have one button that scrolls along: back to the last viewed poll, or back to the new poll when the visitor came from the create page. Without a page viewed before, it leads to the start page. It stays while moving between info pages and follows the language switch.

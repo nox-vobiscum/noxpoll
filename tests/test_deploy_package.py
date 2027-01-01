@@ -8,7 +8,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/deploy/package.sh"
 FILES = (
-    "public/.htaccess", "public/index.php", "public/router.php",
+    "public/.htaccess", "public/index.php", "public/robots.txt",
+    "public/router.php", "public/sitemap.xml",
     "public/assets/app.js", "public/assets/apple-touch-icon.png",
     "public/assets/favicon-32.png", "public/assets/favicon.svg",
     "public/assets/icon-192.png", "public/assets/icon-512.png",
@@ -47,6 +48,12 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(actual, sorted(FILES))
         self.assertNotIn("PRIVATE-POLL-DATA", "".join(
             p.read_text() for p in self.output.rglob("*") if p.is_file()))
+
+    def test_real_repository_matches_the_inventory(self):
+        result = subprocess.run(["bash", str(SCRIPT), str(self.output)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("public/robots.txt", "public/sitemap.xml"):
+            self.assertEqual((self.output / name).read_bytes(), (ROOT / name).read_bytes())
 
     def test_extra_public_file_fails_closed(self):
         (self.repo / "public/.env").write_text("SECRET")

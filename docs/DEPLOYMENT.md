@@ -118,6 +118,8 @@ Use permissions that let the staging PHP user read the marker and write its priv
 
 Without a marker the conventional production and loopback behavior applies. Staging requires the exact Host `np.rbsnet.at` and HTTPS as reported by PHP. Share links use the fixed `https://np.rbsnet.at/` origin. The application marks staging on every page and sends `X-Robots-Tag: noindex, nofollow`. Invalid configuration or unavailable session storage returns HTTP 503. A missing poll file remains unavailable until deliberately provisioned.
 
+`robots.txt` and `sitemap.xml` are static and identical on both hosts. They name only `https://noxpoll.at` addresses. Staging allows crawling as well, so that crawlers can read the `noindex, nofollow` header of each page. `.htaccess` keeps the two files themselves out of search results. After a release, check on the host that `/robots.txt` and `/sitemap.xml` answer 200 with `X-Robots-Tag: noindex`, and that an unknown `/p/` address shows the application's page with status 404.
+
 Run `python3 tests/test_staging.py` for the isolated loopback checks before the initial deployment. The checks use a synthetic PHP HTTPS context. Verify the actual host's PHP boundary (STG-07), runtime configuration, and JSON persistence (STG-08) separately. The staging workflow, first upload and target-host acceptance are separate steps.
 
 ### Staging verification pipeline — transfer disabled

@@ -61,7 +61,16 @@ function validate_host(bool $staging): void {
     exit("Bad Request: Invalid Host header.\n");
 }
 
+/** Poll pages and addresses with a host token stay out of search engines, whatever the answer is. */
+function private_address(): bool {
+    $path = rawurldecode(explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0]);
+    return preg_match('~^(?:https?://[^/]*)?/+p(?:/|$)~i', $path) === 1 || array_key_exists('manage', $_GET);
+}
+
 $staging = staging_enabled();
+// Sent before anything can end the request, so that early errors carry it too.
+$robots = $staging ? 'noindex, nofollow' : (private_address() ? 'noindex' : '');
+if ($robots !== '') header('X-Robots-Tag: '.$robots);
 validate_host($staging);
 
 if (!empty($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > 65536) {
@@ -89,7 +98,6 @@ if ($staging) {
     session_name('NOXPOLLSTAGINGSESSID');
     $sessionOptions += ['save_handler'=>'files','save_path'=>$sessions,'cookie_domain'=>'','cookie_path'=>'/'];
     if (!@session_start($sessionOptions)) staging_unavailable();
-    header('X-Robots-Tag: noindex, nofollow');
 }
 
 try {
@@ -490,6 +498,8 @@ if ($storageUnavailable) {
         $enLanguageUrl=poll_url($pollId,['lang'=>'en']);
     }
 }
+// An expired poll still exists for its host, who can delete it. Errors such as 429 or 503 keep their status.
+if (($invalidInfoPage || ($pollId!=='' && !$poll && !$expiredHost)) && http_response_code()===200) http_response_code(404);
 $counts=$poll?tally($poll):[];
 // `saved` is only a redirect hint; never confirm saving on closed polls or alongside a rejected submission.
 $showSaved=$poll && !$poll['closed'] && $error==='' && $_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['saved']);
@@ -607,6 +617,12 @@ $titlePrefix=($staging?'[STAGING] ':'').($titleKey==='pageTitle'?'NoxPoll — ':
 // Link previews in messengers. The address never contains the request's query, so a management token cannot end up in it.
 $siteUrl=rtrim(current_url($staging),'/');
 $shareUrl=$siteUrl.($poll?poll_path($pollId):'/').($infoPage!==''?'?page='.$infoPage:'');
+// Only pages meant for search engines name their fixed address per language. `/` alone follows the language cookie.
+$languageUrls=[];
+if ($robots==='' && $pollId==='' && in_array($infoPage,['','about','faq'],true) && $_SERVER['REQUEST_METHOD']!=='POST' && (http_response_code()?:200)===200) {
+    foreach (['de','en'] as $code) $languageUrls[$code]=$siteUrl.'/?'.($infoPage!==''?'page='.$infoPage.'&':'').'lang='.$code;
+    $shareUrl=$languageUrls[$language];
+}
 $shareTitle=$poll?($staging?'[STAGING] ':'').$poll['title']:$titlePrefix.$t[$titleKey];
 $shareText=$t[$poll?'shareText':'lead'];
 ?>
@@ -616,6 +632,8 @@ $shareText=$t[$poll?'shareText':'lead'];
 <meta charset="utf-8"><?php if($infoPage==='imprint'||$infoPage==='privacy'): ?><meta name="robots" content="noindex"><?php endif; ?><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=h($poll?($staging?'[STAGING] ':'').$poll['title'].' · NoxPoll':$titlePrefix.$t[$titleKey])?></title>
 <meta name="description" content="<?=h($shareText)?>"><meta property="og:type" content="website"><meta property="og:site_name" content="NoxPoll"><meta property="og:title" content="<?=h($shareTitle)?>"><meta property="og:description" content="<?=h($shareText)?>"><meta property="og:url" content="<?=h($shareUrl)?>"><meta property="og:image" content="<?=h($siteUrl)?>/assets/share.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NoxPoll"><meta name="twitter:card" content="summary_large_image">
+<?php if($languageUrls): ?><link rel="canonical" href="<?=h($languageUrls[$language])?>"><link rel="alternate" hreflang="de" href="<?=h($languageUrls['de'])?>"><link rel="alternate" hreflang="en" href="<?=h($languageUrls['en'])?>"><link rel="alternate" hreflang="x-default" href="<?=h($languageUrls['de'])?>">
+<?php endif; ?>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/assets/styles.css"><script defer src="/assets/app.js"></script><?php if($poll): ?><script defer src="/assets/rank.js"></script><script defer src="/assets/poll.js"></script><?php endif; ?>
 </head>
 <body data-lang="<?=h($language)?>"<?=$isHost&&$poll?' class="has-manage"':''?>>

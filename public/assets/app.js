@@ -293,6 +293,9 @@ function applyLanguage(dict, target) {
   languageLinks.forEach(link => { const active = link.dataset.languageOption === target; link.classList.toggle('active', active); if (active) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
   if (root.dataset.titleKey) document.title = root.dataset.titlePrefix + dict[root.dataset.titleKey];
   root.lang = target; document.body.dataset.lang = target; lang = target; copy = dict;
+  // Browsers share the canonical address instead of the one in the address bar.
+  const canonical = document.querySelector('link[rel=canonical]');
+  if (canonical) canonical.href = withLanguage(canonical.href, target);
   const url = new URL(location.href); url.searchParams.set('lang', target);
   history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   document.dispatchEvent(new CustomEvent('noxpoll:language'));

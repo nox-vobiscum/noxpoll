@@ -111,7 +111,7 @@ try {
     const settle = (target, label) => wait(`document.documentElement.lang==='${target}'&&document.querySelector('#menu').getAttribute('aria-busy')===null`, label || `language ${target} shown`);
     // Everything a reader or a screen reader gets: text nodes plus the localized attributes, minus form values and the status line.
     const snapshot = () => evaluate(`(() => {
-        const out = [document.documentElement.lang, document.body.dataset.lang, document.title];
+        const out = [document.documentElement.lang, document.body.dataset.lang, document.title, 'C:' + document.querySelector('link[rel=canonical]')?.href];
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node; (node = walker.nextNode());) {
             const parent = node.parentElement;
@@ -178,6 +178,12 @@ try {
     await switchEquals('/?page=about&lang=LANG', 'en', 'de', 'About');
     await switchEquals('/?page=imprint&lang=LANG', 'de', 'en', 'Imprint');
     await switchEquals('/?page=privacy&lang=LANG', 'en', 'de', 'Privacy');
+    // These answer 404; the dictionary comes from its own address, so the switch works the same.
+    for (const path of ['/p/Unknown1?lang=LANG', '/?page=internal&lang=LANG']) {
+        assert.equal((await fetch(origin + path.replace('LANG', 'de'))).status, 404, `${path} is a 404`);
+        await switchEquals(path, 'de', 'en', `not found ${path}`);
+        await switchEquals(path, 'en', 'de', `not found ${path}`);
+    }
     await switchEquals(`${pollPath}?lang=LANG`, 'de', 'en', 'poll (guest, one voter)');
     await switchEquals(`${pollPath}?lang=LANG`, 'en', 'de', 'poll (guest, one voter)');
     await switchEquals(`${hostUrl}&lang=LANG`.replace(/lang=[a-z]{2}&/, ''), 'de', 'en', 'poll (host)');
