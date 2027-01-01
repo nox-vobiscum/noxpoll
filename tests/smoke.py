@@ -572,8 +572,8 @@ if __name__ == '__main__':
 
         # Link previews: absolute image, escaped title and never the management token.
         for path,title,text in ((poll_url(hybrid_id),'Hybrid','Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'),
-                ('/?lang=de','NoxPoll — Finde einen Termin. Ganz einfach.','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.'),
-                ('/?page=faq&lang=de','Häufige Fragen','Termine auswählen, Link teilen, gemeinsam abstimmen. Ohne Anmeldung.')):
+                ('/','Terminumfrage erstellen: kostenlos, ohne Anmeldung · NoxPoll','Termine im Kalender auswählen, Link teilen und gemeinsam abstimmen. Kostenlos, ohne Konto, ohne Werbung und ohne Tracking.'),
+                ('/?page=faq&lang=de','Häufige Fragen zur Terminumfrage · NoxPoll','Antworten zu NoxPoll: abstimmen, Antworten ändern oder löschen, Umfragen verwalten und wann sie automatisch gelöscht werden.')):
             preview,_=get(client(),path)
             meta=dict(re.findall(r'<meta property="og:([a-z:_]+)" content="([^"]*)">',preview))
             assert (meta['title'],meta['description'])==(title,text), meta
@@ -592,6 +592,7 @@ if __name__ == '__main__':
         indexable=[]
         for base in ('/?','/?page=about&','/?page=faq&'):
             address={code:f'{URL}{base}lang={code}' for code in ('de','en')}
+            if base=='/?': address['de']=URL+'/'
             indexable+=address.values()
             english=client(); get(english,'/?lang=en')
             plain=base.rstrip('?&')
@@ -625,6 +626,26 @@ if __name__ == '__main__':
         assert status==200 and 'xml' in headers['Content-Type']
         listed=[node.text for node in ElementTree.fromstring(body).iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
         assert listed==[url.replace(URL,'https://noxpoll.at') for url in indexable], 'The sitemap lists exactly the canonical addresses'
+        # NP-225: own title and description per page and language, both reachable for the in-place switch.
+        seen=set()
+        for lang in ('de','en'):
+            dictionary=json.loads(get(client(),f'/?i18n=1&lang={lang}')[0])['dict']
+            for path,title_key,text_key in (('/?','pageTitle','homeDescription'),('/?page=faq&','faqTitle','faqDescription'),('/?page=about&','aboutTitle','aboutDescription')):
+                served,_=get(client(),path+'lang='+lang)
+                title=html.unescape(re.search('<title>(.*?)</title>',served).group(1)); text=html.unescape(re.search('<meta name="description" content="([^"]*)">',served).group(1))
+                assert (title,text)==(dictionary[title_key],dictionary[text_key]) and 'NoxPoll' in title and len(title)<=65 and len(text)<=160, (title,text)
+                assert f'data-title-key="{title_key}"' in served and f'data-description-key="{text_key}"' in served
+                seen|={title,text}
+        assert len(seen)==12, 'Every page and language has its own title and description'
+        # NP-226: one heading with the search term, the slogan as second line, the explanation after the complete form.
+        for lang,heading,step,faq_link in (('de','Terminumfrage erstellen','Link verschicken','Alle Fragen und Antworten'),('en','Create a date poll','Send the link','All questions and answers')):
+            served,_=get(client(),'/?lang='+lang)
+            assert re.findall('<h1[^>]*>(.*?)</h1>',served)==[heading]
+            assert_contains(served,'<p lang="en">Great minds think alike. Calendars don’t.</p>')
+            intro=served.split('</form>')[1].split('</main>')[0]
+            assert 'class="intro"' in intro and step in intro and intro.count('<details>')==4
+            assert re.search(r'href="/\?page=faq&amp;lang='+lang+r'" data-lang-href[^>]*>'+faq_link,intro)
+        for path in ('/?page=faq&lang=de',poll_url(hybrid_id)): assert 'class="intro"' not in get(client(),path)[0], 'Start page only'
 
         # NP-222/NP-220: change and withdraw an answer on another device with the participant code.
         reset_rate_limits()
@@ -642,7 +663,11 @@ if __name__ == '__main__':
         page,_=get(laptop,code_path+'?lang=en')
         assert_contains(page,'<div class="own-code">'); assert_contains(page,code)
         assert_contains(page,'In another browser or on another device you need this code to do so.')
+        # NP-227: the invitation follows an own answer, below the form, and never appears in the host view.
+        assert page.index('class="own-poll"')>page.index('id="save-button"') and 'Create your own poll</a>' in page
+        assert 'class="own-poll"' not in get(laptop,poll_url(code_id,manage=code_manage))[0], 'Not for the host, even with an own answer'
         phone=client(); page,_=get(phone,code_path)
+        assert 'class="own-poll"' not in page, 'Not before an own answer'
         assert code not in page and code.replace('-','') not in page and 'class="withdraw"' not in page, 'Nobody else sees the code'
         host_page,_=get(host,poll_url(code_id,manage=code_manage)); assert code not in host_page, 'The host does not see the code either'
         # Neither the code as a cookie nor a wrong code opens the answer.

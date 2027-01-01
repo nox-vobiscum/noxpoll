@@ -149,7 +149,7 @@ class StagingTests(unittest.TestCase):
             cwd=self.root, env=self.env, capture_output=True, text=True, check=True,
         )
         self.assertIn('id="create-form"', production.stdout)
-        self.assertIn('<link rel="canonical" href="https://noxpoll.at/?lang=de">', production.stdout)
+        self.assertIn('<link rel="canonical" href="https://noxpoll.at/">', production.stdout)
         self.assertNotIn("[STAGING]", production.stdout)
 
     def test_configured_staging_checks_exact_host(self):

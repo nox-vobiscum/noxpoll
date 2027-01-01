@@ -111,7 +111,7 @@ try {
     const settle = (target, label) => wait(`document.documentElement.lang==='${target}'&&document.querySelector('#menu').getAttribute('aria-busy')===null`, label || `language ${target} shown`);
     // Everything a reader or a screen reader gets: text nodes plus the localized attributes, minus form values and the status line.
     const snapshot = () => evaluate(`(() => {
-        const out = [document.documentElement.lang, document.body.dataset.lang, document.title, 'C:' + document.querySelector('link[rel=canonical]')?.href];
+        const out = [document.documentElement.lang, document.body.dataset.lang, document.title, document.querySelector('meta[name="description"]').content, 'C:' + document.querySelector('link[rel=canonical]')?.href];
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node; (node = walker.nextNode());) {
             const parent = node.parentElement;
