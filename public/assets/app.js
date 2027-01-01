@@ -3,6 +3,15 @@ const root = document.documentElement;
 const dictionaryElement = document.getElementById('ui-dictionary');
 let copy = dictionaryElement ? JSON.parse(dictionaryElement.textContent) : {};
 let lang = document.body.dataset.lang === 'en' ? 'en' : 'de';
+// "14–18 Uhr", "ab 18:30 Uhr" or "ohne feste Uhrzeit"; time_text() in public/index.php writes the same.
+function timeText(time, short = false, dict = copy) {
+  if (!time) return short ? dict.noTimeShort : dict.noTime;
+  const ends = time.split('/'), whole = ends.every(end => end.endsWith(':00'));
+  const texts = ends.map(end => whole ? dict.hour.replace('%s', Number(end.slice(0, 2))) : Number(end.slice(0, 2)) + end.slice(2));
+  return texts.reduce((out, text) => out.replace('%s', text), dict[(ends.length > 1 ? 'timeRange' : 'timeFrom') + (short ? 'Short' : '')]);
+}
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+const zoneName = zone => copy.cities?.[zone] || zone.split('/').pop().replaceAll('_', ' ');
 const menuButton = document.getElementById('menu-button');
 const menu = document.getElementById('menu');
 function setMenu(open) { menu.hidden = !open; menuButton.setAttribute('aria-expanded', String(open)); if (!open && menu.contains(document.activeElement)) menuButton.focus(); }
@@ -120,7 +129,7 @@ if (picker) {
   addEventListener('pointerup', () => { paint = null; });
   function choose(key, on) {
     if (on && (key < today || (!selected.has(key) && selected.size >= 24))) return;
-    if (on) selected.add(key); else { selected.delete(key); onlineDays.delete(key); }
+    if (on) selected.add(key); else { selected.delete(key); onlineDays.delete(key); own.delete(key); }
     update();
   }
   function render() {
@@ -175,33 +184,106 @@ if (picker) {
     ring.addEventListener('click', () => { net ? onlineDays.delete(key) : onlineDays.add(key); update(); document.querySelector(`[data-net="${key}"]`).focus(); });
     return make('span', { className: 'chip' + (net ? ' net' : '') }, name, ring);
   }
+
+  // --- Times (NP-218): entered once for all days, `own` holds the days that differ. Switched off, nothing of it counts. ---
+  const useTimes = byId('use-times'), common = [], own = new Map();
+  let openDay = null, dayEditor = null;
+  const timesOf = key => own.get(key) || common;
+  const optionsOf = key => useTimes.checked && timesOf(key).length ? timesOf(key).map(time => key + 'T' + time) : [key];
+  const allOptions = () => [...selected].sort().flatMap(optionsOf);
+  const missingTime = () => useTimes.checked && !(selected.size ? [...selected].some(key => timesOf(key).length) : common.length);
+  const tooMany = () => useTimes.checked && allOptions().length > 40;
+  const translated = (tag, key, props = {}) => { const node = make(tag, props, copy[key]); node.dataset.i18n = key; return node; };
+  // A time input without label text in the DOM order would be unusable, so each sits inside its label.
+  function timeEditor(list, done) {
+    const from = make('input', { type: 'time' }), to = make('input', { type: 'time' }), error = make('p', { className: 'time-error', role: 'alert' });
+    const problem = key => { error.textContent = key ? copy[key] : ''; if (key) error.dataset.i18n = key; else delete error.dataset.i18n; return !!key; };
+    const add = () => {
+      const time = from.value + (to.value ? '/' + to.value : '');
+      if (problem(!from.value ? 'timeNoStart' : to.value && to.value <= from.value ? 'timeOrder' : list().includes(time) ? 'timeTwice' : list().length >= 8 ? 'timeTooMany' : '')) { from.focus(); return; }
+      from.value = ''; to.value = '';
+      done([...list(), time].sort());
+    };
+    const button = make('button', { type: 'button', className: 'secondary' }, '+', translated('span', 'timeAdd'));
+    button.addEventListener('click', add);
+    [from, to].forEach(input => {
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); add(); } });
+      input.addEventListener('input', () => problem(''));
+    });
+    const box = make('div', { className: 'time-editor' }, make('label', {}, translated('span', 'timeStart'), from), make('label', {}, translated('span', 'timeEnd'), to), button, error);
+    box.addEventListener('pending', () => { problem('timePending'); button.focus(); });
+    return box;
+  }
+  function timeChip(time, where, remove) {
+    const cross = make('button', { type: 'button' }, '×');
+    cross.setAttribute('aria-label', sprintf(copy.timeRemove, where, timeText(time)));
+    cross.addEventListener('click', remove);
+    return make('span', { className: 'time-chip' }, timeText(time), cross);
+  }
+  const setCommon = list => { common.splice(0, common.length, ...list); showCommon(); update(); };
+  function showCommon() {
+    const on = useTimes.checked, editor = byId('common-editor');
+    if (!editor.firstChild) editor.append(timeEditor(() => common, setCommon));
+    byId('times-block').hidden = !on;
+    editor.querySelectorAll('input').forEach(input => { input.disabled = !on; }); // a hidden half-typed time must not block the form
+    byId('common-times').replaceChildren(...common.map(time => timeChip(time, copy.allDays, () => { setCommon(common.filter(other => other !== time)); editor.querySelector('button').focus(); })));
+    byId('time-zone-tip').textContent = sprintf(copy.timeZoneTip, zoneName(deviceZone()));
+  }
+  function dayRow(key) {
+    const name = fmt.format(fromKey(key)), list = timesOf(key), open = openDay === key;
+    const focusRow = () => document.querySelector(`[data-time-day="${key}"] .time-more`)?.focus();
+    const setOwn = next => { if (next.join() === common.join()) own.delete(key); else own.set(key, next); update(); };
+    const more = make('button', { type: 'button', className: 'link-button time-more' }, open ? copy.timeDone : copy.timeMore);
+    more.setAttribute('aria-label', `${name}: ${more.textContent}`); more.setAttribute('aria-expanded', String(open));
+    more.addEventListener('click', () => {
+      openDay = open ? null : key; dayEditor = open ? null : timeEditor(() => timesOf(key), setOwn);
+      update(); if (open) focusRow(); else dayEditor.querySelector('input').focus();
+    });
+    const row = make('div', { className: 'time-day' }, chip(key), ...(list.length ? list.map(time => timeChip(time, name, () => { setOwn(list.filter(other => other !== time)); focusRow(); })) : [make('span', { className: 'none' }, copy.noTime)]), more);
+    row.dataset.timeDay = key;
+    if (own.has(key)) {
+      const reset = make('button', { type: 'button', className: 'link-button' }, copy.timeReset);
+      reset.setAttribute('aria-label', `${name}: ${copy.timeReset}`);
+      reset.addEventListener('click', () => { own.delete(key); update(); focusRow(); });
+      row.append(reset);
+    }
+    if (open) row.append(dayEditor);
+    return row;
+  }
+  useTimes.addEventListener('change', () => { showCommon(); update(); });
   function status() {
     const n = selected.size;
-    const missing = [title.value.trim() ? '' : copy.missingTitle, n ? '' : copy.missingDate].filter(Boolean);
-    const head = missing.length ? sprintf(copy.stillOpen, missing.join(` ${copy.and} `)) : copy.allSet;
-    const dates = counted(n, copy.daysCount) + (onlineDays.size ? ', ' + sprintf(copy.netCount, String(onlineDays.size)) : '');
-    byId('create-status').replaceChildren(head, make('small', {}, n ? sprintf(copy.costDates, dates, counted(n, copy.answersCount)) : copy.noDates));
+    const missing = [title.value.trim() ? '' : copy.missingTitle, n ? '' : copy.missingDate, missingTime() ? copy.missingTime : ''].filter(Boolean);
+    const many = allOptions().length;
+    const head = missing.length ? sprintf(copy.stillOpen, [missing.slice(0, -1).join(', '), ...missing.slice(-1)].filter(Boolean).join(` ${copy.and} `)) : copy.allSet;
+    const dates = (useTimes.checked ? counted(n, copy.plainDays) + ', ' : '') + counted(many, copy.daysCount) + (onlineDays.size ? ', ' + sprintf(copy.netCount, String(onlineDays.size)) : '');
+    byId('create-status').replaceChildren(head, make('small', {}, n ? sprintf(copy.costDates, dates, counted(many, copy.answersCount)) + (tooMany() ? ' · ' + copy.tooManyDates : '') : copy.noDates));
     [[byId('step-what'), !!title.value.trim()], [byId('step-when'), n > 0]].forEach(([step, done]) => { step.classList.toggle('done', done); step.textContent = done ? '✓' : step.dataset.number; });
   }
   function update() {
     const sorted = [...selected].sort();
-    byId('date-values').value = JSON.stringify(sorted);
+    byId('date-values').value = JSON.stringify(allOptions());
     byId('online-values').value = JSON.stringify(sorted.filter(key => onlineDays.has(key)));
-    create.disabled = sorted.length === 0;
+    create.disabled = sorted.length === 0 || missingTime() || tooMany();
     byId('selected-count').textContent = String(sorted.length);
     byId('empty-dates').hidden = sorted.length !== 0;
     const months = sorted.reduce((map, key) => map.set(key.slice(0, 7), [...(map.get(key.slice(0, 7)) || []), key]), new Map());
-    byId('selected-dates').replaceChildren(...[...months.values()].map(keys => make('div', { className: 'month-row' },
+    if (!useTimes.checked || !selected.has(openDay)) { openDay = null; dayEditor = null; }
+    const focused = dayEditor?.contains(document.activeElement) ? document.activeElement : null; // the editor moves into the new row
+    byId('selected-dates').replaceChildren(...[...months.values()].map(keys => useTimes.checked
+      ? make('div', {}, make('p', { className: 'times-month' }, copy.months[fromKey(keys[0]).getMonth()]), ...keys.map(dayRow))
+      : make('div', { className: 'month-row' },
       make('b', {}, copy.shortMonths[fromKey(keys[0]).getMonth()]), make('div', {}, ...keys.map(chip)))));
+    focused?.focus();
     mark(); status(); saveDraft();
   }
   const form = byId('create-form');
-  const TEXTS = ['title', 'description', 'location'], SWITCHES = ['allow_maybe', 'allow_online', 'prefer_onsite'];
+  const TEXTS = ['title', 'description', 'location'], SWITCHES = ['allow_maybe', 'allow_online', 'prefer_onsite', 'allow_times'];
   function saveDraft() {
     session.set('noxpoll-draft', {
       texts: Object.fromEntries(TEXTS.map(name => [name, form.elements[name].value])),
       switches: Object.fromEntries(SWITCHES.map(name => [name, form.elements[name].checked])),
-      dates: [...selected], online: [...onlineDays], page
+      dates: [...selected], online: [...onlineDays], times: common, ownTimes: Object.fromEntries(own), page
     });
   }
   function restoreDraft() {
@@ -211,10 +293,19 @@ if (picker) {
     SWITCHES.forEach(name => { if (typeof draft.switches?.[name] === 'boolean') form.elements[name].checked = draft.switches[name]; });
     (Array.isArray(draft.dates) ? draft.dates : []).filter(key => key >= today).slice(0, 24).forEach(key => selected.add(key));
     (Array.isArray(draft.online) ? draft.online : []).filter(key => selected.has(key)).forEach(key => onlineDays.add(key));
+    const times = list => Array.isArray(list) ? list.filter(time => /^\d{2}:\d{2}(\/\d{2}:\d{2})?$/.test(time)).slice(0, 8) : [];
+    common.push(...times(draft.times));
+    Object.entries(draft.ownTimes || {}).forEach(([key, list]) => { if (selected.has(key)) own.set(key, times(list)); });
     if (Number.isInteger(draft.page) && draft.page > 0) page = draft.page;
   }
   // The server accepts days from this device's current date on; read at submit time, the page may be open for days.
-  form.addEventListener('submit', () => { form.elements.today.value = toKey(new Date()); });
+  form.addEventListener('submit', event => {
+    // A typed time that was never added would be lost without a word.
+    const pending = [...form.querySelectorAll('.time-editor')].find(box => [...box.querySelectorAll('input:not(:disabled)')].some(input => input.value));
+    if (pending) { event.preventDefault(); pending.dispatchEvent(new Event('pending')); return; }
+    form.elements.today.value = toKey(new Date());
+    form.elements.time_zone.value = useTimes.checked ? deviceZone() : '';
+  });
   form.addEventListener('input', saveDraft);
   form.addEventListener('change', saveDraft);
   const online = byId('allow-online'), preferRow = byId('prefer-row'), info = byId('prefer-info'), help = byId('prefer-help');
@@ -225,18 +316,21 @@ if (picker) {
   previous.addEventListener('click', () => { page--; render(); if (previous.disabled) byId('cal-next').focus(); saveDraft(); });
   byId('cal-today').addEventListener('click', () => { page = 0; render(); picker.querySelector('.day.today').focus(); saveDraft(); });
   byId('cal-next').addEventListener('click', () => { page++; render(); saveDraft(); });
-  document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); update(); });
-  restoreDraft(); showPrefer(); render(); update();
+  document.addEventListener('noxpoll:language', () => { fmt = makeFormat(); render(); showCommon(); update(); });
+  restoreDraft(); showPrefer(); render(); showCommon(); update();
 }
 
 // Language switch without reload. All texts come from the PHP dictionary through explicit targets.
 const menuStatus = document.getElementById('menu-status');
 const languageLinks = [...document.querySelectorAll('[data-language-option]')];
-const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2 };
+const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2, plainDays: 2 };
 const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError',
   'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tiedMore', 'closedShort', 'previewNote',
   'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'openShort', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
-  'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update'];
+  'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update',
+  'hour', 'timeRange', 'timeFrom', 'timeRangeShort', 'timeFromShort', 'noTime', 'noTimeShort', 'timeStart', 'timeEnd', 'timeAdd', 'timeZoneTip', 'timeMore', 'timeDone', 'timeReset',
+  'timeRemove', 'allDays', 'missingTime', 'tooManyDates', 'timeNoStart', 'timeOrder', 'timeTooMany', 'timeTwice', 'timePending', 'allTimes', 'allTimesShort', 'allTimesOf', 'zoneNote',
+  'bestSix', 'bestSixOnly', 'showAllDates', 'allDates', 'moreDates', 'calTimesHint', 'bestTime'];
 const isText = value => typeof value === 'string' && value !== '';
 function targetKeys() {
   const keys = new Set(REQUIRED_STRINGS);
@@ -265,8 +359,8 @@ async function fetchDictionary(target) {
 }
 const formatCount = (n, forms) => n + ' ' + (n === 1 ? forms[0] : forms[1]);
 function formatDate(key, dict) {
-  const [y, m, d] = key.split('-').map(Number);
-  return dict.shortDays[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()] + ', ' + d + '. ' + dict.shortMonths[m - 1] + ' ' + y;
+  const [y, m, d] = key.slice(0, 10).split('-').map(Number);
+  return dict.shortDays[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()] + ', ' + d + '. ' + dict.shortMonths[m - 1] + ' ' + y + (document.querySelector('.with-times') ? ', ' + timeText(key.slice(11), false, dict) : '');
 }
 function withLanguage(href, target) {
   const url = new URL(href, location.href); url.searchParams.set('lang', target); return url.pathname + url.search + url.hash;

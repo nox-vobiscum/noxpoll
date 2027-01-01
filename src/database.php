@@ -125,13 +125,27 @@ function poll_row(array $poll): array {
         'owner_hash'=>$poll['ownerHash'], 'closed'=>(int)$poll['closed'],
         'created_at'=>database_time($poll['createdAt'] ?? null), 'closed_at'=>database_time($poll['closedAt'] ?? null),
         'retention_policy'=>$poll['retentionPolicy'] ?? null, 'withdrawn'=>withdrawn_count($poll),
+        'time_zone'=>$poll['timeZone'] ?? null,
     ];
+}
+
+/** Minutes after midnight, as poll_options stores times. */
+function time_minutes(string $time): ?int {
+    return $time === '' ? null : 60 * (int)substr($time, 0, 2) + (int)substr($time, 3, 2);
+}
+
+/** The date of src/store.php for a row of poll_options. */
+function date_from_option(array $row): string {
+    $text = static fn(mixed $minutes): string => sprintf('%02d:%02d', intdiv((int)$minutes, 60), (int)$minutes % 60);
+    if (($row['starts_at'] ?? null) === null) return $row['day'];
+    return $row['day'].'T'.$text($row['starts_at']).(($row['ends_at'] ?? null) === null ? '' : '/'.$text($row['ends_at']));
 }
 
 function option_rows(array $poll): array {
     $rows = [];
     foreach ($poll['dates'] as $position=>$date) {
-        $rows[] = ['poll_id'=>$poll['id'], 'position'=>$position, 'day'=>$date, 'online_only'=>(int)in_array($date, poll_settings($poll)['onlineDays'], true)];
+        [$start, $end] = explode('/', date_time($date)) + [1=>''];
+        $rows[] = ['poll_id'=>$poll['id'], 'position'=>$position, 'day'=>date_day($date), 'starts_at'=>time_minutes($start), 'ends_at'=>time_minutes($end), 'online_only'=>(int)in_array($date, poll_settings($poll)['onlineDays'], true)];
     }
     return $rows;
 }
@@ -154,7 +168,7 @@ function answer_rows(array $voter, int $voterId, array $optionIds): array {
 /** The array shape of src/store.php. Options come in their order, voters in the order in which they answered. */
 function poll_from_rows(array $row, array $options, array $voters, array $answers): array {
     $time = static fn(?string $value): ?string => $value === null ? null : str_replace(' ', 'T', $value).'+00:00';
-    $dates = array_column($options, 'day', 'id');
+    $dates = array_combine(array_column($options, 'id'), array_map('date_from_option', $options));
     $answersByVoter = [];
     foreach ($answers as $answer) $answersByVoter[$answer['voter_id']][$answer['option_id']] = $answer;
     $poll = ['id'=>$row['id'], 'title'=>$row['title'], 'description'=>$row['description'], 'dates'=>array_values($dates),
@@ -178,7 +192,8 @@ function poll_from_rows(array $row, array $options, array $voters, array $answer
         $poll['voters'][] = $voter;
     }
     $poll += ['location'=>$row['location'], 'allowMaybe'=>(bool)$row['allow_maybe'], 'allowOnline'=>(bool)$row['allow_online'],
-        'preferOnsite'=>(bool)$row['prefer_onsite'], 'onlineDays'=>array_column(array_filter($options, static fn(array $option): bool => (bool)$option['online_only']), 'day')];
+        'preferOnsite'=>(bool)$row['prefer_onsite'], 'onlineDays'=>array_map('date_from_option', array_values(array_filter($options, static fn(array $option): bool => (bool)$option['online_only'])))];
+    if (($row['time_zone'] ?? null) !== null) $poll['timeZone'] = $row['time_zone'];
     if ((int)$row['withdrawn'] > 0) $poll['withdrawn'] = (int)$row['withdrawn'];
     if ($row['closed_at'] !== null) $poll['closedAt'] = $time($row['closed_at']);
     return $poll;
@@ -192,8 +207,8 @@ function database_load_poll(PDO $db, string $id, bool $lock): ?array {
     $options = database_rows($db, 'SELECT * FROM poll_options WHERE poll_id=? ORDER BY position', [$id]);
     $voters = database_rows($db, 'SELECT * FROM voters WHERE poll_id=? ORDER BY id', [$id]);
     $answers = database_rows($db, 'SELECT answers.* FROM voters JOIN answers ON answers.voter_id=voters.id WHERE voters.poll_id=?', [$id]);
-    return ['poll'=>poll_from_rows($row, $options, $voters, $answers),
-        'options'=>array_map('intval', array_column($options, 'id', 'day')), 'voters'=>array_map('intval', array_column($voters, 'id', 'proof_hash'))];
+    $poll = poll_from_rows($row, $options, $voters, $answers);
+    return ['poll'=>$poll, 'options'=>array_combine($poll['dates'], array_map('intval', array_column($options, 'id'))), 'voters'=>array_map('intval', array_column($voters, 'id', 'proof_hash'))];
 }
 
 function database_insert_poll(PDO $db, array $poll): void {

@@ -2,6 +2,12 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## Times (2027-01-02)
+
+**State:** built, not released yet (NP-218). [UI_DESIGN.md](UI_DESIGN.md#times-np-218) owns the behaviour. A date is stored as text: a day, or a day with its time (`2027-01-16T14:00/18:00`). Everything that works with dates therefore stays the same, and polls with whole days are unchanged. The tables already had the columns, so the database needs no change.
+
+**Verification (local):** all suites with the file and with MariaDB 11.8, a new browser suite (`tests/times_browser.mjs`), and a comparison of whole-day polls before and after in six window widths. The only difference there is a fix: with "online only", answers stuck out of their card in windows of about 1000 to 1150 pixels. NOT RUN by the agent: real devices, Firefox, Safari and screen readers.
+
 ## MariaDB storage (2027-01-01)
 
 **State 2027-01-01:** staging and production run on MariaDB (steps 1 to 3 of 4; restore test waived by the Product Owner). Step 4 from mid-January 2027: remove the file storage code and delete `polls.json.before-database` on both servers. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. [The procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the records of both switches.

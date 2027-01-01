@@ -531,3 +531,62 @@ body:has(.board) .header{--header-max:1320px}
 .own-poll{margin:calc(var(--u)*2) 0 0;font-size:.84rem}.own-poll a{font-weight:400}.own-poll+.visibility-notice{margin-top:calc(var(--u)*2)}
 /* The slogan keeps one line on very small phones, so the form does not move down. */
 @media(max-width:359px){.hero .slogan{font-size:7vw}}
+/* Times (NP-218): create form */
+.times-block{margin-top:calc(var(--u)*5);padding:calc(var(--u)*4);border:1px solid var(--border);border-radius:12px;background:var(--light)}
+.times-block[hidden],.vote-row[hidden],.day-head[hidden]{display:none}
+.times-block h3{margin:0 0 calc(var(--u)*2);font-size:.92rem}.times-block .tip{margin-top:calc(var(--u)*2)}
+.time-list{display:flex;flex-wrap:wrap;gap:6px}.time-list:not(:empty){margin-bottom:calc(var(--u)*3)}
+.time-editor{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.time-editor label{display:grid;gap:2px;font-size:.74rem;font-weight:650;color:var(--muted)}
+.time-editor input{width:112px;min-height:40px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:4px 10px;font-size:1rem}
+.time-editor .secondary{gap:6px;min-height:40px;padding:4px 14px}
+.time-error{flex:1 1 100%;margin:0;font-size:.8rem;color:var(--error)}.time-error:empty{display:none}
+.time-chip{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-size:.84rem;white-space:nowrap;padding-left:10px}
+.time-chip button{border:0;background:none;color:var(--muted);min-width:32px;min-height:32px;padding:0;font-size:1rem}.time-chip button:hover{color:var(--error)}
+.time-day{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:calc(var(--u)*1.5) 0;border-top:1px solid var(--border)}
+.time-day>.chip{min-width:86px;justify-content:space-between}
+.time-day .none{font-size:.84rem;color:var(--muted)}
+.time-day .link-button{min-height:32px;padding:0 6px;white-space:nowrap}
+.time-day .time-editor{flex:1 1 100%;padding:calc(var(--u)*2) 0 calc(var(--u)*2)}
+.times-month{margin:calc(var(--u)*2) 0 4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
+/* Times: voting list, table and calendar */
+.with-times .vote-row,.with-times .vote-row:is(fieldset){grid-template-columns:128px minmax(30px,1fr) 44px auto}
+.with-times .row-date{line-height:1.25}.with-times .row-date .d{display:block}
+.with-times .vote-row.flat .row-date .t{font-size:.8rem;font-weight:500;color:var(--muted)}
+.with-times .vote-row:not(.flat) .row-date .d{display:none}
+/* Times step back behind their day: smaller, regular weight, 80 % of the text colour. */
+.with-times .vote-row:not(.flat) .row-date .t{font-size:.84rem;font-weight:500;color:color-mix(in srgb,var(--text) 80%,var(--surface))}
+.day-head b{font-weight:750}
+.with-times .vote-row:not(.flat){border-top-color:color-mix(in srgb,var(--border) 55%,transparent)}
+.with-times .vote-row:not(.flat) .row-date{padding-left:12px}
+.day-head{display:flex;align-items:stretch;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-left:calc(var(--u)*2.5);background:var(--light)}
+.day-head b{align-self:center;font-size:.9rem;white-space:nowrap}
+.day-head .all{margin-left:auto;align-self:center;font-size:.74rem;color:var(--muted);white-space:nowrap}
+.day-head .narrow{display:none}.day-head .answers{flex:none;min-height:0;padding-block:5px}
+.day-head{min-height:41px}.bulk{display:block;width:100%;height:30px;padding:0;border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:99px;background:transparent;font-weight:750;font-size:.82rem}
+.bulk.yes{color:var(--yes-ink)}.bulk.maybe{color:var(--maybe-ink)}.bulk.no{color:var(--no-ink)}.bulk:hover{background:var(--surface);border-style:solid}
+.bulk[aria-pressed=true]{border-style:solid;border-color:currentColor;background:var(--surface)}
+.zone-note[hidden]{display:none}.zone-note{margin:0 0 calc(var(--u)*4);padding:calc(var(--u)*2) calc(var(--u)*3);border-radius:8px;background:var(--selected);font-size:.84rem}
+.verdict-headline .when{white-space:nowrap}
+.matrix-more{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 calc(var(--u)*2);font-size:.82rem;color:var(--muted)}.matrix-more .link-button{min-height:36px}
+.with-times .results-matrix thead small{font-size:.7rem}.with-times .results-matrix thead th:not(.win) small.t{font-weight:650;color:var(--text)}.with-times .results-matrix thead th.win small.t{font-weight:650}.with-times .results-matrix thead th:not(:first-child){padding-inline:3px}
+.with-times .poll-calendar button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}.poll-calendar small{display:block;font-size:.64rem;line-height:1.2;white-space:nowrap;overflow:hidden}
+.with-times #vote-calendar{margin-bottom:calc(var(--u)*5)}
+@media(max-width:560px){
+.with-times .vote-row,.with-times .vote-row:is(fieldset){grid-template-columns:minmax(0,1fr) auto auto}
+.bulk{height:36px}.day-head{min-height:47px}:where(.day-head) .answers{padding-inline:6px}.day-head{padding-left:calc(var(--u)*2)}.day-head .all{font-size:.74rem}.day-head .wide{display:none}.day-head .narrow{display:inline}
+.times-block{padding:calc(var(--u)*3)}.time-editor label{flex:1 1 90px}.time-editor input{width:100%;min-height:46px}.time-editor .secondary{min-height:46px;flex:1 1 100%}
+.time-chip button{min-width:40px;min-height:40px}.time-day .link-button{min-height:40px}
+.with-times .vote-row:not(.flat) .row-date{padding-left:6px}}
+@media(max-width:360px){.day-head .all{display:none}}
+@media(max-width:340px){.with-times .poll-calendar small{font-size:.54rem;letter-spacing:-.02em}}
+/* Very narrow rows, mostly with the "online" column: a long time wraps instead of touching the count. */
+@media(max-width:400px){.with-online .day-head .all{display:none}.with-times .row-date .t{white-space:normal}.with-times.with-online .row-date .t{font-size:.78rem}}
+/* Widths in which the bar does not fit between date and answers (two narrow cards side by side): the bar moves below the date, as on phones. */
+@media(min-width:561px) and (max-width:620px),(min-width:1000px) and (max-width:1279px){
+.board:is(.with-online,.with-times) .vote-row{grid-template:auto auto/minmax(0,1fr) auto auto;gap:2px 8px;align-content:stretch}
+.with-times .row-date .t{white-space:normal}.with-online .day-head .all{display:none}
+.board:is(.with-online,.with-times) .row-date{grid-area:1/1;align-self:end}.board:is(.with-online,.with-times) .count{grid-area:1/2;align-self:end}
+.board:is(.with-online,.with-times) .bar{grid-area:2/1/3/3;align-self:start}.board:is(.with-online,.with-times) .answers{grid-row:1/3}
+.board:is(.with-online,.with-times) .vote-row .answers{grid-column:3}
+}

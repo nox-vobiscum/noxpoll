@@ -92,6 +92,29 @@ function proof_for_code(array $poll, string $code): ?string {
     }
     return null;
 }
+/**
+ * A date of a poll is a day ("2027-01-16") or, if the host asks about times (NP-218), a day with a start and an
+ * optional end on the same day ("2027-01-16T19:00", "2027-01-16T14:00/18:00"). Text order is chronological order.
+ * In a poll with times, a plain day means "no set time".
+ */
+const NOXPOLL_MAX_DAYS = 24;
+const NOXPOLL_MAX_DATES = 40;
+const NOXPOLL_MAX_TIMES_PER_DAY = 8;
+function valid_date_option(mixed $date): bool {
+    if (!is_string($date) || !preg_match('~^(\d{4})-(\d{2})-(\d{2})(?:T((?:[01]\d|2[0-3]):[0-5]\d)(?:/((?:[01]\d|2[0-3]):[0-5]\d))?)?$~D', $date, $part)) return false;
+    return checkdate((int)$part[2], (int)$part[3], (int)$part[1]) && (!isset($part[5]) || $part[5] > $part[4]);
+}
+function date_day(string $date): string { return substr($date, 0, 10); }
+function date_time(string $date): string { return substr($date, 11); }
+function poll_has_times(array $poll): bool {
+    foreach ($poll['dates'] ?? [] as $date) if (date_time($date) !== '') return true;
+    return false;
+}
+/** IANA name of the creator's time zone, or null if the device sent none that is known. */
+function valid_time_zone(mixed $zone): ?string {
+    return is_string($zone) && in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true) ? $zone : null;
+}
+
 function valid_poll_id(string $id): bool { return (bool)preg_match('/^[A-Za-z0-9_-]{8}$/D', $id); }
 
 function retention_timestamp(mixed $value): ?DateTimeImmutable {
@@ -533,8 +556,10 @@ function create_poll(string $title, string $description, array $dates, int $maxS
     $build = static function (string $id) use ($title, $description, $dates, $options, $manage): array {
         $settings = poll_settings($options + ['dates'=>$dates]);
         $settings['location'] = clean_line($settings['location'], NOXPOLL_MAX_LOCATION_LENGTH);
-        return ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
+        $poll = ['id'=>$id,'title'=>$title,'description'=>$description,'dates'=>$dates,
             'ownerHash'=>token_hash($manage),'closed'=>false,'createdAt'=>gmdate('c'),'retentionPolicy'=>'anonymous_v1','voters'=>[]] + $settings;
+        $zone = poll_has_times($poll) ? valid_time_zone($options['timeZone'] ?? null) : null;
+        return $zone === null ? $poll : $poll + ['timeZone'=>$zone];
     };
     $limit = mutation_storage_limit($maxStorageBytes);
     if (database_enabled()) return [database_create_poll($build)['id'], $manage];

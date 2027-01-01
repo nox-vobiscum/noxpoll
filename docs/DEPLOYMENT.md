@@ -4,6 +4,11 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Times (NP-218) — before the release
+
+- No database change: `time_zone`, `starts_at` and `ends_at` exist since the move to MariaDB.
+- **Way back:** versions before this one do not know times. They would show several times of a day as the same day and could not store answers to them. After the first poll with times, fix forward instead of going back; polls with whole days are not affected.
+
 ## Search engine basics — 2027-01-01
 
 - [PR #43](https://github.com/nox-vobiscum/noxpoll/pull/43), merge commit `15a8a85`. New runtime files: `public/robots.txt`, `public/sitemap.xml`. Changed: `public/.htaccess`, `public/index.php`, `app.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.

@@ -39,6 +39,14 @@ Room to breathe comes before fitting everything on one screen (PO decision 2027-
    - Selected days appear grouped by month. Each has its name (click removes it) and a ring **○** ("takes place online only"). Online-only days are blue in the calendar. This works independently of the participant switch.
 - Footer bar: what is still missing, or "All set", plus what it costs each participant ("10 dates, 1 online only · everyone gives 10 answers"), and the create button.
 
+### Times (NP-218)
+
+- The switch "Ask about times" (default off) sits below "online only". Off means whole days, exactly as without the feature; typed times are kept in this tab.
+- On: a block below the calendar takes the times **once for all days**. Start is required, end is optional and on the same day ("14–18 Uhr", "ab 19 Uhr"). Below it each day has its own row, where times can be added or removed; "same as all days" undoes that.
+- A day without a time is called "ohne feste Uhrzeit" / "no set time", never "all day". A day has times or no set time, not both.
+- At least one time is needed. At most 24 days, 8 times per day and 40 dates. A typed time that was not added stops the form once.
+- "Online only" (the ring) applies to the day and all its times.
+
 ### Explanation below the form (NP-226)
 
 - Start page only, after the complete form: three steps, "Good to know", four folded questions and a link to the FAQ. Plain text on the page background; the form stays the only card and keeps its position.
@@ -72,7 +80,12 @@ The field follows the visitor's selection **immediately**. While unsaved it has 
 - Keyboard: J = yes, W = if needed, N = no, O = online.
 - Below the list: comment (optional, max 200, visible to everyone), "× N open to 'No'" (only while some are answered and some open), save button.
 
+**With times (NP-218):** the times stand below their day, smaller and in 80 % of the text colour, so the day leads. A day with several times has a heading with dashed buttons that answer all its times at once; a second click takes them back. "Best first" lists single dates with day and time. The calendar shows the best time of each day, and a click shows the times of that day below it. The result names day and time. If the clock of the device differs from the time zone of the poll on any of its days, a note says so; times are never converted.
+
 ### "Who can when" card (right)
+
+With times and more than ten dates the table starts with the six best, in chronological order; "Show all" opens the rest. The selection follows the stored answers, so columns do not jump while answering.
+
 
 - Own row "Du / You" is there from the start, so nothing shifts while answering.
 - One column per date, one row per person, with tile spacing of 4 px horizontal and 3 px vertical.
