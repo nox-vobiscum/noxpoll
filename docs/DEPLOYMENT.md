@@ -81,7 +81,7 @@ The redesign needed no data migration: the new poll and answer fields are option
 
 ## Moving polls to MariaDB (STORAGE-001)
 
-**State 2027-01-01:** code prepared and tested locally, nothing switched. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
+**State 2027-01-01:** staging runs on MariaDB, production still on `polls.json`. Without `database.conf` the application uses `polls.json` exactly as before; the file is the only switch.
 
 | Part | Place |
 | --- | --- |
@@ -104,7 +104,11 @@ The redesign needed no data migration: the new poll and answer fields are option
 
 **Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist.
 
-**Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8. Open before the switch: the host's version (10.11 on 2026-12-09), a real connection there, a restore of all tables on staging, and the same tests in GitHub Actions.
+**Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8 and in GitHub Actions on 10.11; the release workflow repeats them before every production upload.
+
+**Staging switch, 2027-01-01.** The code was uploaded first with the file still in use (`ops/noxpoll-mariadb-code-staging`, candidate `1b0e535`; run reported as successful by the Product Owner). The Product Owner then created the database in the staging account (MariaDB 10.11.20, access from `localhost`) and followed the steps above: 5 polls, 13 dates, 10 people and 28 answers converted. A poll created during maintenance appeared in the table `polls`. The Product Owner confirmed the remaining checks: an imported poll with its answers, a change by participant code, and access after maintenance ended.
+
+**Open before production:** a restore of all tables from the provider's backup on staging. The new database has no backup before the next nightly run.
 
 ## STAGING-001 — target-host verification (2026-12-23)
 
