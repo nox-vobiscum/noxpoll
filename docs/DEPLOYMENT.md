@@ -4,6 +4,13 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Search engine basics — 2027-01-01
+
+- [PR #43](https://github.com/nox-vobiscum/noxpoll/pull/43), merge commit `15a8a85`. New runtime files: `public/robots.txt`, `public/sitemap.xml`. Changed: `public/.htaccess`, `public/index.php`, `app.js`, `styles.css` and `src/info.php`. No stored data changed, no migration.
+- Staging in two steps from the one-time branches `ops/noxpoll-seo-basics-staging` and `ops/noxpoll-hero-staging` (slogan back as the large claim). The Product Owner reported the first run as successful; it checks that `robots.txt` and `sitemap.xml` are served and that unknown polls get the application's own 404.
+- The Product Owner confirmed production as live. Their check after the release showed `robots.txt` and `sitemap.xml` with 200 and an unknown poll with 404, all with `X-Robots-Tag: noindex`, and the gate variable was updated at the end of the run. The run logs were not read here.
+- Rollback target, subject to separate Owner authorization: `3a034c4`. A rollback does not remove the two new files from the server.
+
 ## Tighter voting card — 2027-01-01
 
 - [PR #42](https://github.com/nox-vobiscum/noxpoll/pull/42), merge commit `3a034c4`. Changed runtime files: `public/index.php`, `app.js`, `poll.js` and `styles.css`. No stored data changed, no migration.
