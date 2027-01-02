@@ -129,7 +129,7 @@ Both are secondary, also for the host, and must not push result or board down.
 
 ### Link previews
 
-Shared links show `public/assets/share.png` (1200×630, readable when cropped to a square), the poll title and a short invitation in the page language. The poll description, names and answers are left out. The Apple touch icon fills the whole square because iOS rounds it itself; transparent corners turned white in messengers.
+Shared links show `public/assets/share.png` (1200×630, only logo and name, because messengers often show it as a small square; raise `?v=` in `public/index.php` when it changes, since they keep known images), the poll title and a short invitation in the page language. The poll description, names and answers are left out. The Apple touch icon fills the whole square because iOS rounds it itself; transparent corners turned white in messengers.
 
 ### Search engines
 
