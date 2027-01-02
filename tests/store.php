@@ -54,7 +54,7 @@ function initialize_storage(string $storagePath): void {
 
 try {
     initialize_storage($path);
-    verify(NOXPOLL_MAX_STORED_POLLS === 200, 'Configured poll limit is 200 stored polls');
+    verify(NOXPOLL_MAX_STORED_POLLS === 2000, 'Configured poll limit is 2000 stored polls');
     verify(NOXPOLL_MAX_PARTICIPANTS_PER_POLL === 100, 'Configured participant limit is 100 per poll');
     verify(NOXPOLL_MAX_STORAGE_BYTES === 16 * 1024 * 1024, 'Configured active storage limit is 16 MiB');
     verify(clean_text(str_repeat('ö', 120), 110) === str_repeat('ö', 110), 'Text is cut by characters, not bytes');
@@ -429,10 +429,14 @@ try {
     initialize_storage($pollLimitPath);
     putenv('NOXPOLL_DATA_PATH='.$pollLimitPath);
     $pollLimitIds = [];
-    for ($index = 0; $index < NOXPOLL_MAX_STORED_POLLS - 1; ++$index) {
-        [$pollLimitId] = create_poll('Poll limit '.$index, '', ['2030-06-05']);
-        $pollLimitIds[] = $pollLimitId;
-    }
+    for ($index = 0; $index < 2; ++$index) $pollLimitIds[] = create_poll('Poll limit '.$index, '', ['2030-06-05'])[0];
+    // The rest is filled in one write; creating them one by one would rewrite the growing file 2000 times.
+    with_polls(function (&$polls) use ($pollLimitIds): void {
+        for ($index = 2; $index < NOXPOLL_MAX_STORED_POLLS - 1; ++$index) {
+            $fillId = sprintf('F%07d', $index);
+            $polls[$fillId] = ['id'=>$fillId,'title'=>'Poll limit '.$index] + $polls[$pollLimitIds[0]];
+        }
+    }, true);
     verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS - 1, 'Poll creation succeeds immediately below the configured limit');
     [$lastPollId, $lastPollManage] = create_poll('Poll at limit', '', ['2030-06-05']);
     verify(count(with_polls(fn($polls) => $polls)) === NOXPOLL_MAX_STORED_POLLS, 'Poll creation reaches the configured limit');

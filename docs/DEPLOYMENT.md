@@ -1,8 +1,31 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2027-01-01).** Production was released from `94f198b6290cc5fa410e14aa120399d24efe963a`; the staging upload of candidate `55e13b0` (same tree) was started, its result was not read here. This includes the airy layout with one favourite, the participant code, the link preview, the redesign, the shared Toolbox footer and landing page top, the rewritten information pages and localized error messages. Public-pilot release gates remain open.
+**Current checkpoint (2027-01-02).** Production and staging run on MariaDB and contain everything up to the language addresses (PR #46, `e421e35`). The link preview image (PR #47, `e618de4`) is live as well. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
+
+## Standard release path
+
+Used for every release since 2026-12-30. The Product Owner approves staging and production, together or separately; merges and workflow starts run in their terminal.
+
+1. **Build** on a feature branch with docs and tests. Include the record of the previous release, so that no separate documentation pull request is needed.
+2. **One-time staging branch** `ops/noxpoll-<topic>-staging`, one commit on top of the candidate. Choose a name that does not exist on GitHub yet: the upload only starts when the branch is created. Copy from [`tools/deploy/staging-template/`](../tools/deploy/staging-template/):
+   - `staging-redesign-upload.yml` to `.github/workflows/`, with the candidate SHA (twice), topic and branch name.
+   - `redesign-staging-upload.py` to `tools/deploy/`, with `BASELINE` = the candidate uploaded last, the changed and new files, and a text that only the new version contains. `index.php` is uploaded last. New runtime files also belong in `package.sh`.
+3. **Rehearse:** `verify-staging.sh` on the clean candidate, then `dry_run.py` from the same folder. It simulates FTPS but asks a real PHP server.
+4. **Push** the feature branch first, then the staging branch. The second push starts the upload.
+5. **Production:** fill in `release-block.sh` and hand it over as one block. Split into single steps, parts were skipped once. It waits for the staging run of exactly this commit, merges only the reviewed commit, opens the gate, starts the workflow with the merge SHA, and closes the gate again even after an error.
+6. **Afterwards:** fetch `main`, write the record here, delete the feature and staging branch on GitHub.
+
+**Last staging baseline:** `2802fe9f7aedf354de436f78f9ad6796de807308`.
+
+Never touch poll data on production: real polls with real votes exist since 2026-12-31. Private files such as `src/store.php` are never requested over HTTPS as an upload check; an early script did that and turned a good run red.
+
+## Link preview image — 2027-01-02
+
+- [PR #47](https://github.com/nox-vobiscum/noxpoll/pull/47), merge commit `e618de4`. Changed runtime files: `public/assets/share.png` and `public/index.php`. The slogan is gone from the image because it was unreadable in the small square of messengers (Product Owner, from a WhatsApp screenshot). New address `?v=2`, so that messengers fetch it again.
+- Staging from the one-time branch `ops/noxpoll-share-image-staging` (`496af48`). The Product Owner approved staging and production together. They confirmed production with a WhatsApp screenshot of the new image. The run logs were not read here.
+- **Way back** (`e421e35`, subject to separate Owner authorization): no effect on polls.
 
 ## Language addresses (NP-228) — 2027-01-02
 
@@ -117,7 +140,7 @@ The redesign needed no data migration: the new poll and answer fields are option
 6. Open `/?maintenance=KEY` and check an existing poll and a complete test poll. Other visitors still see the 503 text.
 7. Delete `maintenance`. Delete the local copies of `polls.json` and `import.sql`; they contain real names.
 
-**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist.
+**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist, and only while the result stays below 16 MiB.
 
 **Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8 and in GitHub Actions on 10.11; the release workflow repeats them before every production upload.
 

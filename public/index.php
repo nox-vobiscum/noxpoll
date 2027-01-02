@@ -95,10 +95,15 @@ if ($staging) {
     foreach (['', '.lock', '.retention-cleanup-date', '.ratelimit.json', '.ratelimit.json.lock', '.ratelimit.key'] as $suffix) {
         if (is_link($polls.$suffix)) staging_unavailable();
     }
-    foreach (['/database.conf', '/maintenance'] as $name) {
+    foreach (['/database.conf', '/maintenance', '/live-off'] as $name) {
         if (is_link($storage.$name)) staging_unavailable();
     }
     define('NOXPOLL_STAGING_DATA_PATH', $polls);
+}
+// Open poll pages ask every few seconds (NP-109). That needs neither the session, which would block other requests of
+// this visitor, nor the daily cleanup.
+if (isset($_GET['live']) && in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)) send_live_state();
+if ($staging) {
     session_name('NOXPOLLSTAGINGSESSID');
     $sessionOptions += ['save_handler'=>'files','save_path'=>$sessions,'cookie_domain'=>'','cookie_path'=>'/'];
     if (!@session_start($sessionOptions)) staging_unavailable();
@@ -130,6 +135,26 @@ function current_url(bool $staging): string {
         return 'http://'.$host.'/';
     }
     return 'https://noxpoll.at/';
+}
+/** 204: nothing new. 404: the poll is gone. 410: live updates are switched off. The page tells them from server errors by the JSON. */
+function send_live_state(): never {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    header('X-Content-Type-Options: nosniff');
+    if (live_seconds()===0) { http_response_code(410); exit('{"live":false}'); }
+    $id=preg_match('~^/p/([^/]+)$~D',request_path(),$match)?rawurldecode($match[1]):'';
+    try { $poll=find_poll($id); }
+    catch (PollStorageUnavailableException $error) {
+        poll_storage_unavailable($error);
+        http_response_code(503);
+        header('Retry-After: 60');
+        exit('{}');
+    }
+    if ($poll===null) { http_response_code(404); exit('{"deleted":true}'); }
+    $state=poll_state($poll,own_answer($poll,$_COOKIE['noxpoll_v_'.$id]??null));
+    if ($_GET['live']===$state['version']) { http_response_code(204); exit; }
+    exit(json_encode($state,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
 }
 function move(string $to): never { header('Location: '.$to, true, 303); exit; }
 function poll_path(string $id): string { return '/p/'.rawurlencode($id); }
@@ -335,6 +360,15 @@ $copy['en'] += [
  'withdraw'=>'Delete my answer','withdrawWarning'=>'Your name, answers and comment will be deleted. Everyone sees that an answer was withdrawn, but not whose.',
  'withdrawConfirm'=>'Permanently delete','withdrawDone'=>'Your answer was deleted.',
  'withdrawnCount'=>['answer was withdrawn','answers were withdrawn'],
+];
+// Live updates of an open poll page (NP-109).
+$copy['de'] += [
+ 'newAnswers'=>['neue Antwort','neue Antworten'],'liveClosed'=>'Die Umfrage wurde geschlossen.','liveReopened'=>'Die Umfrage ist wieder geöffnet.',
+ 'liveDeleted'=>'Diese Umfrage gibt es nicht mehr.','liveOwn'=>'Deine Antwort wurde in einem anderen Fenster oder auf einem anderen Gerät geändert.','reload'=>'Neu laden',
+];
+$copy['en'] += [
+ 'newAnswers'=>['new answer','new answers'],'liveClosed'=>'The poll was closed.','liveReopened'=>'The poll is open again.',
+ 'liveDeleted'=>'This poll no longer exists.','liveOwn'=>'Your answer was changed in another window or on another device.','reload'=>'Reload',
 ];
 $copy['de'] += ['shareText'=>'Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'];
 $copy['en'] += ['shareText'=>'Which date suits you? Just vote, no account needed.'];
@@ -595,8 +629,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         try { $poll=find_poll($pollId); } catch (PollStorageUnavailableException $e) { $storageUnavailable=poll_storage_unavailable($e); }
     }
 }
-$existing=null;
-if ($poll && is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'],token_hash($proof))) {$existing=$voter;break;}
+$existing=$poll?own_answer($poll,$proof):null;
 if ($storageUnavailable) {
     http_response_code(503);
     $poll=null; $expiredHost=false; $isHost=false;
@@ -705,13 +738,7 @@ function render_own_code(string $code, bool $explain, array $t): void {
 }
 /** Data for the live preview. Never includes proof or owner hashes. */
 function poll_data(array $poll, array $settings, ?array $existing, bool $saved, bool $host): string {
-    $voters=array_map(static fn(array $v): array=>[
-        'name'=>$v['name'],'votes'=>(object)$v['votes'],'online'=>$v['online']??[],'comment'=>$v['comment']??'',
-        'own'=>$existing!==null&&$v['proofHash']===$existing['proofHash'],
-    ],$poll['voters']);
-    // Says which stored answer in which state the form shows, without exposing its proof hash.
-    $base=$existing===null?'':substr(hash('sha256',json_encode([$poll['id']??'',$existing['proofHash'],$existing['name'],$existing['votes'],$existing['online']??[],$existing['comment']??''],JSON_THROW_ON_ERROR)),0,24);
-    return json_encode(['base'=>$base,'dates'=>$poll['dates'],'timeZone'=>$poll['timeZone']??null,'closed'=>$poll['closed'],'voters'=>$voters,'justSaved'=>$saved,'host'=>$host,
+    return json_encode(poll_state($poll,$existing)+['live'=>live_seconds(),'dates'=>$poll['dates'],'timeZone'=>$poll['timeZone']??null,'justSaved'=>$saved,'host'=>$host,
         'settings'=>['allowMaybe'=>$settings['allowMaybe'],'allowOnline'=>$settings['allowOnline'],'preferOnsite'=>$settings['preferOnsite'],'onlineDays'=>$settings['onlineDays']]],
         JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 }
@@ -911,5 +938,5 @@ $field=static fn(string $name, string $stored): string => $editFailed&&is_string
 <?php foreach(['about'=>['menuAbout',$aboutUrl],'faq'=>['menuFaq',$faqUrl],'imprint'=>['menuImprint',$imprintUrl],'privacy'=>['menuPrivacy',$privacyUrl]] as $page=>[$key,$url]): ?><a href="<?=h($url)?>" data-lang-href<?=ti($key)?><?=$infoPage===$page?' aria-current="page"':''?>><?=h($t[$key])?></a>
 <?php endforeach; ?></nav><?php endif; ?>
 <footer class="tbx"><nav class="tbx-tools" aria-label="Toolbox"><span class="tbx-label">Toolbox:</span><a class="tbx-app" href="https://easytimer.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-easytimer.ico" alt="" width="14" height="14">easyTimer</a><a class="tbx-app tbx-here" href="<?=h($homeUrl)?>" data-lang-href><img src="/assets/favicon.svg" alt="" width="14" height="14">NoxPoll</a><a class="tbx-app" href="https://planning-poker.at/" target="_blank" rel="noopener noreferrer"><img src="/assets/toolbox-planning-poker.png" alt="" width="14" height="14">Planning Poker</a></nav><div class="tbx-meta"><span>Crafted with <span class="footer-heart" role="img" aria-label="love">&#x2665;&#xFE0E;</span> by <a href="https://rolandseper.at" target="_blank" rel="noopener noreferrer">Roland B. Seper</a> | <a href="https://rbsnet.at" target="_blank" rel="noopener noreferrer">rbsnet.at</a> © <?=(new DateTimeImmutable('now',new DateTimeZone('Europe/Vienna')))->format('Y')?></span><span class="tbx-legal"><a href="<?=h($imprintUrl)?>" data-lang-href<?=ti('menuImprint')?>><?=h($t['menuImprint'])?></a><a href="<?=h($privacyUrl)?>" data-lang-href<?=ti('menuPrivacy')?>><?=h($t['menuPrivacy'])?></a></span></div></footer>
-<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tiedMore','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','openShort','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','shareLink','backToPoll','backToCreate','backToHome','hour','timeRange','timeFrom','timeRangeShort','timeFromShort','noTime','noTimeShort','timeStart','timeEnd','timeAdd','timeZoneTip','timeMore','timeDone','timeReset','timeRemove','allDays','missingTime','plainDays','tooManyDates','timeNoStart','timeOrder','timeTooMany','timeTwice','timePending','allTimes','allTimesShort','allTimesOf','zoneNote','bestSix','bestSixOnly','showAllDates','allDates','moreDates','calTimesHint','bestTime','cities'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+<script type="application/json" id="ui-dictionary"><?=json_encode(array_intersect_key($t,array_flip(['copy','copied','remove','months','weekdays','shortMonths','shortDays','longDays','languageError','daysCount','answersCount','responses','commentNotes','netDay','allSet','stillOpen','missingTitle','missingDate','costDates','netCount','noDates','leading','tiedMore','closedShort','previewNote','noneFits','canAll','canSome','ofOnline','confirmed','openShort','netResult','cannot','otherwise','and','fillNoOne','fillNoMany','savedState','mustAttend','you','openAnswer','yesOnline','maybeOnline','yes','maybe','no','calHint','keysHint','none','results','participants','save','update','copyLink','shareLink','backToPoll','backToCreate','backToHome','hour','timeRange','timeFrom','timeRangeShort','timeFromShort','noTime','noTimeShort','timeStart','timeEnd','timeAdd','timeZoneTip','timeMore','timeDone','timeReset','timeRemove','allDays','missingTime','plainDays','tooManyDates','timeNoStart','timeOrder','timeTooMany','timeTwice','timePending','allTimes','allTimesShort','allTimesOf','zoneNote','bestSix','bestSixOnly','showAllDates','allDates','moreDates','calTimesHint','bestTime','cities','people','withdrawnCount','newAnswers','liveClosed','liveReopened','liveDeleted','liveOwn','reload'])), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
 </body></html>

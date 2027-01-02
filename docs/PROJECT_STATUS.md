@@ -8,6 +8,44 @@
 
 **Verification (local):** all suites with the file and with MariaDB 11.8, on PHP's development server and in headless Chromium. NOT RUN by the agent: Apache with the changed `public/.htaccess`, real devices, Firefox, Safari, screen readers, link previews in real messengers.
 
+## Live updates (NP-109) — 2027-01-02
+
+**State:** implemented locally on `feature/live-update`, on top of NP-230; not released. No database change. [UI_DESIGN.md](UI_DESIGN.md#live-updates-np-109) owns the behaviour.
+
+**How it works.** `GET /p/ID?live=VERSION` answers 204 if nothing changed, otherwise the public state of the poll with its new version, a hash of that state. 404 with `{"deleted":true}` means the poll is gone; an error page of the web server counts as a failure. The request starts no session, skips the daily cleanup, does not count towards the rate limits and never carries the host link. The interval is `NOXPOLL_LIVE_SECONDS` in `src/store.php`.
+
+**Switching it off without a deployment:** an empty file `live-off` in the data folder (production `var/`, staging `var/staging/` in the separate staging account) stops the updates, with the database as well. For emergencies only. An empty file `live-off-false` is prepared in both folders and has no effect; rename it to `live-off` to switch off, and back to switch on again. Pages that are already open stop with their next question and start again only after a reload.
+
+**Measurement** on one development computer with MariaDB 11.8 and PHP's development server, **not the hosting server**; median / 95th percentile. 100 visible tabs ask about 14 times a second, with 4 SELECTs each.
+
+| Poll | Nothing new | Changed | Whole page |
+| --- | --- | --- | --- |
+| 8 dates, 12 people | 1.9 / 2.5 ms, empty | 1.9 / 2.6 ms, 3 KB | 2.9 / 3.7 ms, 42 KB |
+| 40 dates, 100 people | 4.3 / 5.5 ms, empty | 4.8 / 5.8 ms, 108 KB | 12 / 14 ms, 674 KB |
+
+**Verification (local):** all suites with the file and with MariaDB, including the new `tests/live_browser.mjs`, in headless Chromium. NOT RUN by the agent: the hosting server, real devices, Firefox, Safari and screen readers.
+
+## Poll capacity (NP-230) — 2027-01-02
+
+**State:** implemented locally, not released. `NOXPOLL_MAX_STORED_POLLS` is 2,000 instead of 200. No database change is needed.
+
+**Measurement** with MariaDB 11.8 and a 64 MB buffer pool on one development computer, **not the hosting server**. Times are median / 95th percentile in milliseconds. "Typical" has 8 dates and 12 people per poll, "full" has 40 dates and 100 people in every poll.
+
+| Polls | Content | Size | Open | Answer | Create | Delete all polls in one go |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 | typical | 4 MB | 1.6 / 2.4 | 3.5 / 5.4 | 3.3 / 6.0 | 0.2 s |
+| 2,000 | typical | 28 MB | 1.4 / 2.0 | 4.5 / 7.1 | 4.6 / 8.4 | 2 s |
+| 5,000 | typical | 65 MB | 2.2 / 2.8 | 4.2 / 5.9 | 3.8 / 4.8 | 7 s |
+| 200 | full | 72 MB | 6.8 / 9.6 | 8.8 / 11 | 13 / 72 | 6 s |
+| 1,000 | full | 343 MB | 7.6 / 11 | 9.8 / 82 | 13 / 100 | 34 s |
+| 2,000 | full | 679 MB | 9.2 / 13 | 12 / 96 | 18 / 95 | 65 s |
+
+**Reasons for 2,000.** Speed does not limit the number; disk space does. 2,000 typical polls need about 28 MB, and even the worst case stays below 1 GB. 5,000 would be fast enough but could reach about 1.7 GB (calculated), and the database quota of the hosting package is not known. The limit also bounds abuse: one address can create 6 polls an hour, so it needs about two weeks to fill the store.
+
+**Cleanup.** It runs inside a visitor's request and deleted everything expired in one transaction. With a large backlog that could take longer than a request may last, and would then start again from zero each time. It now removes at most 20 polls per request (about 0.7 s in the worst case here) and marks the day as done only when nothing expired is left. Expired polls stay invisible in the meantime.
+
+**Other limits.** 100 people per poll and the request limits are unchanged. The 16 MiB ceiling applies only to the old file storage, which shares the poll limit and would reach the ceiling first. `convert.php restore` refuses a result above it, so a large store cannot go back to the file.
+
 ## Times (2027-01-02)
 
 **State:** released to staging and production on 2027-01-02 ([record](DEPLOYMENT.md#times-np-218--2027-01-02)) (NP-218). [UI_DESIGN.md](UI_DESIGN.md#times-np-218) owns the behaviour. A date is stored as text: a day, or a day with its time (`2027-01-16T14:00/18:00`). Everything that works with dates therefore stays the same, and polls with whole days are unchanged. The tables already had the columns, so the database needs no change.
@@ -18,7 +56,7 @@
 
 **State 2027-01-01:** staging and production run on MariaDB (steps 1 to 3 of 4; restore test waived by the Product Owner). Step 4 from mid-January 2027: remove the file storage code and delete `polls.json.before-database` on both servers. The Product Owner accepted moving to MariaDB first and adding times (NP-218) afterwards. [The procedure](DEPLOYMENT.md#moving-polls-to-mariadb-storage-001) has the steps, the way back and the records of both switches.
 
-**Local measurement** (one computer, not the host): with 2,000 stored polls and 242,000 answers, reading a poll took 1.5 to 2.5 ms and saving an answer 2 to 5 ms, about the same as with 200 polls. The limit of 200 polls is unchanged; raising it is part of NP-230.
+**Local measurement** (one computer, not the host): with 2,000 stored polls and 242,000 answers, reading a poll took 1.5 to 2.5 ms and saving an answer 2 to 5 ms, about the same as with 200 polls. The limit was raised afterwards, see [NP-230](#poll-capacity-np-230--2027-01-02).
 
 ## Search engine basics (2027-01-01)
 

@@ -90,6 +90,7 @@ From the repository root, initialize `var/polls.json` with exactly `[]` only for
 ```bash
 php -l public/index.php
 php -l public/router.php
+php -l src/database.php
 php -l src/info.php
 php -l src/store.php
 node --check public/assets/app.js
@@ -106,7 +107,9 @@ git diff --check
 git status --short --branch
 ```
 
-Two optional browser checks need a local Chromium-based browser: `NOXPOLL_BROWSER=<path> node tests/menu_browser.mjs` and `... node tests/language_browser.mjs`. They are not part of CI.
+Four browser checks need a local Chromium-based browser and are not part of CI: `NOXPOLL_BROWSER=<path> node tests/<name>_browser.mjs` with `menu`, `language`, `participant_code` and `times`. The suites are independent of each other and can run in parallel.
+
+Staging and production store polls in MariaDB. `tests/tools/with_mariadb.sh` starts a private test server without root and runs the storage tests and, with `--browser`, the browser checks against it.
 
 Choose checks proportionate to the approved change and applicable gates. A documentation-only correction needs factual/reference/scope review and `git diff --check`, not repetition of an already successful runtime regression suite solely because prose changed. Report checks actually run separately from historical or PO-provided results.
 

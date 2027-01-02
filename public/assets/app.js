@@ -324,14 +324,14 @@ if (picker) {
 // Language switch without reload. All texts come from the PHP dictionary through explicit targets.
 const menuStatus = document.getElementById('menu-status');
 const languageLinks = [...document.querySelectorAll('[data-language-option]')];
-const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2, plainDays: 2 };
+const ARRAY_SIZES = { months: 12, weekdays: 7, shortMonths: 12, shortDays: 7, longDays: 7, people: 2, daysCount: 2, answersCount: 2, responses: 2, commentNotes: 2, plainDays: 2, withdrawnCount: 2, newAnswers: 2 };
 const REQUIRED_STRINGS = ['copy', 'copied', 'remove', 'noDates', 'languageDe', 'languageEn', 'languageStatus', 'languageError',
   'netDay', 'allSet', 'stillOpen', 'missingTitle', 'missingDate', 'costDates', 'netCount', 'leading', 'tiedMore', 'closedShort', 'previewNote',
   'noneFits', 'canAll', 'canSome', 'ofOnline', 'confirmed', 'openShort', 'netResult', 'cannot', 'otherwise', 'and', 'fillNoOne', 'fillNoMany', 'savedState',
   'mustAttend', 'you', 'openAnswer', 'yesOnline', 'maybeOnline', 'calHint', 'keysHint', 'none', 'results', 'participants', 'yes', 'maybe', 'no', 'save', 'update',
   'hour', 'timeRange', 'timeFrom', 'timeRangeShort', 'timeFromShort', 'noTime', 'noTimeShort', 'timeStart', 'timeEnd', 'timeAdd', 'timeZoneTip', 'timeMore', 'timeDone', 'timeReset',
   'timeRemove', 'allDays', 'missingTime', 'tooManyDates', 'timeNoStart', 'timeOrder', 'timeTooMany', 'timeTwice', 'timePending', 'allTimes', 'allTimesShort', 'allTimesOf', 'zoneNote',
-  'bestSix', 'bestSixOnly', 'showAllDates', 'allDates', 'moreDates', 'calTimesHint', 'bestTime'];
+  'bestSix', 'bestSixOnly', 'showAllDates', 'allDates', 'moreDates', 'calTimesHint', 'bestTime', 'liveClosed', 'liveReopened', 'liveDeleted', 'liveOwn', 'reload'];
 const isText = value => typeof value === 'string' && value !== '';
 function targetKeys() {
   const keys = new Set(REQUIRED_STRINGS);

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/database.php';
 
-const NOXPOLL_MAX_STORED_POLLS = 200;
+const NOXPOLL_MAX_STORED_POLLS = 2000;
 const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
 const NOXPOLL_MAX_STORAGE_BYTES = 16 * 1024 * 1024;
 const NOXPOLL_MAX_LOCATION_LENGTH = 160;
@@ -14,6 +14,8 @@ const NOXPOLL_RATE_LIMITS = [
     'code' => ['limit' => 20, 'window' => 600],
 ];
 const NOXPOLL_RATE_LIMIT_MAX_ENTRIES = 5000;
+/** Seconds between two checks of an open, visible poll page (NP-109); the page varies them by up to a fifth. */
+const NOXPOLL_LIVE_SECONDS = 7;
 /** Participant codes: 32 characters without 0/O and 1/I, so eight of them are 40 random bits. */
 const NOXPOLL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const NOXPOLL_CODE_LENGTH = 8;
@@ -652,6 +654,29 @@ function withdraw_vote(string $pollId, ?string $proof, ?DateTimeImmutable $now =
         }
         throw new PollRequestException('answerGone');
     }, true);
+}
+/** An (empty) file live-off in the data folder stops the live updates, also in pages that are already open. */
+function live_seconds(): int { return file_exists(dirname(data_path()).'/live-off') ? 0 : NOXPOLL_LIVE_SECONDS; }
+/** The stored answer that belongs to the cookie of this browser. */
+function own_answer(array $poll, mixed $proof): ?array {
+    if (is_string($proof)) foreach ($poll['voters'] as $voter) if (hash_equals($voter['proofHash'], token_hash($proof))) return $voter;
+    return null;
+}
+/**
+ * What changes while a poll page is open, as its visitor may see it. Never includes proof or owner hashes.
+ * `version` covers everything else in it, so equal versions mean that nothing has changed.
+ */
+function poll_state(array $poll, ?array $existing): array {
+    // Names are not unique. The key tells people apart; the proof behind it holds a random salt and cannot be guessed from it.
+    $voters = array_map(static fn(array $v): array => [
+        'key'=>substr(hash('sha256', 'live:'.$v['proofHash']), 0, 12),
+        'name'=>$v['name'], 'votes'=>(object)$v['votes'], 'online'=>$v['online'] ?? [], 'comment'=>$v['comment'] ?? '',
+        'own'=>$existing !== null && $v['proofHash'] === $existing['proofHash'],
+    ], $poll['voters']);
+    // Says which stored answer in which state the form shows, without exposing its proof hash.
+    $base = $existing === null ? '' : substr(hash('sha256', json_encode([$poll['id'] ?? '', $existing['proofHash'], $existing['name'], $existing['votes'], $existing['online'] ?? [], $existing['comment'] ?? ''], JSON_THROW_ON_ERROR)), 0, 24);
+    $state = ['base'=>$base, 'closed'=>$poll['closed'], 'withdrawn'=>withdrawn_count($poll), 'voters'=>$voters];
+    return ['version'=>substr(hash('sha256', json_encode($state, JSON_THROW_ON_ERROR)), 0, 24)] + $state;
 }
 function withdrawn_count(array $poll): int { return max(0, is_int($poll['withdrawn'] ?? null) ? $poll['withdrawn'] : 0); }
 function set_closed(string $id, string $manage, bool $closed, ?DateTimeImmutable $now = null): void {

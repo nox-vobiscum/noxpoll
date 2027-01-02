@@ -385,6 +385,10 @@ body:has(.board) .header{--header-max:1320px}
 .own-code-row{gap:calc(var(--u)*2) calc(var(--u)*3)}
 .own-code .copy-btn{min-height:38px;padding:4px 14px;font-size:.82rem}
 .own-code p{margin-top:calc(var(--u)*2.5);line-height:1.55}
+/* Floats, so that the explanation stands beside the copy button whenever both fit and otherwise below; its text always gets the full width. */
+.own-code.fresh{display:flow-root}
+.own-code.fresh .own-code-row{float:left;margin-right:14px;gap:calc(var(--u)*2) 10px}.own-code.fresh input{width:10ch}.own-code.fresh .copy-btn{padding-inline:11px}
+.code-why{margin-top:0}.code-why summary{float:left;min-height:38px}.own-code .code-why p{clear:both;margin:0;padding-top:8px}
 .withdrawn-note{margin-top:calc(var(--u)*4)}
 @media(min-width:561px){
 .main.wide:has(.board){padding:calc(var(--u)*8) 0 calc(var(--u)*10)}
@@ -479,7 +483,7 @@ body:has(.board) .header{--header-max:1320px}
 .copy-link{position:absolute;top:0;right:0;z-index:1}.copy-link summary{justify-content:center;width:44px;min-height:44px;padding:0;margin-left:auto}.copy-link svg{display:block}.copy-link .copy-label{display:none}.copy-link .share-label{display:block}
 .card-head .saved-note{flex-basis:100%}
 .copy-link.done summary{background:var(--accent);color:var(--on-accent)}
-.own-code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.own-code-row label,.own-code-row input{grid-column:1}.own-code-row .copy-btn{grid-column:2;grid-row:1/3}.own-code-row input{font-size:1.2rem}.own-code-row label{white-space:nowrap}.own-code.fresh{padding-inline:14px}
+.own-code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.own-code-row label,.own-code-row input{grid-column:1}.own-code-row .copy-btn{grid-column:2;grid-row:1/3}.own-code-row input{font-size:1.2rem}.own-code-row label{white-space:nowrap}.own-code.fresh{padding-inline:14px}.own-code.fresh .own-code-row{float:none;margin-right:0;gap:2px 12px}
 .own-actions.pair{font-size:.78rem}
 }
 /* Result field: one favourite in three lines, everything else behind the chevron. */
@@ -590,3 +594,13 @@ body:has(.board) .header{--header-max:1320px}
 .board:is(.with-online,.with-times) .bar{grid-area:2/1/3/3;align-self:start}.board:is(.with-online,.with-times) .answers{grid-row:1/3}
 .board:is(.with-online,.with-times) .vote-row .answers{grid-column:3}
 }
+/* Live updates (NP-109): a toast for new answers, a lasting notice if the page is outdated, and a short glow of the new row. */
+.live-toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));z-index:20;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:11px 18px;border-radius:999px;background:var(--text);color:var(--surface);font-size:.92rem;font-weight:650;line-height:1.35;box-shadow:0 8px 28px #0004;opacity:0;visibility:hidden;transform:translate(-50%,-14px);transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none}
+.live-toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}.live-toast i{width:9px;height:9px;flex:none;border-radius:50%;background:#47b98a}
+.live-notice{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:21;transform:translateX(-50%);display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(560px,calc(100% - 24px));padding:12px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:0 8px 28px #0004;font-size:.92rem;text-align:center}
+.live-notice[hidden]{display:none}.live-notice button{min-height:44px;padding:0 18px}
+@keyframes live-glow{0%{background-color:transparent;box-shadow:-3px 0 transparent,3px 0 transparent}8%,30%{background-color:var(--glow);box-shadow:-3px 0 var(--glow),3px 0 var(--glow)}}
+.results-matrix tr.fresh{--glow:color-mix(in srgb,var(--yes) 42%,var(--surface))}.results-matrix tr.fresh>*{animation:live-glow 3s ease-out both;animation-delay:var(--since,0s)}
+@media(prefers-reduced-motion:reduce){.results-matrix tr.fresh>*{background:var(--selected)}}
+/* As high without the "+1 equally good" note as with it, so that a new answer does not move the page. */
+.verdict-dots{min-height:20px}

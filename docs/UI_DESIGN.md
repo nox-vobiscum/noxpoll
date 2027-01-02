@@ -19,9 +19,10 @@ The two current mockups are static, self-contained snapshots generated from the 
 
 ## Frame (keep as live on noxpoll.at)
 
-- Application header with brand, "New poll" link and menu (language without reload, appearance, About, FAQ).
+- Application header with brand, "New poll" link and menu (language, appearance, About, FAQ).
+- **Switching the language never reloads the start page or a poll page** (PO requirement, confirmed 2027-01-02): typed text, chosen dates, answers and comments stay, even if the request fails. Only info and error pages, which hold no input, follow a plain link. `tests/language_browser.mjs` covers this.
 - Shared Toolbox footer (PO decision 2026-12-28): "Toolbox:" with easyTimer, NoxPoll and Planning Poker (favicons, grey until hover, current app in accent colour), then credit, Imprint and Privacy. One line on wide screens; on phones the label is dropped and the footer uses two to three short lines. The heart is a Unicode character in the text colour. The copyright year follows the current date in Vienna. FAQ and About are in the menu only. The name "Facilitator Toolbox" is not shown. Links to the other two apps and the two external credit sites open in a new tab. Internal links stay in the current tab.
-- Shared landing page top (PO decision 2026-12-28, common to easyTimer, NoxPoll and Planning Poker): transparent header with a bottom line, content up to 1152 px, logo 32 px, name 26 px (22 px on phones) followed by a dot in the accent colour. Below it, centred and in English in either interface language: the slogan "Great minds think alike." (43 px, 28 px on phones, weight 750) and "Calendars don’t." as the second line (18 px, 16 px on phones, weight 400, muted). Below 360 px the slogan shrinks with the window so it keeps one line. The main heading (`h1`) "Terminumfrage erstellen" / "Create a date poll" is the bold start of the explanation line inside the create card ("Pick dates, share a link …", translated), left-aligned above the form (PO decision 2027-01-01, NP-225: the slogan stays the visual hero). No eyebrow line. On wide screens up to 760 px high only the vertical spacing is tighter. The poll page keeps its 1320 px header width to match its content. Start page, FAQ and About have their own browser title and description in both languages; the language switch updates them.
+- Shared landing page top (PO decision 2026-12-28, common to easyTimer, NoxPoll and Planning Poker): transparent header with a bottom line, content up to 1152 px, logo 32 px, name 26 px (22 px on phones) followed by a dot in the accent colour. Below it, centred and in English in either interface language: the slogan "Great minds think alike." (43 px, 28 px on phones, weight 750) and "Calendars don’t." as the second line (18 px, 16 px on phones, weight 400, muted). Below 360 px the slogan shrinks with the window so it keeps one line. The main heading (`h1`) "Terminumfrage erstellen" / "Create a date poll" is the bold start of the explanation line inside the create card ("Pick dates, share a link …", translated), left-aligned above the form (PO decision 2027-01-01, NP-225: the slogan stays the visual hero; it was replaced once for search engines and brought back the same day, so do not replace it). No eyebrow line. On wide screens up to 760 px high only the vertical spacing is tighter. The poll page keeps its 1320 px header width to match its content. Start page, FAQ and About have their own browser title and description in both languages; the language switch updates them.
 - No "POC" or "Proof of concept" wording anywhere in the application.
 - DE and EN in full parity. Light, dark and system theme.
 
@@ -96,6 +97,16 @@ With times and more than ten dates the table starts with the six best, in chrono
 ### Phones
 
 Phones scroll anyway, so up to 560px the poll page gets more air (rows, cards, comments) and the comment list is never cut into its own scroll area. Comments are separate blocks with the name on its own line. Long names end with an ellipsis in the table and stay complete in the comments. The retention note with its FAQ link sits below the board, not next to the poll title.
+
+### Live updates (NP-109)
+
+- An open, visible poll page asks for news every 5.6 to 8.4 seconds, a hidden one not at all. Returning to the tab asks at once. Everyone with the link gets the updates.
+- New answers appear silently in result, bars, table and comments. A toast at the top says "1 new answer" for 4 seconds; further answers in that time are added up. The new row glows and fades within 3 seconds, or is tinted for 3 seconds with reduced motion.
+- Changed answers stay unmarked. A withdrawn answer disappears and the existing note counts it. Whoever is watching can therefore see whose row went away.
+- The form, its draft, the order of the rows, keyboard focus, scroll position and the host's "must attend" selection are never changed by an update.
+- A lasting notice at the bottom with "Reload" says that the poll was closed or reopened, or that the own answer was changed in another window or on another device. A deleted poll has no "Reload". Saving is blocked while the poll is closed or deleted.
+- Failures are not shown; the page asks again after 30, 60 and 120 seconds.
+- Title, description and location are not updated live.
 
 ### Unsaved answers
 

@@ -78,7 +78,7 @@ HTML,
 </details>
 <details><summary>Bekomme ich eine Nachricht, wenn jemand abstimmt?</summary>
 <div>
-<p>Nein. NoxPoll verschickt keine E-Mails. Öffne die Umfrage, um den aktuellen Stand zu sehen.</p></div>
+<p>Nein. NoxPoll verschickt keine E-Mails. Öffne die Umfrage, um den aktuellen Stand zu sehen. Solange sie geöffnet ist, erscheinen neue Antworten nach wenigen Sekunden von selbst.</p></div>
 </details>
 <details><summary>Kann ich auch Uhrzeiten abfragen?</summary>
 <div>
@@ -163,7 +163,7 @@ HTML,
 <h2>Schutz vor Missbrauch</h2>
 <p>Damit niemand massenhaft Umfragen oder Stimmen anlegt, zählt NoxPoll die Versuche pro Internetanschluss. Gespeichert wird nicht deine IP-Adresse, sondern ein daraus berechneter Prüfwert. Er gilt beim Erstellen eine Stunde, beim Abstimmen und bei der Eingabe eines Teilnahme-Codes zehn Minuten und wird danach bei der nächsten Zählung entfernt. Rechtsgrundlage ist das berechtigte Interesse am Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h2>Aufruf der Website und Hosting</h2>
-<p>Die Website liegt bei ALL-INKL.COM – Neue Medien Münnich in Deutschland. Damit eine Seite bei dir ankommt, verarbeitet der Anbieter technische Verbindungsdaten wie deine IP-Adresse. Rechtsgrundlage ist das berechtigte Interesse an einem zuverlässigen und sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<p>Die Website liegt bei ALL-INKL.COM – Neue Medien Münnich in Deutschland. Damit eine Seite bei dir ankommt, verarbeitet der Anbieter technische Verbindungsdaten wie deine IP-Adresse. Solange du eine Umfrage geöffnet und im Blick hast, fragt die Seite alle paar Sekunden nach neuen Antworten, auch dabei fallen diese Daten an. Rechtsgrundlage ist das berechtigte Interesse an einem zuverlässigen und sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <p>Tritt ein technischer Fehler auf, schreibt der Server eine Meldung in ein Fehlerprotokoll. Zugriffsprotokolle sind ausgeschaltet. Zur Abwehr von Angriffen kann der Anbieter trotzdem kurzfristig Verbindungsdaten festhalten. Mehr dazu in den <a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer">Datenschutzinformationen von ALL-INKL</a>.</p>
 <h2>Wenn du mir schreibst</h2>
 <p>Schickst du eine E-Mail, verwende ich deine Adresse und den Inhalt, um dir zu antworten. Rechtsgrundlage ist mein berechtigtes Interesse, Anfragen zu beantworten (Art. 6 Abs. 1 lit. f DSGVO). Ich lösche die Nachricht, sobald die Sache erledigt ist und keine gesetzliche Pflicht zur Aufbewahrung besteht.</p>
@@ -177,7 +177,7 @@ HTML,
 <p>Verarbeitungen, die auf einem berechtigten Interesse beruhen, kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen. Eine formlose E-Mail genügt.</p></div>
 <p>Wenn du meinst, dass deine Daten nicht richtig behandelt werden, kannst du dich bei der <a href="https://www.dsb.gv.at/" target="_blank" rel="noopener noreferrer">Österreichischen Datenschutzbehörde</a> beschweren (Barichgasse 40–42, 1030 Wien, dsb@dsb.gv.at) oder bei der Behörde deines Wohnorts.</p>
 <p>Entscheidungen über dich trifft kein automatisiertes Verfahren, und es wird kein Profil erstellt.</p>
-<p class="info-date">Stand: Dezember 2026</p>
+<p class="info-date">Stand: Jänner 2027</p>
 HTML,
 ],
 'en' => [
@@ -248,7 +248,7 @@ HTML,
 </details>
 <details><summary>Do I get a message when someone votes?</summary>
 <div>
-<p>No. NoxPoll does not send emails. Open the poll to see where things stand.</p></div>
+<p>No. NoxPoll does not send emails. Open the poll to see where things stand. While it is open, new answers appear by themselves within a few seconds.</p></div>
 </details>
 <details><summary>Can I ask about times too?</summary>
 <div>
@@ -333,7 +333,7 @@ HTML,
 <h2>Protection against misuse</h2>
 <p>To stop anyone from creating polls or votes in bulk, NoxPoll counts the attempts per internet connection. It does not store your IP address but a check value calculated from it. This value is valid for one hour when creating a poll and ten minutes when voting or entering a participant code, and is then removed at the next count. The legal basis is the legitimate interest in protection against misuse (Art. 6(1)(f) GDPR).</p>
 <h2>Visiting the website and hosting</h2>
-<p>The website is hosted by ALL-INKL.COM – Neue Medien Münnich in Germany. To deliver a page to you, the provider processes technical connection data such as your IP address. The legal basis is the legitimate interest in reliable and secure operation (Art. 6(1)(f) GDPR).</p>
+<p>The website is hosted by ALL-INKL.COM – Neue Medien Münnich in Germany. To deliver a page to you, the provider processes technical connection data such as your IP address. While you have a poll open and in view, the page asks for new answers every few seconds, which involves the same data. The legal basis is the legitimate interest in reliable and secure operation (Art. 6(1)(f) GDPR).</p>
 <p>If a technical error occurs, the server writes a message to an error log. Access logs are switched off. To fend off attacks, the provider may still keep connection data for a short time. More in the <a href="https://all-inkl.com/datenschutzinformationen/" target="_blank" rel="noopener noreferrer">ALL-INKL privacy information</a> (in German).</p>
 <h2>If you write to me</h2>
 <p>If you send an email, I use your address and its content to reply to you. The legal basis is my legitimate interest in answering enquiries (Art. 6(1)(f) GDPR). I delete the message once the matter is settled and no law requires me to keep it.</p>
@@ -347,7 +347,7 @@ HTML,
 <p>You can object at any time, on grounds relating to your particular situation, to processing that is based on a legitimate interest. An informal email is enough.</p></div>
 <p>If you believe your data is not being handled properly, you can complain to the <a href="https://www.dsb.gv.at/" target="_blank" rel="noopener noreferrer">Austrian Data Protection Authority</a> (Barichgasse 40–42, 1030 Vienna, dsb@dsb.gv.at) or to the authority where you live.</p>
 <p>No automated process makes decisions about you, and no profile is created.</p>
-<p class="info-date">Last updated: December 2026</p>
+<p class="info-date">Last updated: January 2027</p>
 HTML,
 ],
 ];

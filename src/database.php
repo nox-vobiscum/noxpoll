@@ -281,7 +281,13 @@ function database_create_poll(callable $build): array {
     }, true);
 }
 
-/** Same rules as the file: once per UTC day, anonymous polls with valid metadata only. */
+/** Deleting a full poll removes thousands of answers and runs inside a visitor's request, so a backlog is spread over several. */
+const NOXPOLL_CLEANUP_BATCH = 20;
+
+/**
+ * Same rules as the file: once per UTC day, anonymous polls with valid metadata only. If more than one batch has
+ * expired, the day stays open and the next request continues.
+ */
 function database_daily_cleanup(DateTimeImmutable $utcNow): int {
     $today = $utcNow->format('Y-m-d');
     $last = database_transaction(static fn(PDO $db): ?string => database_rows($db, "SELECT value FROM app_state WHERE name='cleanup_date'")[0]['value'] ?? null, false);
@@ -292,6 +298,7 @@ function database_daily_cleanup(DateTimeImmutable $utcNow): int {
         $candidates = database_rows($db, "SELECT id FROM polls WHERE retention_policy='anonymous_v1' AND ((closed=0 AND created_at<=?) OR (closed=1 AND closed_at<=?)) ORDER BY id",
             [$utcNow->modify('-180 days')->format('Y-m-d H:i:s'), $utcNow->modify('-30 days')->format('Y-m-d H:i:s')]);
         foreach ($candidates as $candidate) {
+            if ($purged >= NOXPOLL_CLEANUP_BATCH) return $purged;
             // Checked again under the lock, because the host may have changed the poll in the meantime.
             $row = database_rows($db, 'SELECT * FROM polls WHERE id=? FOR UPDATE', [$candidate['id']])[0] ?? null;
             if ($row === null) continue;

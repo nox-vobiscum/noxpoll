@@ -1218,7 +1218,7 @@ if __name__ == '__main__':
         assert retried_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
         assert cleanup_marker.is_file()
         poll_limit_records={}
-        for index in range(200):
+        for index in range(2000):
             poll_id=f'{index:08d}'
             poll_limit_records[poll_id]={
                 'id':poll_id,'title':'Capacity fixture','description':'','dates':['2030-06-05'],
@@ -1619,6 +1619,10 @@ if __name__ == '__main__':
         assert status==200 and 'Restorable poll' in body and 'Restored voter' in body, 'Restored poll and votes are served again'
         status,body=get_response(client(),poll_url('Unknown9',lang='en'))
         assert status==404 and 'Poll not found.' in body and unavailable['en'] not in body, 'Unknown poll ID behaves normally with healthy storage'
+        # Live updates: same access rules as the page, no session, no cleanup; the browser suite covers the rest.
+        status,body=get_response(client(),poll_path(lost_poll_id)+'?live='); state=json.loads(body); assert status==200 and state['voters'][0]['name']=='Restored voter' and state['base']==''
+        assert not re.search('hash|salt|updatedAt',body,re.IGNORECASE) and get_response(client(),poll_path(lost_poll_id)+'?live='+state['version'])==(204,'')
+        status,body=get_response(client(),poll_path('Unknown9')+'?live='); assert status==404 and json.loads(body)=={'deleted':True}
         assert storage.read_bytes()==lost_backup, 'Reads after restore do not modify restored storage'
 
         # An unopenable lock (path occupied by a directory) must not leak native PHP warnings.
@@ -1646,6 +1650,7 @@ if __name__ == '__main__':
         maintenance=Path(directory.name)/'maintenance'; key='check-before-opening-1'
         maintenance.write_text(key+'\n',encoding='utf-8')
         status,body=get_response(client(),poll_url(lost_poll_id,lang='en')); assert status==503 and unavailable['en'] in body
+        assert get_response(client(),poll_path(lost_poll_id)+'?live=')==(503,'{}'), 'Open pages slow down during maintenance, they do not report a deletion'
         status,body=get_response(client(),'/de/faq/'); assert status==200 and unavailable['de'] not in body
         wrong=client(); get_response(wrong,'/?maintenance=wrong-key-wrong-key')
         status,_=get_response(wrong,poll_url(lost_poll_id,lang='en')); assert status==503
