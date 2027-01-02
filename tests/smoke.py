@@ -643,7 +643,7 @@ if __name__ == '__main__':
             preview,_=get(client(),path)
             meta=dict(re.findall(r'<meta property="og:([a-z:_]+)" content="([^"]*)">',preview))
             assert (meta['title'],meta['description'])==(title,text), meta
-            assert meta['image']==f'http://127.0.0.1:{PORT}/assets/share.png' and html.unescape(meta['url'])==URL+path
+            assert meta['image']==f'http://127.0.0.1:{PORT}/assets/share.png?v=2' and html.unescape(meta['url'])==URL+path
         with urllib.request.urlopen(meta['image'],timeout=HTTP_TIMEOUT) as response:
             assert response.headers['Content-Type']=='image/png' and len(response.read())<300_000, 'Messengers skip large images'
         host_view,_=get(host,poll_url(pid,manage=token))

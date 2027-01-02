@@ -4,15 +4,13 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
-## Language addresses (NP-228) — before the release
+## Language addresses (NP-228) — 2027-01-02
 
-- Changed runtime files: `public/.htaccess`, `public/index.php`, `public/sitemap.xml`, `public/assets/app.js` and `src/info.php`. No new files, no change to stored data.
-- **Upload `.htaccess` before `index.php`.** The new `index.php` redirects `/` to `/de/`, and Apache answers that with its own 404 until the new rewrite rule is there. The other way round nothing breaks. The one-time staging script must follow this order. For production, the order inside the FTPS action was not verified; the gap would last seconds.
-- The one-time staging script must request `/de/` and `/en/faq/` instead of `/?lang=de` and `/?page=faq&lang=en`, which now answer 301.
-- **Not testable locally, check on staging:** Apache itself. `/de/`, `/en/`, `/de/faq/` and `/en/privacy/` must show the application with its styles; `/de`, `/?lang=en` and `/?page=faq&lang=de` must lead to the new addresses; `/de/unknown/` must show the application's "not found" page with 404. Then create a poll on `/en/`: it opens in English and its link still starts with `/p/`. Delete it again with the host link; the confirmation appears on `/en/`.
-- A browser that still holds the old `app.js` can switch the language on an info page incompletely until it loads the page again. The server corrects addresses such as `/de/?lang=en`.
-- After production: submit `https://noxpoll.at/sitemap.xml` again in Search Console, and check one shared link to `https://noxpoll.at/` in a messenger, because the preview now follows a redirect.
-- **Way back** (`2893649`, subject to separate Owner authorization): possible at any time, polls are not affected. Links to `/de/…` and `/en/…` that were shared or indexed in the meantime would then answer 404. Keeping the new `.htaccess` avoids that: the old version then shows its start page there.
+- [PR #46](https://github.com/nox-vobiscum/noxpoll/pull/46), merge commit `e421e35`. Changed runtime files: `public/.htaccess`, `public/index.php`, `public/sitemap.xml`, `public/assets/app.js` and `src/info.php`. No new files, no change to stored data.
+- Staging from the one-time branch `ops/noxpoll-language-addresses-staging` (`d4dfe7f`), with `.htaccess` uploaded before `index.php`. Its script checks the new addresses, the redirects and the application's 404 on the real web server. The Product Owner released staging and production together; production was set to start only after a green staging run. They reported the release as complete. The run logs and the live site were not read here.
+- **Open:** submit `https://noxpoll.at/sitemap.xml` again in Search Console, and check one shared link to `https://noxpoll.at/` in a messenger, because the preview now follows a redirect.
+- **Way back** (`2893649`, subject to separate Owner authorization): polls are not affected. Links to `/de/…` and `/en/…` that were shared or indexed in the meantime would then answer 404. Keeping the new `.htaccess` avoids that: the old version then shows its start page there.
+- The finished branches on GitHub were deleted on 2027-01-02 at the Product Owner's request. Branch names in older records may therefore no longer exist.
 
 ## Times (NP-218) — 2027-01-02
 
