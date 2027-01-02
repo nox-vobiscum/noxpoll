@@ -92,6 +92,7 @@ if (location.hash.startsWith('#removed=')) {
   }
   history.replaceState(history.state, '', location.pathname + location.search);
 }
+function isPollPath(path) { return /^\/p(?:\/|$)/.test(path); }
 const viewing = document.querySelector('.poll-heading') ? 'poll' : document.getElementById('create-form') ? 'create' : null;
 if (viewing) {
   const url = new URL(location.href);
@@ -363,20 +364,13 @@ function formatDate(key, dict) {
   return dict.shortDays[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()] + ', ' + d + '. ' + dict.shortMonths[m - 1] + ' ' + y + (document.querySelector('.with-times') ? ', ' + timeText(key.slice(11), false, dict) : '');
 }
 function withLanguage(href, target) {
-  const url = new URL(href, location.href); url.searchParams.set('lang', target); return url.pathname + url.search + url.hash;
-}
-// Information pages carry the text of the other language along; the switch swaps the two.
-function swapArticle(target) {
-  const article = document.querySelector('.info-article'), other = document.getElementById('info-other');
-  if (!article || !other || other.lang !== target) return;
-  const previous = document.createDocumentFragment();
-  previous.append(...article.childNodes);
-  article.append(other.content);
-  other.content.append(previous);
-  [article.lang, other.lang] = [other.lang, article.lang];
+  const url = new URL(href, location.href);
+  // Poll links carry the language as a parameter, every other page has one address per language.
+  if (isPollPath(url.pathname)) url.searchParams.set('lang', target);
+  else { url.pathname = url.pathname.replace(/^\/(?:(?:de|en)(?:\/|$))?/, `/${target}/`); url.searchParams.delete('lang'); }
+  return url.pathname + url.search + url.hash;
 }
 function applyLanguage(dict, target) {
-  swapArticle(target);
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = dict[el.dataset.i18n]; });
   document.querySelectorAll('[data-i18n-attr]').forEach(el => el.dataset.i18nAttr.split(';').forEach(pair => { const [attr, key] = pair.split(':'); el.setAttribute(attr, dict[key]); }));
   document.querySelectorAll('[data-count]').forEach(el => { el.textContent = formatCount(Number(el.dataset.count), dict[el.dataset.forms]); });
@@ -391,9 +385,8 @@ function applyLanguage(dict, target) {
   root.lang = target; document.body.dataset.lang = target; lang = target; copy = dict;
   // Browsers share the canonical address instead of the one in the address bar.
   const canonical = document.querySelector('link[rel=canonical]'), address = document.querySelector(`link[hreflang=${target}]`);
-  if (canonical && address) canonical.href = address.href;
-  const url = new URL(location.href); url.searchParams.set('lang', target);
-  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  if (canonical && address) canonical.href = document.querySelector('meta[property="og:url"]').content = address.href;
+  history.replaceState(history.state, '', withLanguage(location.href, target));
   document.dispatchEvent(new CustomEvent('noxpoll:language'));
   setStatus(dict.languageStatus.replace('%s', dict[target === 'de' ? 'languageDe' : 'languageEn']), false);
 }
@@ -412,7 +405,8 @@ async function requestLanguage(target) {
     }
   } finally { switching = false; menu.removeAttribute('aria-busy'); }
 }
-languageLinks.forEach(link => link.addEventListener('click', event => {
+// Only pages with unsaved input switch in place; information and error pages follow the plain link.
+if (viewing === 'create' || isPollPath(location.pathname)) languageLinks.forEach(link => link.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || typeof fetch !== 'function') return;
   event.preventDefault(); requestLanguage(link.dataset.languageOption);
 }));

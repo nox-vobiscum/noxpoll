@@ -4,6 +4,16 @@
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
+## Language addresses (NP-228) — before the release
+
+- Changed runtime files: `public/.htaccess`, `public/index.php`, `public/sitemap.xml`, `public/assets/app.js` and `src/info.php`. No new files, no change to stored data.
+- **Upload `.htaccess` before `index.php`.** The new `index.php` redirects `/` to `/de/`, and Apache answers that with its own 404 until the new rewrite rule is there. The other way round nothing breaks. The one-time staging script must follow this order. For production, the order inside the FTPS action was not verified; the gap would last seconds.
+- The one-time staging script must request `/de/` and `/en/faq/` instead of `/?lang=de` and `/?page=faq&lang=en`, which now answer 301.
+- **Not testable locally, check on staging:** Apache itself. `/de/`, `/en/`, `/de/faq/` and `/en/privacy/` must show the application with its styles; `/de`, `/?lang=en` and `/?page=faq&lang=de` must lead to the new addresses; `/de/unknown/` must show the application's "not found" page with 404. Then create a poll on `/en/`: it opens in English and its link still starts with `/p/`. Delete it again with the host link; the confirmation appears on `/en/`.
+- A browser that still holds the old `app.js` can switch the language on an info page incompletely until it loads the page again. The server corrects addresses such as `/de/?lang=en`.
+- After production: submit `https://noxpoll.at/sitemap.xml` again in Search Console, and check one shared link to `https://noxpoll.at/` in a messenger, because the preview now follows a redirect.
+- **Way back** (`2893649`, subject to separate Owner authorization): possible at any time, polls are not affected. Links to `/de/…` and `/en/…` that were shared or indexed in the meantime would then answer 404. Keeping the new `.htaccess` avoids that: the old version then shows its start page there.
+
 ## Times (NP-218) — 2027-01-02
 
 - [PR #45](https://github.com/nox-vobiscum/noxpoll/pull/45), merge commit `2893649`. Changed runtime files: `public/index.php`, `app.js`, `poll.js`, `styles.css`, `src/store.php`, `src/database.php` and `src/info.php`.
@@ -351,7 +361,7 @@ After authorized hardening deployment, inspect actual `Set-Cookie` responses and
 | --- | --- | --- |
 | `PHPSESSID` | First admissible page request | `Secure`, `HttpOnly`, `SameSite=Lax`; PHP uses strict session mode. Lifetime/path/domain are inherited from PHP session configuration (usual defaults: session lifetime, `Path=/`, no Domain). Record actual target settings and verify appropriate lifetime and application scope without an unnecessarily broad domain. |
 | `noxpoll_v_<poll-id>` | Successful vote, including edit; opening an answer with its participant code. Withdrawing the answer removes it | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. Poll ID is the eight-character public ID, not a UUID. |
-| `noxpoll_lang` | Explicit `?lang=de` / `?lang=en`, including the language switch | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. |
+| `noxpoll_lang` | Explicit `?lang=de` / `?lang=en`, including the language switch; since NP-228 also a page below `/de/` or `/en/` whose language differs from the stored one | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, host-only (no Domain), expiry approximately 31536000 seconds (one year) from issuance. |
 
 Create a poll, vote from a separate participant session, then edit the response. Verify one participant remains with updated answers and the same identity; cookie proof values may be refreshed. Switch language and verify persistence after navigation without a `lang` parameter. Confirm the session remains usable through create, vote and management requests; strict mode alone is not a complete session-fixation test.
 

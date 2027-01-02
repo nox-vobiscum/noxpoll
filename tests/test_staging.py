@@ -88,7 +88,7 @@ class StagingTests(unittest.TestCase):
         token = re.search(r'name="csrf" value="([^"]+)"', html)
         self.assertIsNotNone(token)
         future = (datetime.now(timezone.utc).date() + timedelta(days=3)).isoformat()
-        return self.request(fields={
+        return self.request("/de/", fields={
             "action": "create", "csrf": token.group(1), "title": "Synthetic staging poll",
             "dates": json.dumps([future]),
         }, headers={"Cookie": cookie})
@@ -96,7 +96,7 @@ class StagingTests(unittest.TestCase):
     def test_explicit_staging_uses_canonical_links_and_private_state(self):
         self.configure_staging()
         self.start_server()
-        status, headers, body = self.request("/?lang=de")
+        status, headers, body = self.request("/de/")
         self.assertEqual(status, 200)
         self.assertIn("<title>[STAGING] ", body)
         self.assertIn("Testumgebung", body)
@@ -108,8 +108,9 @@ class StagingTests(unittest.TestCase):
         cookie = session.split(";", 1)[0]
         self.assertTrue((self.sessions / ("sess_" + cookie.split("=", 1)[1])).is_file())
         self.assertEqual(list(self.default_sessions.iterdir()), [])
-        self.assertIn("Test environment", self.request("/?lang=en")[2])
-        for path, expected in (("/", 200), ("/?page=faq&lang=de", 200), ("/?page=internal", 404), ("/p/Unknown1", 404), ("/p/Unknown1?manage=x", 404)):
+        self.assertIn("Test environment", self.request("/en/")[2])
+        self.assertEqual(self.request("/")[0], 302)
+        for path, expected in (("/de/", 200), ("/de/faq/", 200), ("/?page=internal", 404), ("/p/Unknown1", 404), ("/p/Unknown1?manage=x", 404)):
             status, headers, page = self.request(path)
             self.assertEqual(status, expected, path)
             self.assertEqual(headers.get_all("X-Robots-Tag"), ["noindex, nofollow"], path)
@@ -136,7 +137,7 @@ class StagingTests(unittest.TestCase):
         status, headers, _ = self.request()
         self.assertEqual(status, 400)
         self.assertIsNone(headers["Set-Cookie"])
-        status, headers, body = self.request("/?lang=en", host=f"127.0.0.1:{self.port}")
+        status, headers, body = self.request("/en/", host=f"127.0.0.1:{self.port}")
         self.assertEqual(status, 200)
         self.assertIsNone(headers["X-Robots-Tag"])
         self.assertNotIn("[STAGING]", body)
@@ -145,11 +146,11 @@ class StagingTests(unittest.TestCase):
         production = subprocess.run(
             ["php", "-d", f"session.save_path={self.default_sessions}", "-r",
              "$_SERVER['HTTP_HOST']='noxpoll.at'; $_SERVER['HTTPS']='on'; "
-             "$_SERVER['REQUEST_METHOD']='GET'; $_SERVER['REQUEST_URI']='/'; require 'public/index.php';"],
+             "$_SERVER['REQUEST_METHOD']='GET'; $_SERVER['REQUEST_URI']='/de/'; require 'public/index.php';"],
             cwd=self.root, env=self.env, capture_output=True, text=True, check=True,
         )
         self.assertIn('id="create-form"', production.stdout)
-        self.assertIn('<link rel="canonical" href="https://noxpoll.at/">', production.stdout)
+        self.assertIn('<link rel="canonical" href="https://noxpoll.at/de/">', production.stdout)
         self.assertNotIn("[STAGING]", production.stdout)
 
     def test_configured_staging_checks_exact_host(self):
@@ -191,7 +192,7 @@ class StagingTests(unittest.TestCase):
         self.start_server()
         self.assertEqual(self.request()[0], 503)
         self.polls.unlink()
-        status, headers, body = self.request()
+        status, headers, body = self.request("/de/")
         self.assertEqual(status, 200)
         cookie = headers["Set-Cookie"].split(";", 1)[0]
         self.assertEqual(self.submit_poll(html=body, cookie=cookie)[0], 503)

@@ -2,6 +2,12 @@
 
 > **Historical documentation checkpoint: 2026-12-09.** DEVENV-001 is complete. The reviewed MVP-001F security-hardening package is integrated, deployed and accepted for the current scheduling MVP with explicit Product Owner decisions on residual risks and evidence limitations. **Formally PO-closed on 2026-11-30**, with the documented residual risks and evidence limitations. General MVP release approval and remaining release gates are separate and remain open.
 
+## Language addresses (2027-01-02)
+
+**State:** built, not released yet (NP-228, [release notes](DEPLOYMENT.md#language-addresses-np-228--before-the-release)). Start page and info pages have one address per language (`/de/`, `/en/faq/` …) and show only that language. The old addresses redirect; poll links are unchanged. [UI_DESIGN.md](UI_DESIGN.md#search-engines) owns the behaviour.
+
+**Verification (local):** all suites with the file and with MariaDB 11.8, on PHP's development server and in headless Chromium. NOT RUN by the agent: Apache with the changed `public/.htaccess`, real devices, Firefox, Safari, screen readers, link previews in real messengers.
+
 ## Times (2027-01-02)
 
 **State:** released to staging and production on 2027-01-02 ([record](DEPLOYMENT.md#times-np-218--2027-01-02)) (NP-218). [UI_DESIGN.md](UI_DESIGN.md#times-np-218) owns the behaviour. A date is stored as text: a day, or a day with its time (`2027-01-16T14:00/18:00`). Everything that works with dates therefore stays the same, and polls with whole days are unchanged. The tables already had the columns, so the database needs no change.
@@ -16,7 +22,7 @@
 
 ## Search engine basics (2027-01-01)
 
-**State:** released to staging and production on 2027-01-01 ([record](DEPLOYMENT.md#search-engine-basics--2027-01-01)): NP-224 to NP-227 and the part of NP-228 that works with the existing addresses ([backlog](BACKLOG.md#seo-review-2027-01-01--open-follow-ups)). [UI_DESIGN.md](UI_DESIGN.md) owns the behaviour. Open: separate language addresses, landing pages (NP-229), capacity (NP-230) and Search Console, which needs the Product Owner's account.
+**State:** released to staging and production on 2027-01-01 ([record](DEPLOYMENT.md#search-engine-basics--2027-01-01)): NP-224 to NP-227 and the part of NP-228 that works with the existing addresses ([backlog](BACKLOG.md#seo-review-2027-01-01--open-follow-ups)). [UI_DESIGN.md](UI_DESIGN.md) owns the behaviour. Open at that time: separate language addresses (since built, see above), landing pages (NP-229), capacity (NP-230) and Search Console, which needs the Product Owner's account.
 
 **Verification (local):** all test suites and the layout check in headless Chromium. NOT RUN by the agent: real devices, Firefox, Safari, screen readers, and any effect on search results.
 
