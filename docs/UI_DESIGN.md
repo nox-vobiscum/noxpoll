@@ -98,6 +98,16 @@ With times and more than ten dates the table starts with the six best, in chrono
 
 Phones scroll anyway, so up to 560px the poll page gets more air (rows, cards, comments) and the comment list is never cut into its own scroll area. Comments are separate blocks with the name on its own line. Long names end with an ellipsis in the table and stay complete in the comments. The retention note with its FAQ link sits below the board, not next to the poll title.
 
+### Live updates (NP-109)
+
+- An open, visible poll page asks for news every 5.6 to 8.4 seconds, a hidden one not at all. Returning to the tab asks at once. Everyone with the link gets the updates.
+- New answers appear silently in result, bars, table and comments. A toast at the top says "1 new answer" for 4 seconds; further answers in that time are added up. The new row glows and fades within 3 seconds, or is tinted for 3 seconds with reduced motion.
+- Changed answers stay unmarked. A withdrawn answer disappears and the existing note counts it. Whoever is watching can therefore see whose row went away.
+- The form, its draft, the order of the rows, keyboard focus, scroll position and the host's "must attend" selection are never changed by an update.
+- A lasting notice at the bottom with "Reload" says that the poll was closed or reopened, or that the own answer was changed in another window or on another device. A deleted poll has no "Reload". Saving is blocked while the poll is closed or deleted.
+- Failures are not shown; the page asks again after 30, 60 and 120 seconds.
+- Title, description and location are not updated live.
+
 ### Unsaved answers
 
 Name, answers and comment that are not saved yet stay in sessionStorage of the tab and come back when the visitor returns to the poll; a successful save drops them. They are filled in only while the server recognises the same stored answer in the same state; otherwise (vote cookie gone, answer changed elsewhere) the stored values stay and the draft is offered with "Use it" and "Discard". Deleting a poll removes its entries from the deleting tab. The create page shows "Back to the poll" once a poll has been seen in the tab.

@@ -1,7 +1,7 @@
 """Runs the storage scenarios against a real MariaDB. Creates and drops only databases named noxpoll_test_*.
 
 Needs a disposable server: NOXPOLL_TEST_MARIADB_PORT (host 127.0.0.1) and optionally NOXPOLL_TEST_MARIADB_USER/_PASSWORD
-of an administrator (default root without password). "--browser" adds the four browser suites.
+of an administrator (default root without password). "--browser" adds the five browser suites.
 """
 import os
 from pathlib import Path
@@ -21,7 +21,7 @@ SUITES = {
     "http": [sys.executable, "tests/smoke.py"],
     "parallel": [sys.executable, "tests/test_parallel_writes.py"],
 }
-BROWSER = {name: ["node", f"tests/{name}_browser.mjs"] for name in ("participant_code", "language", "menu", "times")}
+BROWSER = {name: ["node", f"tests/{name}_browser.mjs"] for name in ("participant_code", "language", "menu", "times", "live")}
 
 
 def admin(*statements):

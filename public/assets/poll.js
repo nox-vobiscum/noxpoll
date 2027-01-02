@@ -11,10 +11,11 @@
   const board = document.querySelector('.board');
   const rows = new Map([...document.querySelectorAll('.vote-row')].map(row => [row.dataset.day, row]));
   const own = data.voters.find(voter => voter.own) || null;
-  const others = data.voters.filter(voter => !voter.own);
+  let others = data.voters.filter(voter => !voter.own);
   // Host only: a way to try out who has to attend. Never stored, never seen by anyone else.
   // While the host can still answer, their own row is the live draft and not selectable.
-  const candidates = !data.host ? [] : form ? others : data.voters;
+  const candidatesNow = () => !data.host ? [] : form ? others : data.voters;
+  let candidates = candidatesNow();
   const required = new Set();
   let view = 'date';
   // A date is a day or, in a poll with times, a day with its time; a plain day then means "no set time".
@@ -206,7 +207,7 @@
 
   function renderMatrix(result) {
     const list = form ? [draft(), ...others] : data.voters;
-    if (!list.length) return;
+    if (!list.length) { $('matrix').hidden = true; return; }
     const columns = matrixColumns(result);
     const win = date => result.winners[0] === date && result.days.some(day => day.total) ? 'win' : null;
     const head = el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'sr-only' }, copy.participants)), ...columns.map(date => {
@@ -220,7 +221,7 @@
         name = el('button', { type: 'button', 'data-voter': candidates.indexOf(voter), 'aria-pressed': String(required.has(voter)), title: `${voter.name} – ${copy.mustAttend}` }, (required.has(voter) ? '★ ' : '') + voter.name);
         name.addEventListener('click', () => toggleRequired(voter));
       }
-      return el('tr', { class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row', title: me ? null : voter.name }, name), ...columns.map(date => {
+      return el('tr', { 'data-key': voter.key || null, class: me ? 'me' : required.has(voter) ? 'required' : null }, el('th', { scope: 'row', title: me ? null : voter.name }, name), ...columns.map(date => {
         const kind = answerKind(voter, date, settings);
         return el('td', { 'data-day': date, class: win(date) }, el('span', { class: `tile ${kind}`, title: `${me ? copy.you : voter.name}, ${shortDate(date)}: ${copy[KEYS[kind]]}` },
           el('span', { 'aria-hidden': 'true' }, SIGNS[kind]), el('span', { class: 'sr-only' }, copy[KEYS[kind]])));
@@ -232,6 +233,7 @@
       el('caption', { class: 'sr-only' }, `${copy.results} — ${document.querySelector('.poll-title-row h1').textContent}`),
       el('thead', {}, head), el('tbody', {}, ...body)));
     matrix.scrollLeft = left; matrix.scrollTop = top;
+    markFresh(list);
   }
 
   function renderComments() {
@@ -395,6 +397,133 @@
   // Without JavaScript the same code stands in the box above the form.
   $('code-dialog')?.showModal();
 
+  // --- Live updates (NP-109) ---
+  // New data while the page is open. The form is never touched, and what the visitor looks at stays where it is.
+  const GLOW = 3000, TOAST = 4000;
+  const fresh = new Map(); // key -> when the row appeared; redrawing continues its glow instead of restarting it
+  const toast = el('div', { class: 'live-toast', 'aria-hidden': 'true' }), notice = el('div', { class: 'live-notice', hidden: true });
+  const spoken = el('p', { class: 'sr-only', role: 'status' }); // screen readers need a region that is never hidden
+  let toastTimer = 0, announced = 0;
+  function markFresh(list) {
+    [...$('matrix').querySelectorAll('tbody tr')].forEach((row, i) => {
+      const since = fresh.get(list[i].key);
+      if (since === undefined) return;
+      row.classList.add('fresh');
+      row.style.setProperty('--since', `${Math.round(since - performance.now())}ms`);
+    });
+  }
+  function announce(count) {
+    announced += count; // answers arriving while the toast is visible are added up
+    toast.replaceChildren(el('i'), counted(announced, copy.newAnswers));
+    spoken.textContent = toast.textContent;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.classList.remove('show'); announced = 0; }, TOAST);
+  }
+  // Stays until the page is loaded again or the reason is gone.
+  function showNotice(key) {
+    if ($('save-button')) $('save-button').disabled = key === 'liveClosed' || key === 'liveDeleted';
+    if ((notice.dataset.reason || '') === key) return;
+    notice.dataset.reason = key;
+    notice.hidden = !key;
+    spoken.textContent = key ? copy[key] : '';
+    if (!key) return notice.replaceChildren();
+    toast.classList.remove('show'); announced = 0;
+    const reload = key === 'liveDeleted' ? null : el('button', { type: 'button', class: 'primary', 'data-i18n': 'reload' }, copy.reload);
+    reload?.addEventListener('click', () => {
+      const url = new URL(location.href);
+      ['saved', 'created', 'edited'].forEach(name => url.searchParams.delete(name));
+      url.hash = ''; // an address with a fragment would only scroll
+      location.replace(url.href.replace(/#$/, ''));
+    });
+    notice.replaceChildren(el('b', { 'data-i18n': key }, copy[key]), reload || '');
+  }
+  function setCount(node, count) { node.dataset.count = count; node.textContent = counted(count, copy[node.dataset.forms]); }
+  // Redraws and puts keyboard focus and scroll position back.
+  function renderInPlace() {
+    const active = document.activeElement, seen = node => { const box = node.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; };
+    const place = active.closest('#verdict summary') ? '#verdict summary' : active.dataset.calendar ? `[data-calendar="${active.dataset.calendar}"]`
+      : active.closest('#vote-calendar') ? `#vote-calendar [data-day="${active.dataset.day}"]` : null;
+    const person = active.closest('#matrix') && active.closest('tr')?.dataset.key;
+    const anchor = form?.contains(active) && seen(active) && !place ? active
+      : scrollY > 0 ? [...document.querySelectorAll('.vote-row, .vote-footer, .results .card-head, #matrix, #comments')].find(seen) : null;
+    const top = anchor?.getBoundingClientRect().top, page = document.documentElement;
+    page.style.overflowAnchor = 'none'; // the browser's own correction would come on top
+    render();
+    if (anchor) scrollBy({ top: anchor.getBoundingClientRect().top - top, behavior: 'instant' });
+    requestAnimationFrame(() => requestAnimationFrame(() => { page.style.overflowAnchor = ''; }));
+    const back = person ? $('matrix').querySelector(`[data-key="${person}"] button`) : place && document.querySelector(place);
+    back?.focus({ preventScroll: true });
+  }
+  function receive(next) {
+    const known = new Set(others.map(voter => voter.key)), must = new Set([...required].map(voter => voter.key));
+    // The own answer stays as this page knows it: the form and its draft are compared with it.
+    const list = next.voters.map(voter => voter.own && own ? own : voter);
+    if (own && !list.includes(own)) list.push(own);
+    data.voters = list;
+    others = list.filter(voter => !voter.own);
+    candidates = candidatesNow();
+    required.clear();
+    candidates.forEach(voter => { if (must.has(voter.key)) required.add(voter); });
+    const added = others.filter(voter => !known.has(voter.key)), now = performance.now();
+    added.forEach(voter => fresh.set(voter.key, now));
+    if (added.length) setTimeout(() => {
+      added.forEach(voter => fresh.delete(voter.key));
+      document.querySelectorAll('#matrix .fresh').forEach(row => { if (!fresh.has(row.dataset.key)) row.classList.remove('fresh'); });
+    }, GLOW);
+    if (list.length) $('no-votes')?.remove();
+    if ($('must-hint')) $('must-hint').hidden = !candidates.length;
+    setCount(document.querySelector('.poll-heading [data-forms="people"]'), next.voters.length);
+    let withdrawn = document.querySelector('.withdrawn-note');
+    if (next.withdrawn) {
+      if (!withdrawn) { withdrawn = el('p', { class: 'withdrawn-note', 'data-forms': 'withdrawnCount' }); $('comments').after(withdrawn); }
+      setCount(withdrawn, next.withdrawn);
+    }
+    renderInPlace();
+    showNotice(next.closed !== closed ? (next.closed ? 'liveClosed' : 'liveReopened') : next.base !== data.base ? 'liveOwn' : '');
+    if (added.length && !notice.dataset.reason) announce(added.length);
+  }
+  function startLive() {
+    if (!data.live) return;
+    document.body.append(spoken, toast, notice);
+    const wait = () => data.live * 1000 * (.8 + Math.random() * .4); // open tabs do not all ask at the same moment
+    let version = data.version, timer = 0, busy = false, stopped = false, failures = 0, last = Date.now(), notBefore = 0;
+    const plan = delay => { clearTimeout(timer); if (!stopped && !document.hidden) timer = setTimeout(check, delay); };
+    async function check() {
+      if (busy || stopped || document.hidden) return;
+      clearTimeout(timer);
+      busy = true; last = Date.now();
+      let delay = wait();
+      const controller = new AbortController(), limit = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(`${location.pathname}?live=${version}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+        if (response.status === 200) {
+          const next = await response.json();
+          if (!Array.isArray(next.voters) || typeof next.version !== 'string') throw new Error('invalid response');
+          if (Date.now() >= notBefore) { version = next.version; receive(next); }
+        } else if (response.status === 404 || response.status === 410) {
+          const gone = await response.json(); // an error page of the web server is no JSON and counts as a failure
+          if (gone.deleted === true) { stopped = true; showNotice('liveDeleted'); }
+          else if (gone.live === false) stopped = true;
+          else throw new Error('invalid response');
+        } else if (response.status !== 204) {
+          notBefore = Date.now() + 1000 * Math.min(600, Number(response.headers.get('Retry-After')) || 0);
+          throw new Error('HTTP ' + response.status);
+        }
+        failures = 0;
+      } catch { delay = Math.max(notBefore - Date.now(), 30000 * 2 ** Math.min(failures++, 2)); } // silently: 30, 60, 120 seconds
+      finally { clearTimeout(limit); busy = false; }
+      plan(delay);
+    }
+    // Back in the tab or online again: ask at once, but not twice for one return.
+    const wake = () => { if (document.hidden) clearTimeout(timer); else if (Date.now() >= notBefore && Date.now() - last > 1000) check(); else if (!busy) plan(Math.max(wait(), notBefore - Date.now())); };
+    document.addEventListener('visibilitychange', wake);
+    ['focus', 'online', 'pageshow'].forEach(name => addEventListener(name, wake));
+    // A submitted form loads a new page; an answer arriving in between would only flash up.
+    document.addEventListener('submit', event => { if (!event.defaultPrevented) { notBefore = Date.now() + 10000; plan(10000); } });
+    plan(wait());
+  }
+
   // A withdrawn answer must not come back as an offered draft.
   document.querySelector('.withdraw form')?.addEventListener('submit', () => session.remove(draftKey));
 
@@ -409,4 +538,5 @@
   restore();
   remember();
   render();
+  startLive();
 })();

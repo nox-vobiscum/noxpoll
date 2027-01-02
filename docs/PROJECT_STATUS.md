@@ -8,6 +8,23 @@
 
 **Verification (local):** all suites with the file and with MariaDB 11.8, on PHP's development server and in headless Chromium. NOT RUN by the agent: Apache with the changed `public/.htaccess`, real devices, Firefox, Safari, screen readers, link previews in real messengers.
 
+## Live updates (NP-109) — 2027-01-02
+
+**State:** implemented locally on `feature/live-update`, on top of NP-230; not released. No database change. [UI_DESIGN.md](UI_DESIGN.md#live-updates-np-109) owns the behaviour.
+
+**How it works.** `GET /p/ID?live=VERSION` answers 204 if nothing changed, otherwise the public state of the poll with its new version, a hash of that state. 404 with `{"deleted":true}` means the poll is gone; an error page of the web server counts as a failure. The request starts no session, skips the daily cleanup, does not count towards the rate limits and never carries the host link. The interval is `NOXPOLL_LIVE_SECONDS` in `src/store.php`.
+
+**Switching it off without a deployment:** upload an empty file `live-off` next to `polls.json` (production `var/`, staging `var/staging/`). Pages that are already open stop with their next question and start again only after a reload.
+
+**Measurement** on one development computer with MariaDB 11.8 and PHP's development server, **not the hosting server**; median / 95th percentile. 100 visible tabs ask about 14 times a second, with 4 SELECTs each.
+
+| Poll | Nothing new | Changed | Whole page |
+| --- | --- | --- | --- |
+| 8 dates, 12 people | 1.9 / 2.5 ms, empty | 1.9 / 2.6 ms, 3 KB | 2.9 / 3.7 ms, 42 KB |
+| 40 dates, 100 people | 4.3 / 5.5 ms, empty | 4.8 / 5.8 ms, 108 KB | 12 / 14 ms, 674 KB |
+
+**Verification (local):** all suites with the file and with MariaDB, including the new `tests/live_browser.mjs`, in headless Chromium. NOT RUN by the agent: the hosting server, real devices, Firefox, Safari and screen readers.
+
 ## Poll capacity (NP-230) — 2027-01-02
 
 **State:** implemented locally, not released. `NOXPOLL_MAX_STORED_POLLS` is 2,000 instead of 200. No database change is needed.
