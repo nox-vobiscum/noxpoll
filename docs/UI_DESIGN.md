@@ -134,8 +134,10 @@ Shared links show `public/assets/share.png` (1200×630, readable when cropped to
 ### Search engines
 
 - Every `/p/…` response and every address with a `manage` parameter sends `X-Robots-Tag: noindex`, including errors and redirects. `robots.txt` does not block `/p/`, because crawlers could then not read that header. Link previews are unaffected.
-- Unknown polls and invalid `?page=` values answer 404 with the same page as before. An expired poll opened with its host link stays 200, since it can still be deleted there. The language switch loads its texts from `/?i18n=1` and therefore works on 404 pages too.
-- Start page, About and FAQ name one fixed address per language as canonical, hreflang and `og:url`: `/` for the German start page, otherwise `/?lang=en`, `/?page=faq&lang=de` and so on. `/` shows German without a language cookie, and crawlers send none; `x-default` is the German address. Imprint, Privacy, polls, error pages and all of staging have no canonical.
+- Unknown polls and unknown addresses answer 404 with the same page as before. An expired poll opened with its host link stays 200, since it can still be deleted there. On poll pages the language switch loads its texts from `/?i18n=1` and therefore works for unknown polls too; on other unknown addresses it leads to the start page of that language.
+- Every page outside `/p/…` has one address per language (NP-228): `/de/` and `/en/` for the start page, `/de/faq/`, `/en/about/` and so on for the info pages. `/` redirects temporarily (302) by the language cookie, German without one. The addresses used before (`/?lang=en`, `/?page=faq&lang=de`) and spellings without the last slash redirect permanently (301). All of these answers carry `no-store`, so browsers do not remember them and a way back stays open. A submitted form is never redirected; old addresses still accept it.
+- Poll links stay without a language in the path and keep `?lang=`. Opening a language address stores the language only if it differs from the stored one, so a poll created on `/en/` opens in English, and a German first visit sets no language cookie.
+- Start page, About and FAQ name these addresses as canonical, hreflang, `og:url` and in the sitemap. `x-default` is `/` for the start page and the German address for About and FAQ. Imprint, Privacy, polls, error pages and all of staging have no canonical.
 - A new page for search engines belongs in `public/sitemap.xml` as well; `tests/smoke.py` compares the sitemap with the canonical addresses.
 
 ### Back from the info pages
@@ -146,9 +148,9 @@ Shared links show `public/assets/share.png` (1200×630, readable when cropped to
 
 ### Imprint and privacy
 
-- Own pages in DE and EN (`?page=imprint`, `?page=privacy`). The imprint holds the disclosure that section 25 of the Austrian Media Act requires. They are linked in the menu and in the footer, so they stay reachable without JavaScript, where the menu does not open.
+- Own pages in DE and EN (`/de/imprint/`, `/en/privacy/`). The imprint holds the disclosure that section 25 of the Austrian Media Act requires. They are linked in the menu and in the footer, so they stay reachable without JavaScript, where the menu does not open.
 - The menu information block follows EasyTimer: two columns, About | FAQ and Imprint | Privacy.
-- The texts of all four info pages are static HTML in `src/info.php`, one version per language. Each page carries both; the language switch swaps them. `tests/smoke.py` checks that both have the same structure. Layout and order are shared with easyTimer and Planning Poker.
+- The texts of all four info pages are static HTML in `src/info.php`, one version per language. Each address shows one of them; the language switch is a plain link to the other address. Only the start page and poll pages switch without loading again, because they can hold unsaved input. `tests/smoke.py` checks that both have the same structure. Layout and order are shared with easyTimer and Planning Poker.
 - The privacy text describes the code. Changes to stored data, cookies, browser storage, retention or rate limiting need a matching change there.
 
 ### Editing the poll details

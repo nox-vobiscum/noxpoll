@@ -106,7 +106,7 @@ try {
     const menuOpen = () => evaluate("!document.querySelector('#menu').hidden");
     const openMenu = async () => { if (!await menuOpen()) await evaluate("document.querySelector('#menu-button').click()"); await wait("!document.querySelector('#menu').hidden"); };
     const status = () => evaluate("document.querySelector('#menu-status').textContent");
-    const shownLanguage = () => evaluate("[document.documentElement.lang, document.body.dataset.lang, new URL(location.href).searchParams.get('lang')].join('|')");
+    const shownLanguage = () => evaluate("[document.documentElement.lang, document.body.dataset.lang, new URL(location.href).searchParams.get('lang') ?? location.pathname.split('/')[1]].join('|')");
     const clickLanguage = target => evaluate(`document.querySelector('[data-language-option="${target}"]').click()`);
     const settle = (target, label) => wait(`document.documentElement.lang==='${target}'&&document.querySelector('#menu').getAttribute('aria-busy')===null`, label || `language ${target} shown`);
     // Everything a reader or a screen reader gets: text nodes plus the localized attributes, minus form values and the status line.
@@ -153,7 +153,7 @@ try {
     pass('The endpoint returns the dictionary of one language, stores the language and rejects unknown ones');
 
     // --- 2. Poll fixture: host view, one voter, a second voter ---------------------------------------------------------------------
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { document.querySelector('#title').value = 'Sprachtest'; document.querySelector('#description').value = 'Beschreibung'; const days = [...document.querySelectorAll('#calendar-grid button.day:not(:disabled)')]; days[0].click(); })()`);
     await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
     await evaluate("document.querySelector('#create-button').click()");
@@ -172,14 +172,27 @@ try {
     pass('Poll fixture created');
 
     // --- 3. Equivalence with the server-rendered page, both directions ---------------------------------------------------------------
-    await switchEquals('/?lang=LANG', 'de', 'en', 'home');
-    await switchEquals('/?lang=LANG', 'en', 'de', 'home');
-    await switchEquals('/?page=faq&lang=LANG', 'de', 'en', 'FAQ');
-    await switchEquals('/?page=about&lang=LANG', 'en', 'de', 'About');
-    await switchEquals('/?page=imprint&lang=LANG', 'de', 'en', 'Imprint');
-    await switchEquals('/?page=privacy&lang=LANG', 'en', 'de', 'Privacy');
+    await switchEquals('/LANG/', 'de', 'en', 'home');
+    await switchEquals('/LANG/', 'en', 'de', 'home');
+    // Information pages carry one language; the switch is a plain link to the other address.
+    for (const [page, from, to] of [['faq', 'de', 'en'], ['about', 'en', 'de'], ['imprint', 'de', 'en'], ['privacy', 'en', 'de'], ['unknown', 'de', 'en']]) {
+        await open(`/${from}/${page}/`);
+        await openMenu(); await clickLanguage(to);
+        await wait(`location.pathname==='/${to}/${page === 'unknown' ? '' : page + '/'}'&&document.readyState==='complete'&&document.documentElement.lang==='${to}'`, `${page}: ${to}`);
+        assert.equal(await evaluate("document.querySelectorAll('h1').length"), 1, `${page}: one heading`);
+    }
+    // Style sheet and scripts load below /de/faq/ too, and a way back stored by the previous version still works.
+    await open('/de/');
+    await evaluate("sessionStorage.setItem('noxpoll-back', JSON.stringify({ kind: 'create', url: '/?lang=de' }))");
+    await open('/en/faq/');
+    assert.deepEqual(await evaluate("[document.styleSheets[0].cssRules.length > 0, document.querySelector('#back-link').getAttribute('href')]"), [true, '/en/']);
+    // The switch also updates what a browser shares.
+    await open('/de/');
+    await openMenu(); await clickLanguage('en'); await settle('en');
+    assert.deepEqual(await evaluate("[location.pathname + location.search, document.querySelector('link[rel=canonical]').href, document.querySelector('meta[property=\"og:url\"]').content, document.querySelector('.brand').getAttribute('href')]"),
+        ['/en/', `${origin}/en/`, `${origin}/en/`, '/en/']);
     // These answer 404; the dictionary comes from its own address, so the switch works the same.
-    for (const path of ['/p/Unknown1?lang=LANG', '/?page=internal&lang=LANG']) {
+    for (const path of ['/p/Unknown1?lang=LANG']) {
         assert.equal((await fetch(origin + path.replace('LANG', 'de'))).status, 404, `${path} is a 404`);
         await switchEquals(path, 'de', 'en', `not found ${path}`);
         await switchEquals(path, 'en', 'de', `not found ${path}`);
@@ -194,10 +207,10 @@ try {
     assert.match(await evaluate("document.querySelector('.meta').textContent"), /2 dates.*2 people/s, 'plural forms in English');
     await openMenu(); await clickLanguage('de'); await settle('de');
     assert.match(await evaluate("document.querySelector('.meta').textContent"), /2 Termine.*2 Personen/s, 'plural forms follow the switch');
-    pass('After the switch every page (home, FAQ, About, poll as guest and host, one and two voters) equals the server-rendered page of the target language, in both directions');
+    pass('Information pages switch by address; after an in-place switch every page (home, unknown poll, poll as guest and host, one and two voters) equals the server-rendered page of the target language, in both directions');
 
     // --- 4. Input, selection, focus, URL ------------------------------------------------------------------------------------------
-    await open('/?lang=de#kalender');
+    await open('/de/#kalender');
     await evaluate(`(() => { document.querySelector('#title').value = 'Halbfertig'; document.querySelector('#description').value = 'Notiz'; const days = [...document.querySelectorAll('#calendar-grid button.day:not(:disabled)')]; days[1].click(); })()`);
     await evaluate("document.querySelectorAll('#calendar-grid button.day:not(:disabled)')[3].click()");
     await openMenu();
@@ -211,12 +224,12 @@ try {
         disabled: document.querySelector('#create-button').disabled, month: document.querySelector('#cal-month').textContent })`);
     assert.equal(kept.title, 'Halbfertig'); assert.equal(kept.description, 'Notiz'); assert.equal(kept.count, '2'); assert.equal(kept.pressed, 2);
     assert.equal(kept.menuOpen, true, 'menu stays open'); assert.equal(kept.focus, 'en', 'focus stays on the chosen language'); assert.equal(kept.current, 'true');
-    assert.equal(kept.url, '/?lang=en#kalender', 'lang changes after success only; hash kept'); assert.equal(kept.disabled, false);
+    assert.equal(kept.url, '/en/#kalender', 'lang changes after success only; hash kept'); assert.equal(kept.disabled, false);
     assert.ok(kept.chips.every(text => /^[A-Z][a-z]{2} \d{1,2}$/.test(text)), `chips use English dates (${kept.chips})`);
     assert.ok(kept.removeLabels.every(text => text.startsWith('Remove ')), 'remove buttons are announced in English');
     assert.match(kept.month, /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}( – (January|February|March|April|May|June|July|August|September|October|November|December) \d{4})?$/);
     assert.equal(await status(), 'Language: English', 'a short localized status is announced');
-    pass('A switch by keyboard keeps typed text, selected dates, the open menu and the focus; chips, labels and month follow; ?lang= and the hash are updated afterwards');
+    pass('A switch by keyboard keeps typed text, selected dates, the open menu and the focus; chips, labels and month follow; the address is updated and the hash kept afterwards');
     await openMenu(); await clickLanguage('de'); await settle('de');
     assert.equal(await status(), 'Sprache: Deutsch');
     assert.equal(await evaluate("document.querySelector('#title').value"), 'Halbfertig');
@@ -238,7 +251,7 @@ try {
         'wrong array size': `async (url) => { const real = await window.__fetch(url); const body = await real.json(); body.dict.months = body.dict.months.slice(1); return new Response(JSON.stringify(body), { status: 200 }); }`,
     };
     for (const [name, replacement] of Object.entries(failures)) {
-        await open('/?page=faq&lang=de');
+        await open('/de/');
         await evaluate("window.__fetch = window.fetch.bind(window)");
         await evaluate(`window.fetch = (${replacement})`);
         await openMenu();
@@ -256,7 +269,7 @@ try {
         assert.equal(await evaluate("document.querySelector('#menu-status').dataset.state === undefined"), true, `${name}: the error clears after a successful retry`);
     }
     pass('Network error, HTTP 500, invalid JSON, wrong language, missing keys and wrong array sizes leave view, inputs, focus, menu and URL untouched and report in the menu; a retry works');
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { document.querySelector('#title').value = 'Bleibt'; window.fetch = () => Promise.reject(new Error('x')); })()`);
     await openMenu(); await clickLanguage('en');
     await wait("document.querySelector('#menu-status').textContent!==''");
@@ -266,7 +279,7 @@ try {
     // --- 6. Rapid switching -----------------------------------------------------------------------------------------------------------
     const slowEnglish = "(() => { window.__requests = []; const real = window.fetch.bind(window); window.fetch = async (url, options) => { const target = new URL(url, location.href).searchParams.get('lang'); window.__requests.push(target); if (target === 'en') await new Promise(done => setTimeout(done, 700)); return real(url, options); }; })()";
     for (const sequence of [['en', 'de'], ['en', 'de', 'en'], ['en', 'de', 'en', 'de']]) {
-        await open('/?lang=de#h');
+        await open('/de/#h');
         await evaluate(slowEnglish);
         await evaluate("document.querySelector('#title').value = 'Eingabe'");
         await openMenu();
@@ -274,18 +287,18 @@ try {
         const finalLanguage = sequence.at(-1);
         await settle(finalLanguage, `rapid ${sequence.join('>')}`);
         await delay(300);
-        assert.equal(await shownLanguage(), `${finalLanguage}|${finalLanguage}|${finalLanguage}`, `${sequence.join('>')}: visible language, html lang and ?lang= agree`);
+        assert.equal(await shownLanguage(), `${finalLanguage}|${finalLanguage}|${finalLanguage}`, `${sequence.join('>')}: visible language, html lang and address agree`);
         assert.equal(await evaluate('location.hash'), '#h');
         assert.equal(await evaluate("document.querySelector('#title').value"), 'Eingabe');
         const expected = await snapshot();
         // Reload without ?lang=: the stored language decides and must equal what was shown last.
         await open('/');
         assert.equal(await evaluate('document.documentElement.lang'), finalLanguage, `${sequence.join('>')}: after a reload the stored language is ${finalLanguage}`);
-        await open(`/?lang=${finalLanguage}#h`);
+        await open(`/${finalLanguage}/#h`);
         assert.deepEqual(diff(expected, await snapshot()), [], `${sequence.join('>')}: shown page equals the final language page`);
     }
     // DE -> EN -> DE while EN still loads: the last click on DE must count although DE is still displayed.
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(slowEnglish);
     await openMenu(); await clickLanguage('en'); await delay(100);
     assert.equal(await evaluate('document.documentElement.lang'), 'de', 'EN still loading, DE displayed');
@@ -294,22 +307,22 @@ try {
     assert.deepEqual(await evaluate('window.__requests'), ['en', 'de'], 'EN was loading, then DE was requested');
     await open('/');
     assert.equal(await evaluate('document.documentElement.lang'), 'de', 'stored language is DE');
-    pass('Rapid switches (EN>DE, EN>DE>EN, EN>DE>EN>DE; DE>EN>DE while EN loads): the last click wins; visible language, html lang, ?lang= and the language after a reload agree');
+    pass('Rapid switches (EN>DE, EN>DE>EN, EN>DE>EN>DE; DE>EN>DE while EN loads): the last click wins; visible language, html lang, address and the language after a reload agree');
 
     // --- 7. Without JavaScript the language links still navigate ------------------------------------------------------------------------
-    await open('/?page=faq&lang=de');
+    await open('/de/faq/');
     const hrefs = await evaluate("[...document.querySelectorAll('[data-language-option]')].map(a => a.getAttribute('href'))");
-    assert.deepEqual(hrefs, ['/?page=faq&lang=de', '/?page=faq&lang=en']);
+    assert.deepEqual(hrefs, ['/de/faq/', '/en/faq/']);
     await cdp('Emulation.setScriptExecutionDisabled', { value: true });
     const before = await evaluate('performance.timeOrigin').catch(() => 0);
     await cdp('Page.navigate', { url: `${origin}${hrefs[1]}` });
     await delay(500);
     await cdp('Emulation.setScriptExecutionDisabled', { value: false });
-    await wait("document.documentElement.lang==='en'&&location.search.includes('lang=en')", 'plain link navigation');
+    await wait("document.documentElement.lang==='en'&&location.pathname==='/en/faq/'", 'plain link navigation');
     assert.equal(await evaluate("document.querySelector('h1').textContent"), 'Frequently asked questions');
     pass('The plain language links navigate without JavaScript');
     // A modified click keeps the browser default (no interception).
-    await open('/?lang=de');
+    await open('/de/');
     assert.equal(await evaluate(`(() => { const link = document.querySelector('[data-language-option=en]'); const event = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, button: 0 }); link.dispatchEvent(event); return event.defaultPrevented; })()`), false, 'Ctrl+click is not intercepted');
     pass('Modified clicks are left to the browser');
 

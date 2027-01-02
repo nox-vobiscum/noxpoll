@@ -24,7 +24,7 @@ const NOXPOLL_INFO = [
 <ul>
 <li>NoxPoll fragt ganze Tage ab, auf Wunsch auch Uhrzeiten.</li>
 <li>Alle mit dem Teilnahme-Link sehen Namen, Antworten und Kommentare.</li>
-<li>Umfragen werden automatisch gelöscht. <a href="/?page=faq&amp;lang=de#retention">Wann genau?</a></li></ul>
+<li>Umfragen werden automatisch gelöscht. <a href="/de/faq/#retention">Wann genau?</a></li></ul>
 <h2>Wer dahintersteckt</h2>
 <p>NoxPoll ist ein privates, nichtkommerzielles Projekt von Roland B. Seper.</p>
 HTML,
@@ -194,7 +194,7 @@ HTML,
 <ul>
 <li>NoxPoll asks about whole days and, if you like, about times.</li>
 <li>Everyone with the participant link sees names, answers and comments.</li>
-<li>Polls are deleted automatically. <a href="/?page=faq&amp;lang=en#retention">When exactly?</a></li></ul>
+<li>Polls are deleted automatically. <a href="/en/faq/#retention">When exactly?</a></li></ul>
 <h2>Who is behind it</h2>
 <p>NoxPoll is a private, non-commercial project by Roland B. Seper.</p>
 HTML,

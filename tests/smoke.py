@@ -301,33 +301,33 @@ if __name__ == '__main__':
         else:
             raise RuntimeError(f'PHP development server did not become ready within 5 seconds.\n{server_log_text(server_log)}')
         apache_rules=(BASE/'public'/'.htaccess').read_text(encoding='utf-8')
-        assert 'RewriteRule ^p(/.*)?$ index.php [L]' in apache_rules
+        assert 'RewriteRule ^p(/.*)?$ index.php [L]' in apache_rules and 'RewriteRule ^(de|en)(/.*)?$ index.php [L]' in apache_rules
         host=client(); page,_=get(host)
         assert_contains(page,'Umfrage erstellen')
         assert_contains(page,'Anonyme Umfragen laufen nach 180 Tagen ab')
-        assert 'href="/?page=faq&amp;lang=de#retention"' in page
-        home_en,_=get(client(),'/?lang=en')
+        assert 'href="/de/faq/#retention"' in page
+        home_en,_=get(client(),'/en/')
         assert_contains(home_en,'Create poll')
         assert_contains(home_en,'Anonymous polls expire after 180 days')
-        assert 'href="/?page=faq&amp;lang=en#retention"' in home_en
-        faq_de,_=get(client(),'/?page=faq&lang=de')
+        assert 'href="/en/faq/#retention"' in home_en
+        faq_de,_=get(client(),'/de/faq/')
         assert_contains(faq_de,'Häufige Fragen')
-        assert re.search(r'<a id="back-link" href="/\?lang=de" data-lang-href>.*?>Zur Startseite</span>',faq_de), 'Nothing viewed yet, so the way back is the start page'
+        assert re.search(r'<a id="back-link" href="/de/" data-lang-href>.*?>Zur Startseite</span>',faq_de), 'Nothing viewed yet, so the way back is the start page'
         for phrase in ('<b>180 Tage</b> nach dem Erstellen','<b>30 Tage</b> nach dem Schließen','gilt die ursprüngliche Frist von 180 Tagen weiter','Bearbeiten verlängert die Frist nicht','über den Verwaltungslink','sofort nicht mehr erreichbar','meist innerhalb eines Tages','Sicherungskopien'):
             assert_contains(faq_de,phrase)
-        faq_en,_=get(client(),'/?page=faq&lang=en')
+        faq_en,_=get(client(),'/en/faq/')
         assert_contains(faq_en,'Frequently asked questions')
         for phrase in ('<b>180 days</b> after it was created','<b>30 days</b> after it was closed','original period of 180 days applies again','Editing does not extend the period','with the host link','can no longer be opened from that moment','usually within a day','backup copies'):
             assert_contains(faq_en,phrase)
-        assert 'href="/?page=faq&amp;lang=de"' in faq_de and 'href="/?page=faq&amp;lang=en"' in faq_de
+        assert 'href="/de/faq/"' in faq_de and 'href="/en/faq/"' in faq_de
         # Menu pilot: server-rendered language state and information links that keep the language.
         assert 'lang="de" aria-label="Deutsch" title="Deutsch" class="active" aria-current="true"' in faq_de
         assert 'lang="en" aria-label="English" title="English" class="active" aria-current="true"' in faq_en
-        assert '<a href="/?page=faq&amp;lang=de" data-lang-href data-i18n="menuFaq" aria-current="page">FAQ</a>' in faq_de
-        assert '<a href="/?page=about&amp;lang=de" data-lang-href data-i18n="menuAbout">Über</a>' in faq_de and '<a href="/?page=about&amp;lang=en" data-lang-href data-i18n="menuAbout">About</a>' in faq_en
+        assert '<a href="/de/faq/" data-lang-href data-i18n="menuFaq" aria-current="page">FAQ</a>' in faq_de
+        assert '<a href="/de/about/" data-lang-href data-i18n="menuAbout">Über</a>' in faq_de and '<a href="/en/about/" data-lang-href data-i18n="menuAbout">About</a>' in faq_en
         assert 'aria-label="Menü"' in faq_de and 'aria-label="Menu"' in faq_en
         # Language switch: parity of both dictionaries, targets that exist in both languages, and the endpoint.
-        assert 'id="retention"' in faq_de and faq_de.index('id="retention"')<faq_de.index('<template id="info-other" lang="en">'), 'The help links of the application lead to the visible text'
+        assert 'id="retention"' in faq_de, 'The help links of the application lead there'
         targets=set(re.findall(r'data-i18n="(\w+)"',faq_de))|{k for pair in re.findall(r'data-i18n-attr="([^"]+)"',faq_de) for k in (x.split(':')[1] for x in pair.split(';'))}
         assert targets
         for code in ('de','en'):
@@ -347,31 +347,33 @@ if __name__ == '__main__':
             ('imprint','en',['Imprint','Media owner and operator','Austrian Media Act','Bruckneudorf, Austria','finding a date']),
             ('privacy','de',['Datenschutz','180 Tage','30 Tage','PHPSESSID','noxpoll_lang','noxpoll_v_','IP-Adresse','ALL-INKL','Art. 6 Abs. 1 lit. f DSGVO','Standardvertragsklauseln','Widerspruchsrecht','Datenschutzbehörde','freiwillig']),
             ('privacy','en',['Privacy Policy','180 days','30 days','PHPSESSID','noxpoll_lang','noxpoll_v_','IP address','ALL-INKL','Art. 6(1)(f) GDPR','standard contractual clauses','Right to object','Data Protection Authority','voluntary'])]:
-            legal,_=get(client(),f'/?page={page_name}&lang={lang}')
+            legal,_=get(client(),f'/{lang}/{page_name}/')
             shown=re.search(r'<article class="info-article" lang="'+lang+r'">.*?</article>',legal,re.S).group(0)
             for term in terms: assert_contains(shown,term)
             assert '<meta name="robots" content="noindex">' in legal
-            assert f'href="/?page={page_name}&amp;lang=de"' in legal and f'href="/?page={page_name}&amp;lang=en"' in legal
+            assert f'href="/de/{page_name}/"' in legal and f'href="/en/{page_name}/"' in legal
             assert 'id="back-link"' in legal
             footer=re.search(r'<footer class="tbx">.*?</footer>',legal,re.S).group(0)
             assert re.search(r'© (\d{4})</span>',footer).group(1)==datetime.now(ZoneInfo('Europe/Vienna')).strftime('%Y')
-            assert f'href="/?page=imprint&amp;lang={lang}"' in footer and f'href="/?page=privacy&amp;lang={lang}"' in footer
+            assert f'href="/{lang}/imprint/"' in footer and f'href="/{lang}/privacy/"' in footer
             assert 'easyTimer' not in re.search(r'<main.*?</main>',legal,re.S).group(0), 'Legal texts are adapted to NoxPoll'
-        about_de,_=get(client(),'/?page=about&lang=de')
+        about_de,_=get(client(),'/de/about/')
         for phrase in ('Finde mit anderen einen Termin','Verwaltungslink sichern','Alle mit dem Teilnahme-Link sehen Namen','Umfragen werden automatisch gelöscht'): assert_contains(about_de,phrase)
-        assert 'href="/?page=faq&amp;lang=de#retention"' in about_de
-        about_en,_=get(client(),'/?page=about&lang=en')
+        assert 'href="/de/faq/#retention"' in about_de
+        about_en,_=get(client(),'/en/about/')
         for phrase in ('Find a date together with others','Save the host link','Everyone with the participant link sees names','Polls are deleted automatically'): assert_contains(about_en,phrase)
         # Both languages say the same: equal structure on every information page, links in the same order as in the menu.
         tags=lambda text: [t for t in re.findall(r'<(\w+)',text) if t not in ('b','br')]
         for page_name in ('about','faq','imprint','privacy'):
-            served,_=get(client(),f'/?page={page_name}&lang=de')
-            visible,other=re.search(r'<article class="info-article" lang="de">(.*?)</article>\s*<template id="info-other" lang="en">(.*?)</template>',served,re.S).groups()
-            assert tags(visible)==tags(other), f'{page_name}: German and English differ in structure'
-            links=re.findall(r'href="/\?page=(\w+)&amp;lang=de"',re.search(r'<nav class="info-links".*?</nav>',served,re.S).group(0))
+            served,_=get(client(),f'/de/{page_name}/'); translated,_=get(client(),f'/en/{page_name}/')
+            article=lambda text,code: re.findall(r'<article class="info-article" lang="'+code+r'">(.*?)</article>',text,re.S)
+            visible,other=article(served,'de'),article(translated,'en')
+            assert len(visible)==len(other)==1 and tags(visible[0])==tags(other[0]), f'{page_name}: German and English differ in structure'
+            assert served.count('<h1')==translated.count('<h1')==1 and '<template' not in served, 'One language per page'
+            links=re.findall(r'href="/de/(\w+)/"',re.search(r'<nav class="info-links".*?</nav>',served,re.S).group(0))
             assert links==['about','faq','imprint','privacy']
-        assert 'href="/?page=faq&amp;lang=en#retention"' in about_en
-        assert 'href="/?page=about&amp;lang=de"' in about_de and 'href="/?page=about&amp;lang=en"' in about_de
+        assert 'href="/en/faq/#retention"' in about_en
+        assert 'href="/de/about/"' in about_de and 'href="/en/about/"' in about_de
         about_switch_en=html.unescape(re.search(r'href="([^"]+)" lang="en"',about_de).group(1))
         about_switch_page,_=get(client(),about_switch_en)
         assert_contains(about_switch_page,'About NoxPoll')
@@ -402,17 +404,17 @@ if __name__ == '__main__':
         reset_rate_limits()
         for dates,key in [(['2030-06-05T24:00'],'dateInvalid'),(['2030-06-05T9:00'],'dateInvalid'),(['2030-06-05T18:00/14:00'],'dateInvalid'),(['2030-06-05T18:00/18:00'],'dateInvalid'),
                 (['2030-06-05','2030-06-05T18:00'],'dateInvalid')]:
-            page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
-            assert_alert(page,key,'de'); assert urllib.parse.urlsplit(url).path == '/'
+            page, url = post(host, '/de/', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
+            assert_alert(page,key,'de'); assert urllib.parse.urlsplit(url).path == '/de/'
         reset_rate_limits()
         for dates,key in [(days,'datesCount'),([day+'T18:00' for day in days],'datesCount'),([f'2030-06-05T1{n}:00' for n in range(9)],'timesCount'),
                 ([f'{day}T1{n}:00' for day in days[:14] for n in range(3)],'timesCount')]:
-            page, url = post(host, '/?lang=en', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
-            assert_alert(page,key,'en'); assert urllib.parse.urlsplit(url).path == '/'
+            page, url = post(host, '/en/', {'csrf':csrf(page),'action':'create','title':'Times','dates':json.dumps(dates)})
+            assert_alert(page,key,'en'); assert urllib.parse.urlsplit(url).path == '/en/'
         reset_rate_limits()
         for zone,stored_zone in [('Europe/Vienna','Europe/Vienna'),('Europe/Nowhere',None),('<b>',None)]:
-            page,_=get(host,'/?lang=de')
-            page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','settings':'1','allow_maybe':'on','title':'Times','time_zone':zone,'online_days':'["2030-06-06"]',
+            page,_=get(host,'/de/')
+            page, url = post(host, '/de/', {'csrf':csrf(page),'action':'create','settings':'1','allow_maybe':'on','title':'Times','time_zone':zone,'online_days':'["2030-06-06"]',
                 'dates':'["2030-06-07","2030-06-06T19:30","2030-06-06T14:00/18:00","2030-06-05T09:15/10:00","2030-06-06T19:30"]'})
             timed=urllib.parse.urlsplit(url).path.rsplit('/',1)[1]
             record=json.loads(storage.read_text(encoding='utf-8'))[timed]
@@ -428,7 +430,7 @@ if __name__ == '__main__':
         fresh=client(); page,_=get(fresh,f'/p/{timed}?lang=de')
         page,_=post(fresh,f'/p/{timed}?lang=de',{'csrf':csrf(page),'action':'vote','name':'Max','vote[2030-06-05]':'yes','vote[2030-06-06]':'yes','vote[2030-06-07]':'yes','vote[x]':'no'})
         assert_alert(page,'answersMissing','de')
-        reset_rate_limits(); page,_=get(host,'/?lang=de')
+        reset_rate_limits(); page,_=get(host,'/de/')
         page, url = post(host, '/', {'csrf':csrf(page),'action':'create','title':'Past day','dates':'["2020-01-01"]'})
         assert_contains(page, 'Termine dürfen nicht in der Vergangenheit liegen.')
         assert urllib.parse.urlsplit(url).path == '/'
@@ -439,10 +441,10 @@ if __name__ == '__main__':
         for device, day in [(None, yesterday), (two_days_ago, two_days_ago), ('not-a-date', yesterday)]:
             fields = {'csrf':csrf(page),'action':'create','title':'Past day','dates':json.dumps([day])}
             if device: fields['today'] = device
-            page, url = post(host, '/?lang=en', fields)
+            page, url = post(host, '/en/', fields)
             assert_contains(page, 'Dates must not be in the past.')
-            assert urllib.parse.urlsplit(url).path == '/'
-        page, url = post(host, '/?lang=de', {'csrf':csrf(page),'action':'create','title':'West of UTC','today':yesterday,'dates':json.dumps([yesterday])})
+            assert urllib.parse.urlsplit(url).path == '/en/'
+        page, url = post(host, '/de/', {'csrf':csrf(page),'action':'create','title':'West of UTC','today':yesterday,'dates':json.dumps([yesterday])})
         assert urllib.parse.urlsplit(url).path.startswith('/p/'), 'device date one day behind UTC is accepted'
         # A "No" is an answer: a fully answered poll reports no open answers in the server-rendered result.
         reset_rate_limits()
@@ -482,12 +484,12 @@ if __name__ == '__main__':
         assert f'href="{poll_path(pid)}?manage={token}&amp;created=1&amp;lang=en"' in page
         assert 'class="retention-info-link"' in page
         # Info pages lead back to the last viewed poll; the server-side fallback never carries the manage token.
-        back_page,_=get(host,'/?page=faq&lang=de')
+        back_page,_=get(host,'/de/faq/')
         assert f'id="back-link" href="{poll_path(pid)}?lang=de"' in back_page and token not in back_page
         assert 'aria-label="Informationen zur Aufbewahrungsdauer"' in page
         info_destinations=re.findall(r'<a class="retention-info-link"[^>]*href="([^"]+)"',page)
         assert info_destinations
-        assert '/?page=faq&amp;lang=de#retention' in page
+        assert '/de/faq/#retention' in page
         assert all(token not in html.unescape(destination) for destination in info_destinations)
         invalid_info,_=get(client(),f'/?page=internal&poll={pid}&manage={token}',expect=404)
         assert_contains(invalid_info,'Die Umfrage wurde nicht gefunden.')
@@ -504,7 +506,7 @@ if __name__ == '__main__':
         info_destinations += re.findall(r'<a href="([^"]+)"',footer_nav.group(0))
         assert info_destinations
         assert all(token not in html.unescape(destination) for destination in info_destinations)
-        assert '/?page=faq&amp;lang=de#retention' in page
+        assert '/de/faq/#retention' in page
         assert token not in page
         votes={'vote[2030-06-05]':'yes','vote[2030-06-07]':'no'}
         page,saved_url=post(guest1,poll_path(pid),{'csrf':csrf(page),'action':'vote','name':'Julia',**votes})
@@ -540,7 +542,7 @@ if __name__ == '__main__':
         assert host_footer
         host_info_links += re.findall(r'<a href="([^"]+)"',host_footer.group(0))
         assert host_info_links and all(token not in html.unescape(destination) for destination in host_info_links)
-        assert '/?page=faq&amp;lang=de#retention' in page
+        assert '/de/faq/#retention' in page
         page,_=get(guest2,poll_url(pid,lang='en'))
         assert f'href="{poll_path(pid)}?lang=de"' in page
         assert f'href="{poll_path(pid)}?lang=en"' in page
@@ -636,8 +638,8 @@ if __name__ == '__main__':
 
         # Link previews: absolute image, escaped title and never the management token.
         for path,title,text in ((poll_url(hybrid_id),'Hybrid','Welcher Termin passt dir? Einfach abstimmen, ohne Anmeldung.'),
-                ('/','Terminumfrage erstellen: kostenlos, ohne Anmeldung · NoxPoll','Termine im Kalender auswählen, Link teilen und gemeinsam abstimmen. Kostenlos, ohne Konto, ohne Werbung und ohne Tracking.'),
-                ('/?page=faq&lang=de','Häufige Fragen zur Terminumfrage · NoxPoll','Antworten zu NoxPoll: abstimmen, Antworten ändern oder löschen, Umfragen verwalten und wann sie automatisch gelöscht werden.')):
+                ('/de/','Terminumfrage erstellen: kostenlos, ohne Anmeldung · NoxPoll','Termine im Kalender auswählen, Link teilen und gemeinsam abstimmen. Kostenlos, ohne Konto, ohne Werbung und ohne Tracking.'),
+                ('/de/faq/','Häufige Fragen zur Terminumfrage · NoxPoll','Antworten zu NoxPoll: abstimmen, Antworten ändern oder löschen, Umfragen verwalten und wann sie automatisch gelöscht werden.')):
             preview,_=get(client(),path)
             meta=dict(re.findall(r'<meta property="og:([a-z:_]+)" content="([^"]*)">',preview))
             assert (meta['title'],meta['description'])==(title,text), meta
@@ -654,17 +656,42 @@ if __name__ == '__main__':
                 {code:html.unescape(u) for code,u in re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">',head)},
                 html.unescape(re.search(r'<meta property="og:url" content="([^"]+)">',head).group(1)))
         indexable=[]
-        for base in ('/?','/?page=about&','/?page=faq&'):
-            address={code:f'{URL}{base}lang={code}' for code in ('de','en')}
-            if base=='/?': address['de']=URL+'/'
+        for name,base in (('','/?'),('about/','/?page=about&'),('faq/','/?page=faq&')):
+            address={code:f'{URL}/{code}/{name}' for code in ('de','en')}
             indexable+=address.values()
-            english=client(); get(english,'/?lang=en')
+            english=client(); get(english,'/en/')
             plain=base.rstrip('?&')
             for visitor,path,code in ((client(),base+'lang=de','de'),(client(),base+'lang=en','en'),(client(),base+'lang=fr','de'),
-                    (client(),plain,'de'),(english,plain,'en'),(client(),base+'lang=en&created=1','en')):
-                served,_=get(visitor,path)
-                assert search_links(served)==([address[code]],{**address,'x-default':address['de']},address[code]), path
-        for path,expect in (('/?page=imprint&lang=de',200),('/?page=privacy&lang=en',200),('/?manage=x',200),('/?manage[]=x',200),('/?page=faq&manage=x',200),
+                    (client(),plain,'de'),(english,plain,'en'),(client(),base+'lang=en&created=1','en'),
+                    (client(),'/de/'+name,'de'),(client(),'/en/'+name,'en'),(english,'/de/'+name+'?utm=x','de')):
+                served,final=get(visitor,path)
+                assert search_links(served)==([address[code]],{**address,'x-default':address['de'] if name else URL+'/'},address[code]), path
+                assert final.split('?')[0]==address[code], path
+        # Addresses used until January 2027, and spellings without the slash, lead to the one address. Only a stored language makes the target vary.
+        def redirect(path,method='GET',cookie=None):
+            status,headers,_=security_response(path,method,{'Host':f'127.0.0.1:{PORT}',**({'Cookie':cookie} if cookie else {})})
+            assert 'no-store' in headers['Cache-Control'], path
+            return status,headers.get('Location'),headers.get('Vary')
+        for path,target in (('/?lang=de','/de/'),('/?lang=en','/en/'),('/index.php?lang=en','/en/'),('/de','/de/'),('/en/faq','/en/faq/'),('/de/?lang=en','/en/'),('/en/privacy/?lang=de','/de/privacy/'),
+                *((f'/?page={page}&lang={code}',f'/{code}/{page}/') for page in ('faq','about','imprint','privacy') for code in ('de','en'))):
+            for method in ('GET','HEAD'): assert redirect(path,method,'noxpoll_lang=en')==(301,target,None), path
+        for path,target in (('/','/'),('/index.php','/'),('/?fbclid=x:80','/'),('/?page=faq','/faq/'),('/?manage=x','/')):
+            assert redirect(path)==(302,'/de'+target,'Cookie') and redirect(path,cookie='noxpoll_lang=en')==(302,'/en'+target,'Cookie'), path
+        for path in ('/de/','/en/faq/',poll_path(pid),poll_path(pid)+'?lang=en'): assert redirect(path)[:2]==(200,None), path
+        for path in ('/foo','/de/foo/','/en/foo','/de/faq/more/','/de//','/fr/','/DE/','/de/p/'+pid,'/?page=internal&lang=en'): assert redirect(path)[:2]==(404,None), path
+        # The language is stored only when an address differs from it, so a German first visit sets no language cookie.
+        for path,cookie,stored in (('/de/',None,None),('/en/',None,'en'),('/en/','noxpoll_lang=en',None),('/de/','noxpoll_lang=en','de'),('/',None,None)):
+            headers=security_response(path,headers={'Host':f'127.0.0.1:{PORT}',**({'Cookie':cookie} if cookie else {})})[1]
+            assert re.findall(r'noxpoll_lang=(\w+)',' '.join(headers.get_all('Set-Cookie',[])))==([stored] if stored else []), (path,cookie)
+        # An open form of the previous version still posts to an old address: answered there, never redirected away.
+        for path,heading in (('/','Terminumfrage erstellen'),('/?lang=en','Create a date poll'),('/de/','Terminumfrage erstellen')):
+            status,headers,body=security_response(path,'POST',{'Host':f'127.0.0.1:{PORT}'},b'action=create')
+            assert status==200 and headers.get('Location') is None and heading in body, path
+        # A poll created on a language page opens in that language, without a parameter in its address.
+        reset_rate_limits(); visitor=client(); form,_=get(visitor,'/en/')
+        created_page,created_url=post(visitor,'/en/',{'csrf':csrf(form),'action':'create','title':'English form','dates':'["2030-06-05"]'})
+        assert '<html lang="en"' in created_page and 'lang=' not in created_url
+        for path,expect in (('/de/imprint/',200),('/en/privacy/',200),('/de/?manage=x',200),('/de/?manage[]=x',200),('/en/faq/?manage=x',200),('/foo',404),('/de/foo/',404),
                 (poll_url(pid),200),(poll_url(pid,manage=token),200),('/p/Unknown1',404),('/p/Unknown1?manage=x',404),('/?page=internal',404),('/?page=',404),('/?page[]=faq',404)):
             if '[]' in path:
                 status,headers,served=security_response(path,headers={'Host':f'127.0.0.1:{PORT}'})
@@ -694,8 +721,8 @@ if __name__ == '__main__':
         seen=set()
         for lang in ('de','en'):
             dictionary=json.loads(get(client(),f'/?i18n=1&lang={lang}')[0])['dict']
-            for path,title_key,text_key in (('/?','pageTitle','homeDescription'),('/?page=faq&','faqTitle','faqDescription'),('/?page=about&','aboutTitle','aboutDescription')):
-                served,_=get(client(),path+'lang='+lang)
+            for name,title_key,text_key in (('','pageTitle','homeDescription'),('faq/','faqTitle','faqDescription'),('about/','aboutTitle','aboutDescription')):
+                served,_=get(client(),f'/{lang}/{name}')
                 title=html.unescape(re.search('<title>(.*?)</title>',served).group(1)); text=html.unescape(re.search('<meta name="description" content="([^"]*)">',served).group(1))
                 assert (title,text)==(dictionary[title_key],dictionary[text_key]) and 'NoxPoll' in title and len(title)<=65 and len(text)<=160, (title,text)
                 assert f'data-title-key="{title_key}"' in served and f'data-description-key="{text_key}"' in served
@@ -703,13 +730,13 @@ if __name__ == '__main__':
         assert len(seen)==12, 'Every page and language has its own title and description'
         # NP-226: one heading with the search term, the slogan as the large claim, the explanation after the complete form.
         for lang,heading,step,faq_link in (('de','Terminumfrage erstellen','Link verschicken','Alle Fragen und Antworten'),('en','Create a date poll','Send the link','All questions and answers')):
-            served,_=get(client(),'/?lang='+lang)
+            served,_=get(client(),f'/{lang}/')
             assert re.findall('<h1[^>]*>(.*?)</h1>',served)==[heading]
             assert_contains(served,'<p class="slogan">Great minds think alike.</p><p>Calendars don’t.</p>')
             intro=served.split('</form>')[1].split('</main>')[0]
             assert 'class="intro"' in intro and step in intro and intro.count('<details>')==4
-            assert re.search(r'href="/\?page=faq&amp;lang='+lang+r'" data-lang-href[^>]*>'+faq_link,intro)
-        for path in ('/?page=faq&lang=de',poll_url(hybrid_id)): assert 'class="intro"' not in get(client(),path)[0], 'Start page only'
+            assert re.search(r'href="/'+lang+r'/faq/" data-lang-href[^>]*>'+faq_link,intro)
+        for path in ('/de/faq/',poll_url(hybrid_id)): assert 'class="intro"' not in get(client(),path)[0], 'Start page only'
 
         # NP-222/NP-220: change and withdraw an answer on another device with the participant code.
         reset_rate_limits()
@@ -875,7 +902,7 @@ if __name__ == '__main__':
         for language in ('de','en'):
             reset_rate_limits()
             errors=client()
-            home,_=get(errors,'/?lang='+language)
+            home,_=get(errors,f'/{language}/')
             poll_page,_=get(errors,poll_path(pid))
             assert f'<html lang="{language}"' in poll_page
             # The language switch without reload takes the alert text from this dictionary.
@@ -952,16 +979,16 @@ if __name__ == '__main__':
         assert_contains(page,'Type DELETE to confirm.')
         status,location=post_without_redirect(host,host_poll_en,{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
         assert status==303
-        assert location and urllib.parse.urlsplit(location).path=='/'
+        assert location and urllib.parse.urlsplit(location).path=='/en/'
         deleted_query=urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
-        assert deleted_query=={'lang':['en']}
+        assert deleted_query=={}
         assert token not in location
         assert not {'deleted','manage','created','saved'} & set(deleted_query)
         other_session=client()
         forged_other_home,_=get(other_session,'/?deleted=1&lang=en')
         assert 'The poll and its answers have been deleted from active storage.' not in forged_other_home
         assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in forged_other_home
-        other_home,_=get(other_session,'/?lang=en')
+        other_home,_=get(other_session,'/en/')
         assert 'The poll and its answers have been deleted from active storage.' not in other_home
         assert 'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.' not in other_home
 
@@ -1000,7 +1027,7 @@ if __name__ == '__main__':
         page,_=get(host,german_manage_url)
         assert_contains(page,'Umfrage löschen')
         status,german_location=post_without_redirect(host,german_manage_url,{'csrf':csrf(page),'action':'delete','confirmation':'DELETE'})
-        assert status==303 and german_location=='/#removed='+german_id
+        assert status==303 and german_location=='/de/#removed='+german_id
         assert german_token not in german_location
         german_home,_=get(host,german_location)
         assert_contains(german_home,'Die Umfrage und ihre Antworten wurden aus dem aktiven Speicher gelöscht.')
@@ -1074,9 +1101,9 @@ if __name__ == '__main__':
         assert storage.read_bytes()==expired_storage_before_rejection
         expired_status,expired_location=post_without_redirect(host,expired_host_url,{'csrf':expired_csrf,'action':'delete','confirmation':'DELETE'})
         assert expired_status==303
-        assert expired_location and urllib.parse.urlsplit(expired_location).path=='/'
+        assert expired_location and urllib.parse.urlsplit(expired_location).path=='/en/'
         expired_query=urllib.parse.parse_qs(urllib.parse.urlsplit(expired_location).query)
-        assert expired_query=={'lang':['en']}
+        assert expired_query=={}
         assert expired_token not in expired_location
         assert not {'deleted','manage','created','saved'} & set(expired_query)
         expired_other_session=client()
@@ -1125,7 +1152,7 @@ if __name__ == '__main__':
         assert_contains(late_reopen_page,'This poll is closed.')
         late_reopen_page,_=post(host,poll_url(late_reopen_id,manage=late_reopen_token,lang='de'),{'csrf':csrf(page),'action':'close','closed':'0'})
         assert_alert(late_reopen_page,'expired','de')
-        get(host,'/?lang=en')
+        get(host,'/en/')
         assert storage.read_bytes()==late_reopen_storage_before
 
         page,_=get(host,'/')
@@ -1205,7 +1232,7 @@ if __name__ == '__main__':
             ('en','The maximum number of stored polls has been reached.')
         ):
             capacity_client=client()
-            home,_=get(capacity_client,f'/?lang={language}')
+            home,_=get(capacity_client,f'/{language}/')
             rejected_create,_=post(capacity_client,'/',{
                 'csrf':csrf(home),'action':'create','title':'Over capacity','dates':'["2030-06-05"]'
             })
@@ -1232,7 +1259,7 @@ if __name__ == '__main__':
             ('en','This poll has reached its limit of 100 participants.')
         ):
             capacity_client=client()
-            home,_=get(capacity_client,f'/?lang={language}')
+            home,_=get(capacity_client,f'/{language}/')
             poll_page,_=get(capacity_client,poll_path(participant_poll_id)+f'?lang={language}')
             rejected_vote,_=post(capacity_client,poll_path(participant_poll_id),{
                 'csrf':csrf(poll_page),'action':'vote','name':'New participant','vote[2030-06-05]':'no'
@@ -1252,7 +1279,7 @@ if __name__ == '__main__':
         }}),encoding='utf-8')
         rate_snapshot=storage.read_bytes()
         rate_client=client()
-        home,_=get(rate_client,'/?lang=en')
+        home,_=get(rate_client,'/en/')
         rate_csrf=csrf(home)
         for attempt in range(6):
             status,_,body=post_response(rate_client,'/',{'csrf':rate_csrf,'action':'create','title':'','dates':'[]'})
@@ -1270,7 +1297,7 @@ if __name__ == '__main__':
         assert storage.read_bytes()==rate_snapshot
         blocked_state=rate_limit_state.read_bytes()
         shared_ip_client=client()
-        home_de,_=get(shared_ip_client,'/?lang=de')
+        home_de,_=get(shared_ip_client,'/de/')
         status,headers,body_de=post_response(shared_ip_client,'/',{'csrf':csrf(home_de),'action':'create','title':'Gesperrt','dates':'["2030-06-05"]'})
         assert status==429 and headers.get('Retry-After','').isdigit()
         assert_contains(body_de,'Zu viele Versuche in kurzer Zeit.')
@@ -1283,8 +1310,8 @@ if __name__ == '__main__':
         assert status==200 and 'Session expired; reload the page.' in body
         assert storage.read_bytes()==rate_snapshot and rate_limit_state.read_bytes()==blocked_state
 
-        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
-        assert_contains(get(rate_client,'/?page=faq&lang=en')[0],'Frequently asked questions')
+        assert_contains(get(rate_client,'/en/')[0],'Create poll')
+        assert_contains(get(rate_client,'/en/faq/')[0],'Frequently asked questions')
         rate_guest=client()
         guest_page,_=get(rate_guest,poll_url(rate_poll_id,lang='en'))
         assert_contains(guest_page,'Rate limit fixture')
@@ -1338,7 +1365,7 @@ if __name__ == '__main__':
                 assert sensitive not in failure_without_public_poll_link, f'Missing-key response must not expose internal details: {sensitive!r}'
         assert not rate_key_path.exists(), 'Missing key must not be regenerated while state exists'
         assert rate_limit_state.read_bytes()==exhausted_state and storage.read_bytes()==missing_key_snapshot
-        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
+        assert_contains(get(rate_client,'/en/')[0],'Create poll')
         host_page,_=get(rate_host,rate_manage_url)
         for closed in ('1','0'):
             status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':closed})
@@ -1361,7 +1388,7 @@ if __name__ == '__main__':
         assert storage.read_bytes()==unavailable_snapshot
         assert rate_limit_state.read_text(encoding='utf-8')=='not json'
         assert 'NoxPoll rate limiter unavailable' in server_log_text(server_log)
-        assert_contains(get(rate_client,'/?lang=en')[0],'Create poll')
+        assert_contains(get(rate_client,'/en/')[0],'Create poll')
         host_page,_=get(rate_host,rate_manage_url)
         status,_,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'close','closed':'1'})
         assert status==303, 'Host close remains available while the limiter is unavailable'
@@ -1379,7 +1406,7 @@ if __name__ == '__main__':
         rate_limit_state.write_text(json.dumps(rate_state),encoding='utf-8')
         host_page,_=get(rate_host,rate_manage_url)
         status,headers,_=post_response(rate_host,rate_manage_url,{'csrf':csrf(host_page),'action':'delete','confirmation':'DELETE'})
-        assert status==303 and headers.get('Location')=='/?lang=en#removed='+rate_poll_id, 'Host deletion remains available while rate limits are exhausted'
+        assert status==303 and headers.get('Location')=='/en/#removed='+rate_poll_id, 'Host deletion remains available while rate limits are exhausted'
         assert rate_poll_id not in json.loads(storage.read_text(encoding='utf-8'))
 
         # SEC-01/02/03/05: local application security regressions.
@@ -1394,7 +1421,7 @@ if __name__ == '__main__':
         # including when untrusted forwarded headers claim HTTPS.
         for accepted_host in (local_host,localhost_host,'localhost','127.0.0.1',
                               'localhost:1','127.0.0.1:65535'):
-            status,headers,body=security_response('/?lang=en',headers={'Host':accepted_host,**forwarded})
+            status,headers,body=security_response('/en/',headers={'Host':accepted_host,**forwarded})
             assert status==200, f'Valid local Host must be accepted: {accepted_host}'
             assert_contains(body,'Create poll')
             assert_http_cookie(headers,'PHPSESSID')
@@ -1512,7 +1539,7 @@ if __name__ == '__main__':
         # The body is identical to the authenticated oversized request below.
         before=security_snapshot()
         too_large={'de':'Deine Eingaben sind zu groß und wurden nicht gespeichert.','en':'Your input is too large and was not saved.'}
-        for language,path,extra in (('de','/',{}),('en','/?lang=en',{}),('en','/',{'Cookie':'noxpoll_lang=en'})):
+        for language,path,extra in (('de','/',{}),('en','/en/',{}),('en','/',{'Cookie':'noxpoll_lang=en'})):
             status,headers,body=security_response(path,'POST',{'Host':local_host,**extra},oversized_body)
             assert_rejected(status,headers,before,413)
             assert_contains(body,too_large[language])
@@ -1525,7 +1552,7 @@ if __name__ == '__main__':
         print(f'PASS: {len(oversized_body)} encoded request bytes -> HTTP 413 with and without session; no cookies or state changes')
 
         # Positive control: an ordinary valid request now performs due cleanup.
-        status,_,_=security_response(headers={'Host':local_host})
+        status,_,_=security_response('/de/',headers={'Host':local_host})
         assert status==200
         assert cleanup_marker.read_text(encoding='utf-8').strip()==datetime.now(timezone.utc).date().isoformat()
         print('PASS: due retention cleanup runs on a valid request, not rejected requests')
@@ -1542,7 +1569,7 @@ if __name__ == '__main__':
         }}),encoding='utf-8')
         lost_backup=storage.read_bytes()
         lost_client=client()
-        lost_home,_=get(lost_client,'/?lang=en')
+        lost_home,_=get(lost_client,'/en/')
         lost_csrf=csrf(lost_home)
         lost_manage_url=poll_url(lost_poll_id,manage=lost_token)
         storage_aside=Path(directory.name)/'polls.json.restore-test'
@@ -1555,7 +1582,7 @@ if __name__ == '__main__':
         def assert_no_leak(body):
             for term in leak_terms:
                 assert term not in body, f'Storage failure response must not leak {term!r}'
-        for path in ['/','/?lang=en','/?page=faq&lang=de','/?page=faq&lang=en','/?page=about&lang=de','/?page=about&lang=en','/?page=imprint&lang=de','/?page=privacy&lang=en']:
+        for path in ['/','/en/','/de/faq/','/en/faq/','/de/about/','/en/about/','/de/imprint/','/en/privacy/']:
             status,body=get_response(client(),path)
             assert status==200, f'Informational page {path} remains available without poll storage'
             assert unavailable['de'] not in body and unavailable['en'] not in body
@@ -1619,7 +1646,7 @@ if __name__ == '__main__':
         maintenance=Path(directory.name)/'maintenance'; key='check-before-opening-1'
         maintenance.write_text(key+'\n',encoding='utf-8')
         status,body=get_response(client(),poll_url(lost_poll_id,lang='en')); assert status==503 and unavailable['en'] in body
-        status,body=get_response(client(),'/?page=faq&lang=de'); assert status==200 and unavailable['de'] not in body
+        status,body=get_response(client(),'/de/faq/'); assert status==200 and unavailable['de'] not in body
         wrong=client(); get_response(wrong,'/?maintenance=wrong-key-wrong-key')
         status,_=get_response(wrong,poll_url(lost_poll_id,lang='en')); assert status==503
         owner=client(); get(owner,'/?maintenance='+key)

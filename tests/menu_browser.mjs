@@ -112,7 +112,7 @@ try {
     for (const language of ['de', 'en']) {
         for (const width of [1280, 768, 722, 721, 720, 719, 375, 320]) {
             const narrow = width <= 720;
-            await open(`/?lang=${language}`, width);
+            await open(`/${language}/`, width);
             assert.equal(await evaluate('innerWidth'), width, `viewport ${width}`);
             // Menu closed: the header link is visible exactly above the breakpoint; the menu row is never visible while closed.
             assert.equal(await visible('.nav-new'), !narrow, `${language} ${width}px: header "New poll" visible only above 720 px`);
@@ -128,22 +128,22 @@ try {
             for (let step = 0; step < 14; step++) { await tab(); stops.push(await active()); }
             const reached = stops.filter(name => name === 'nav-new' || name === 'menu-new');
             assert.deepEqual(reached, [narrow ? 'menu-new' : 'nav-new'], `${language} ${width}px: only the intended entry is reachable by Tab (${stops.join(' > ')})`);
-            assert.equal(await evaluate(`document.querySelector(${JSON.stringify(narrow ? '.menu-new' : '.nav-new')}).getAttribute('href')`), '/');
+            assert.equal(await evaluate(`document.querySelector(${JSON.stringify(narrow ? '.menu-new' : '.nav-new')}).getAttribute('href')`), `/${language}/`);
             assert.equal(await evaluate(`document.querySelector(${JSON.stringify(narrow ? '.menu-new' : '.nav-new')}).textContent.trim()`), COPY[language].newPoll);
         }
     }
     pass('"New poll" is visible exactly once and keyboard-reachable once at 1280, 768, 722, 721, 720, 719, 375 and 320 px in DE and EN (menu entry up to 720 px, header above)');
     // The entry leads to a fresh creation page.
-    await open('/?lang=en', 720);
+    await open('/en/', 720);
     await openMenu();
     await evaluate("document.querySelector('.menu-new').click()");
-    await wait("location.pathname==='/'&&document.querySelector('#create-form')!==null");
+    await wait("location.pathname==='/en/'&&document.querySelector('#create-form')!==null");
     pass('The menu entry opens the poll creation page');
 
     // --- 2. Labels, groups and states in both languages --------------------------------------------------------------------------
     for (const language of ['de', 'en']) {
         const copy = COPY[language];
-        await open(`/?lang=${language}`, 1280);
+        await open(`/${language}/`, 1280);
         assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-label')"), copy.toggle);
         assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'false');
         await openMenu();
@@ -155,37 +155,37 @@ try {
         assert.deepEqual(languages.map(({ text, lang, label, title }) => ({ text, lang, label, title })), [
             { text: 'DE', lang: 'de', label: copy.names.de, title: copy.names.de }, { text: 'EN', lang: 'en', label: copy.names.en, title: copy.names.en }]);
         assert.deepEqual(languages.map(entry => entry.current), language === 'de' ? ['true', null] : [null, 'true'], `${language}: aria-current is rendered on the active language only, by the server`);
-        assert.deepEqual(languages.map(entry => entry.href), ['/?lang=de', '/?lang=en']);
+        assert.deepEqual(languages.map(entry => entry.href), ['/de/', '/en/']);
         const themes = await evaluate("[...document.querySelectorAll('[data-theme-option]')].map(b => ({ option: b.dataset.themeOption, label: b.getAttribute('aria-label'), title: b.title, text: b.textContent.trim(), icon: b.querySelector('svg') !== null }))");
         assert.deepEqual(themes, ['light', 'dark', 'system'].map(option => ({ option, label: copy.themes[option], title: copy.themes[option], text: '', icon: true })), `${language}: icon buttons carry localized names`);
         assert.equal(await evaluate("document.querySelectorAll('[data-theme-option][aria-pressed=true]').length"), 1);
         const info = await evaluate("[...document.querySelectorAll('.menu-info a')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), current: a.getAttribute('aria-current') }))");
-        assert.deepEqual(info, [{ text: copy.about, href: `/?page=about&lang=${language}`, current: null }, { text: copy.faq, href: `/?page=faq&lang=${language}`, current: null }, { text: copy.imprint, href: `/?page=imprint&lang=${language}`, current: null }, { text: copy.privacy, href: `/?page=privacy&lang=${language}`, current: null }], `${language}: information links keep the language`);
+        assert.deepEqual(info, [{ text: copy.about, href: `/${language}/about/`, current: null }, { text: copy.faq, href: `/${language}/faq/`, current: null }, { text: copy.imprint, href: `/${language}/imprint/`, current: null }, { text: copy.privacy, href: `/${language}/privacy/`, current: null }], `${language}: information links keep the language`);
     }
     pass('Groups, localized names, aria-current (server-rendered) and information links are correct in DE and EN');
 
     // Information pages: aria-current="page", language switch stays on the page, links keep the language.
     for (const page of ['faq', 'about', 'imprint', 'privacy']) {
         for (const language of ['de', 'en']) {
-            await open(`/?page=${page}&lang=${language}`, 1280);
+            await open(`/${language}/${page}/`, 1280);
             await openMenu();
             const state = await evaluate(`({ current: [...document.querySelectorAll('.menu-info a[aria-current=page]')].map(a => a.getAttribute('href')),
                 switches: [...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => a.getAttribute('href')) })`);
-            assert.deepEqual(state.current, [`/?page=${page}&lang=${language}`], `${page} ${language}: the current page is marked`);
-            assert.deepEqual(state.switches, [`/?page=${page}&lang=de`, `/?page=${page}&lang=en`], `${page} ${language}: the language links stay on the page`);
+            assert.deepEqual(state.current, [`/${language}/${page}/`], `${page} ${language}: the current page is marked`);
+            assert.deepEqual(state.switches, [`/de/${page}/`, `/en/${page}/`], `${page} ${language}: the language links stay on the page`);
         }
     }
     // A language link keeps the page and switches the interface.
-    await open('/?page=faq&lang=de', 1280);
+    await open('/de/faq/', 1280);
     await openMenu();
     await evaluate("document.querySelector('.menu-group:first-child .menu-row a[lang=en]').click()");
-    await wait("document.documentElement?.lang==='en'&&location.search.includes('page=faq')&&document.querySelector('h1')?.textContent==='Frequently asked questions'");
+    await wait("document.documentElement?.lang==='en'&&location.pathname==='/en/faq/'&&document.querySelector('h1')?.textContent==='Frequently asked questions'");
     await openMenu();
     assert.equal(await evaluate("document.querySelector('.menu-row a[aria-current=true]').lang"), 'en');
     pass('Information pages mark the current link; the language links stay on the page and switch the interface');
 
     // A poll page (host view) keeps its own route in the language links and uses the language in the information links.
-    await open('/?lang=de', 1280);
+    await open('/de/', 1280);
     await evaluate(`(() => { document.querySelector('#title').value = 'Menü-Pilot'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
     await evaluate("document.querySelector('#create-button').click()");
     await wait("location.pathname.startsWith('/p/')");
@@ -195,17 +195,17 @@ try {
     const pollState = await evaluate(`({ switches: [...document.querySelectorAll('.menu-group:first-child .menu-row a')].map(a => new URL(a.href).pathname + new URL(a.href).searchParams.get('lang')),
         info: [...document.querySelectorAll('.menu-info a')].map(a => a.getAttribute('href')) })`);
     assert.deepEqual(pollState.switches, [`${pollPath}de`, `${pollPath}en`], 'poll page: language links keep the poll route');
-    assert.deepEqual(pollState.info, ['/?page=about&lang=de', '/?page=faq&lang=de', '/?page=imprint&lang=de', '/?page=privacy&lang=de']);
+    assert.deepEqual(pollState.info, ['/de/about/', '/de/faq/', '/de/imprint/', '/de/privacy/']);
     pass('A poll page keeps its route in the language links and the language in the information links');
 
     // --- 3. Appearance: all three modes, persistence, system mode follows the emulated colour scheme ---------------------------------
     const background = () => evaluate("getComputedStyle(document.body).backgroundColor");
     const LIGHT = 'rgb(246, 248, 252)', DARK = 'rgb(16, 23, 34)';
-    await open('/?lang=de', 1280);
+    await open('/de/', 1280);
     await evaluate("localStorage.removeItem('noxpoll-theme')");
     for (const emulated of ['light', 'dark']) {
         await scheme(emulated);
-        await open('/?lang=de', 1280);
+        await open('/de/', 1280);
         assert.equal(await evaluate("document.documentElement.dataset.theme"), 'system', `default theme is system (${emulated})`);
         assert.equal(await evaluate("document.querySelector('[data-theme-option=system]').getAttribute('aria-pressed')"), 'true');
         assert.equal(await background(), emulated === 'dark' ? DARK : LIGHT, `system follows ${emulated}`);
@@ -217,7 +217,7 @@ try {
             assert.deepEqual(state, { attribute: mode, stored: mode, pressed: [mode] }, `${mode} (emulated ${emulated})`);
             assert.equal(await background(), mode === 'system' ? (emulated === 'dark' ? DARK : LIGHT) : mode === 'dark' ? DARK : LIGHT, `${mode} background (emulated ${emulated})`);
             // Persistence across a real reload.
-            await open('/?lang=en', 1280);
+            await open('/en/', 1280);
             const after = await evaluate("({ attribute: document.documentElement.dataset.theme, pressed: [...document.querySelectorAll('[data-theme-option][aria-pressed=true]')].map(b => b.dataset.themeOption) })");
             assert.deepEqual(after, { attribute: mode, pressed: [mode] }, `${mode} survives a reload and a language change (emulated ${emulated})`);
         }
@@ -227,13 +227,13 @@ try {
 
     // --- 4. Keyboard operation, Escape and focus return ----------------------------------------------------------------------------
     for (const width of [1280, 375]) {
-        await open('/?lang=en', width);
+        await open('/en/', width);
         await evaluate("document.querySelector('#menu-button').focus()");
         await key('Enter', 'Enter', 13, '\r');
         await wait("!document.querySelector('#menu').hidden");
         assert.equal(await evaluate("document.querySelector('#menu-button').getAttribute('aria-expanded')"), 'true', `${width}px: Enter opens the menu`);
         await tab();
-        assert.equal(await evaluate("document.activeElement.getAttribute('href')"), width <= 720 ? '/' : '/?lang=de', `${width}px: Tab moves to the first menu entry`);
+        assert.equal(await evaluate("document.activeElement.getAttribute('href')"), width <= 720 ? '/en/' : '/de/', `${width}px: Tab moves to the first menu entry`);
         assert.equal(await evaluate("document.querySelector('#menu').contains(document.activeElement)"), true, `${width}px: focus is inside the menu`);
         await key('Escape', 'Escape', 27);
         assert.equal(await menuOpen(), false, `${width}px: Escape closes the menu`);
@@ -269,7 +269,7 @@ try {
     // --- 5. Layout: nothing overflows, targets keep their minimum size, groups stack when they do not fit -------------------------------
     for (const language of ['de', 'en']) {
         for (const width of [1280, 721, 720, 375, 320, 280]) {
-            await open(`/?lang=${language}`, width);
+            await open(`/${language}/`, width);
             await openMenu();
             const layout = await evaluate(`(() => {
                 const menu = document.querySelector('#menu').getBoundingClientRect();
@@ -292,12 +292,12 @@ try {
 
     // --- 6. Legal pages without JavaScript -----------------------------------------------------------------------------------------
     for (const language of ['de', 'en']) {
-        for (const [start, page] of [[`/?lang=${language}`, 'imprint'], [`${pollPath}?lang=${language}`, 'privacy']]) {
+        for (const [start, page] of [[`/${language}/`, 'imprint'], [`${pollPath}?lang=${language}`, 'privacy']]) {
             await cdp('Emulation.setScriptExecutionDisabled', { value: true });
             await viewport(1280);
             await cdp('Page.navigate', { url: `${origin}${start}` });
             await delay(600);
-            const target = `/?page=${page}&lang=${language}`;
+            const target = `/${language}/${page}/`;
             let reached = false;
             for (let step = 0; step < 80 && !reached; step++) { await tab(); reached = await evaluate(`document.activeElement.getAttribute('href') === ${JSON.stringify(target)}`); }
             assert.ok(reached, `${language}: ${page} is reachable by Tab from ${start} without scripts`);
@@ -308,16 +308,16 @@ try {
             await cdp('Emulation.setScriptExecutionDisabled', { value: false });
         }
     }
-    await open('/?lang=de');
+    await open('/de/');
     assert.equal(await visible('.tbx-legal'), true, 'the footer carries the legal links with and without scripts');
     const footerTabs = await evaluate("[...document.querySelectorAll('footer.tbx a[target=_blank]')].map(link => [link.href, link.relList.contains('noopener'), link.relList.contains('noreferrer')])");
     assert.deepEqual(footerTabs, [['https://easytimer.at/', true, true], ['https://planning-poker.at/', true, true], ['https://rolandseper.at/', true, true], ['https://rbsnet.at/', true, true]]);
     pass('Imprint and privacy are reachable by keyboard without JavaScript, in both languages, without a token; they stay visible with JavaScript');
 
     // --- 7. Poll page: open answers, attendance filter focus, comment notice -------------------------------------------------------
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { sessionStorage.removeItem('noxpoll-draft'); document.querySelector('#title').value = 'Offen'; })()`);
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { const title = document.querySelector('#title'); title.value = 'Offen'; const days = [...document.querySelectorAll('#calendar-grid button.day:not(:disabled)')]; days[0].click(); })()`);
     await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
     await evaluate("document.querySelector('#create-button').click()");
@@ -352,9 +352,9 @@ try {
     pass('The live preview separates open answers from "No" and the comment notice names the comment, in DE and EN');
 
     // A "No" is an answer: with one yes, one "No" and one open answer on the favourite, only one is open.
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate("sessionStorage.removeItem('noxpoll-draft')");
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { document.querySelector('#title').value = 'Absage'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
     await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
     await evaluate("document.querySelector('#create-button').click()");
@@ -400,9 +400,9 @@ try {
     await open(`${openPoll}?lang=de`);
     assert.equal(await evaluate("document.querySelectorAll('#must-hint, #matrix button').length"), 0, 'no attendance filter for participants');
     // The host's filter changes the favourite, open and closed, without storing anything.
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate("sessionStorage.removeItem('noxpoll-draft')");
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate(`(() => { document.querySelector('#title').value = 'Pflicht'; document.querySelector('#calendar-grid button.day:not(:disabled)').click(); })()`);
     await evaluate("document.querySelector('#calendar-grid button.day:not(:disabled)[aria-pressed=false]').click()");
     await evaluate("document.querySelector('#create-button').click()");
@@ -463,7 +463,7 @@ try {
     await evaluate(`(() => { const name = document.querySelector('#name'); name.value = 'Eva'; name.dispatchEvent(new Event('input')); document.querySelector('.vote-row .answer.maybe input').click();
         const comment = document.querySelector('#comment'); comment.value = 'Bin später da'; comment.dispatchEvent(new Event('input')); })()`);
     await evaluate("document.querySelector('.brand').click()");
-    await wait("location.pathname==='/'&&document.readyState==='complete'&&!!document.querySelector('#back-link')&&!document.querySelector('#back-link').hidden", 'back button on the start page');
+    await wait("location.pathname==='/de/'&&document.readyState==='complete'&&!!document.querySelector('#back-link')&&!document.querySelector('#back-link').hidden", 'back button on the start page');
     await evaluate("document.querySelector('#back-link').click()");
     await wait(`location.pathname===${JSON.stringify(openPoll)}&&document.readyState==='complete'&&!!document.querySelector('#name')`);
     assert.deepEqual(await evaluate("[document.querySelector('#name').value, document.querySelector('#comment').value, document.querySelector('.vote-row input[type=radio]:checked')?.value]"), ['Eva', 'Bin später da', 'maybe']);
@@ -546,19 +546,19 @@ try {
     await evaluate("sessionStorage.setItem('noxpoll-vote:/p/otherpol', '{}')");
     await open(`${filterHost}&lang=de`);
     await evaluate(`(() => { document.querySelector('#delete-confirmation').value = 'DELETE'; document.querySelector('#delete-confirmation').form.requestSubmit(); })()`);
-    await wait("location.pathname==='/'&&document.readyState==='complete'&&!!document.querySelector('.success[data-i18n=deleted]')", 'deleted');
+    await wait("location.pathname==='/de/'&&document.readyState==='complete'&&!!document.querySelector('.success[data-i18n=deleted]')", 'deleted');
     assert.deepEqual(await evaluate(`[sessionStorage.getItem('noxpoll-vote:' + ${JSON.stringify(filterPoll)}), sessionStorage.getItem('noxpoll-poll'), sessionStorage.getItem('noxpoll-vote:/p/otherpol')]`), [null, null, '{}']);
     assert.equal(await evaluate("document.querySelector('#back-link').hidden"), true);
     assert.equal(await evaluate('location.hash'), '');
     // An address alone, without this tab having deleted anything, removes nothing.
-    await open('/?lang=de#removed=otherpol');
+    await open('/de/?new#removed=otherpol');
     assert.equal(await evaluate("sessionStorage.getItem('noxpoll-vote:/p/otherpol')"), '{}');
     pass('Deleting a poll drops its draft and way back, nothing else');
 
     // --- 8. Calendar paging keeps the focus on a usable control -------------------------------------------------------------------
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate("sessionStorage.removeItem('noxpoll-draft')");
-    await open('/?lang=de');
+    await open('/de/');
     await evaluate("document.querySelector('#cal-next').click()");
     await evaluate("document.querySelector('#cal-prev').focus()");
     await key('Enter', 'Enter', 13, '\r');

@@ -119,7 +119,7 @@ try {
 
     // --- Create -----------------------------------------------------------------------------------------------------------
     await cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Vienna' });
-    await open('/?lang=de', 390);
+    await open('/de/', 390);
     await evaluate(`${one('#title')}.value='Spieleabend';${one('#title')}.dispatchEvent(new Event('input',{bubbles:true}))`);
     await click('#cal-next');
     const picked = await evaluate("(()=>{const b=[...document.querySelectorAll('.day')].slice(0,3);b.forEach(e=>e.click());return b.map(e=>e.dataset.day)})()");
