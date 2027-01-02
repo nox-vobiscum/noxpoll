@@ -1,6 +1,6 @@
 # NoxPoll — GitHub Actions FTPS deployment
 
-**Current checkpoint (2027-01-02).** Production and staging run on MariaDB and contain everything up to the language addresses (PR #46, `e421e35`). The link preview image (PR #47, `e618de4`) is merged; see its record below. Public-pilot release gates remain open.
+**Current checkpoint (2027-01-02).** Production and staging run on MariaDB and contain everything up to the language addresses (PR #46, `e421e35`). The link preview image (PR #47, `e618de4`) is live as well. Public-pilot release gates remain open.
 
 The redesign needed no data migration: the new poll and answer fields are optional. The runtime inventory is defined in [package.sh](../tools/deploy/package.sh) and now includes `poll.js` and `rank.js`.
 
@@ -24,7 +24,7 @@ Never touch poll data on production: real polls with real votes exist since 2026
 ## Link preview image — 2027-01-02
 
 - [PR #47](https://github.com/nox-vobiscum/noxpoll/pull/47), merge commit `e618de4`. Changed runtime files: `public/assets/share.png` and `public/index.php`. The slogan is gone from the image because it was unreadable in the small square of messengers (Product Owner, from a WhatsApp screenshot). New address `?v=2`, so that messengers fetch it again.
-- Staging from the one-time branch `ops/noxpoll-share-image-staging` (`496af48`). The Product Owner approved staging and production together. Production was not confirmed yet when this was written.
+- Staging from the one-time branch `ops/noxpoll-share-image-staging` (`496af48`). The Product Owner approved staging and production together. They confirmed production with a WhatsApp screenshot of the new image. The run logs were not read here.
 - **Way back** (`e421e35`, subject to separate Owner authorization): no effect on polls.
 
 ## Language addresses (NP-228) — 2027-01-02
