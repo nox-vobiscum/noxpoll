@@ -140,7 +140,7 @@ Never touch poll data on production: real polls with real votes exist since 2026
 6. Open `/?maintenance=KEY` and check an existing poll and a complete test poll. Other visitors still see the 503 text.
 7. Delete `maintenance`. Delete the local copies of `polls.json` and `import.sql`; they contain real names.
 
-**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist.
+**Way back before step 7:** delete `database.conf` and rename the file back; nothing is lost. **After step 7** new answers exist only in the database: switch maintenance on, export all tables as JSON in phpMyAdmin, run `convert.php restore export.json polls.json`, upload the result, delete `database.conf`. This works until polls with times exist, and only while the result stays below 16 MiB.
 
 **Tests.** `tests/test_database.py` runs the HTTP, concurrency and database scenarios, with `--browser` also the browser suites, against a disposable MariaDB (`NOXPOLL_TEST_MARIADB_PORT`). Run locally on MariaDB 11.8 and in GitHub Actions on 10.11; the release workflow repeats them before every production upload.
 

@@ -1218,7 +1218,7 @@ if __name__ == '__main__':
         assert retried_polls[failure_probe_id]['voters'][0]['name']=='Retained response'
         assert cleanup_marker.is_file()
         poll_limit_records={}
-        for index in range(200):
+        for index in range(2000):
             poll_id=f'{index:08d}'
             poll_limit_records[poll_id]={
                 'id':poll_id,'title':'Capacity fixture','description':'','dates':['2030-06-05'],

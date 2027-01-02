@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/database.php';
 
-const NOXPOLL_MAX_STORED_POLLS = 200;
+const NOXPOLL_MAX_STORED_POLLS = 2000;
 const NOXPOLL_MAX_PARTICIPANTS_PER_POLL = 100;
 const NOXPOLL_MAX_STORAGE_BYTES = 16 * 1024 * 1024;
 const NOXPOLL_MAX_LOCATION_LENGTH = 160;

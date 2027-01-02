@@ -61,7 +61,21 @@ for ($n = 0; $n < NOXPOLL_MAX_STORED_POLLS - 5; ++$n) { $key = sprintf('P%07d', 
 bridge_load(database(), $polls);
 $results = array_count_values(together(20, 'try { create_poll("Neu {n}","",["2030-06-05"]); echo "ok"; } catch (CapacityLimitException $e) { echo $e->limit; }'));
 ksort($results);
-verify($results === ['ok'=>5, 'polls'=>15], 'Exactly 200 polls fit: '.json_encode($results));
+verify($results === ['ok'=>5, 'polls'=>15], 'Exactly the configured number of polls fits: '.json_encode($results));
+
+// 3b. Many expired polls are removed in batches; the day is done only after the last one.
+$reset();
+$polls = [];
+for ($n = 0; $n < 2 * NOXPOLL_CLEANUP_BATCH + 5; ++$n) { $key = sprintf('A%07d', $n); $polls[$key] = ['id'=>$key,'ownerHash'=>str_repeat('a', 64),'createdAt'=>'2026-01-01T00:00:00+00:00'] + $base; }
+$polls['Bleibt01'] = ['id'=>'Bleibt01','ownerHash'=>str_repeat('a', 64),'createdAt'=>'2026-12-01T00:00:00+00:00'] + $base;
+bridge_load(database(), $polls);
+$day = new DateTimeImmutable('2027-01-02T10:00:00Z');
+$state = static fn(): string => (string)database()->query("SELECT value FROM app_state WHERE name='cleanup_date'")->fetchColumn();
+$purged = [];
+for ($n = 0; $n < 4; ++$n) { $purged[] = run_daily_retention_cleanup($day); $states[] = $state(); }
+verify($purged === [NOXPOLL_CLEANUP_BATCH, NOXPOLL_CLEANUP_BATCH, 5, 0], 'Expired polls are removed in batches: '.json_encode($purged));
+verify($states === ['', '', '2027-01-02', '2027-01-02'], 'The day is marked only when nothing expired is left');
+verify(array_keys(bridge_dump(database())) === ['Bleibt01'], 'Polls that have not expired stay');
 
 // 4. A failure in the middle changes nothing, and a refused statement ends in the typed error.
 $reset();
