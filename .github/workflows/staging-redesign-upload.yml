@@ -1,0 +1,66 @@
+name: Deploy the tighter participant code box to NoxPoll staging
+
+on:
+  push:
+    branches: [ops/noxpoll-code-line-staging]
+    paths: [.github/workflows/staging-redesign-upload.yml, tools/deploy/redesign-staging-upload.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noxpoll-staging-transfer
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.event_name == 'push' && github.event.created && github.ref == 'refs/heads/ops/noxpoll-code-line-staging' && github.run_attempt == '1' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Disposable test server on the runner; it has no connection to the hosting account.
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["33070:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - name: Check out the one-time operation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: operation
+
+      - name: Check out the accepted NoxPoll candidate
+        uses: actions/checkout@v4
+        with:
+          ref: cde31d61bf2dc86bcceb2e7d4f0d38a3d24e7cc5
+          persist-credentials: false
+          fetch-depth: 0
+          path: candidate
+
+      - name: Verify the exact candidate and build its package
+        shell: bash
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = cde31d61bf2dc86bcceb2e7d4f0d38a3d24e7cc5
+          bash tools/deploy/verify-staging.sh "$RUNNER_TEMP/noxpoll-staging"
+
+      - name: Run the storage scenarios against MariaDB
+        shell: bash
+        working-directory: candidate
+        env:
+          NOXPOLL_TEST_MARIADB_PORT: "33070"
+        run: python3 -u tests/test_database.py
+
+      - name: Bind and verify the staging target, then upload the checked package
+        shell: bash
+        env:
+          FTPS_HOST: ${{ secrets.NOXPOLL_STAGING_FTPS_HOST }}
+          FTPS_USER: ${{ secrets.NOXPOLL_STAGING_FTPS_USER }}
+          FTPS_PASSWORD: ${{ secrets.NOXPOLL_STAGING_FTPS_PASSWORD }}
+        run: python3 -u operation/tools/deploy/redesign-staging-upload.py "$RUNNER_TEMP/noxpoll-staging"
