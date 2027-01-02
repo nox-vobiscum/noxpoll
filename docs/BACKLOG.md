@@ -39,6 +39,14 @@ Findings from a review of `origin/main` at `94f198b`, run locally. **Released on
 
 **Suggested order:** NP-224, NP-225, NP-226 and NP-227 as one small package; then storage and times (NP-230); then NP-228 and NP-229.
 
+**Market background (web search, 2027-01-01; third-party estimates, not verified):**
+
+- **Search is not what carries Doodle.** Semrush estimated 8.4 million visits for May 2025, about 73% direct and 9% from Google ([source](https://cw.semrush.com/website/doodle.com/overview)). The likely reason is brand and shared poll links. The same mechanism is open to NoxPoll, which is why NP-227 matters more than rankings.
+- **Expected size:** all SEO items together perhaps 100 to 600 organic visits a month after 6 to 12 months. If 10 to 20% of them create a poll, that is 10 to 120 polls a month, so the upper range meets the storage limit (NP-230).
+- **Click rates:** position 1 gets about 7 to 28% of clicks depending on the study, position 5 about 1 to 3%; AI answers in the results lower both ([AWR](https://www.advancedwebranking.com/seo/organic-ctr), [overview](https://marketintelligencetools.com/reports/average-ctr/)). No search volumes were found; Search Console will give the first real figures.
+- **Competition:** "free, without an account" is already claimed by several tools (NP-229). What sets NoxPoll apart: "online only" answers, no ads or tracking, an operator in Austria. No Austrian provider showed up in the searches.
+- **Realistic aim:** useful in the Product Owner's own circle and a few clubs, and the first results page for some niche terms. Replacing Doodle is a running joke, not a goal.
+
 | ID | Work | Finding, scope and done when |
 | --- | --- | --- |
 | NP-224 | **Released 2027-01-01.** **Keep polls out of search engines, real 404s** | **First, for privacy.** Poll pages (`/p/…`) have no `noindex`, so a publicly posted link can put title, names and comments into a search index. Unknown polls and invalid `?page=` values answer 200. **Scope:** send `X-Robots-Tag: noindex` for every `/p/…` response, including not found and the host view; answer 404 for unknown polls and invalid info pages. Do not block `/p/` in `robots.txt`: crawlers would then never see the `noindex`. **Done when:** smoke tests cover header and status, the start page stays indexable, and link previews in messengers still work. |
