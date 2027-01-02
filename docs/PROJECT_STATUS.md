@@ -4,7 +4,7 @@
 
 ## Language addresses (2027-01-02)
 
-**State:** built, not released yet (NP-228, [release notes](DEPLOYMENT.md#language-addresses-np-228--before-the-release)). Start page and info pages have one address per language (`/de/`, `/en/faq/` …) and show only that language. The old addresses redirect; poll links are unchanged. [UI_DESIGN.md](UI_DESIGN.md#search-engines) owns the behaviour.
+**State:** released to staging and production on 2027-01-02 (NP-228, [record](DEPLOYMENT.md#language-addresses-np-228--2027-01-02)). Start page and info pages have one address per language (`/de/`, `/en/faq/` …) and show only that language. The old addresses redirect; poll links are unchanged. [UI_DESIGN.md](UI_DESIGN.md#search-engines) owns the behaviour.
 
 **Verification (local):** all suites with the file and with MariaDB 11.8, on PHP's development server and in headless Chromium. NOT RUN by the agent: Apache with the changed `public/.htaccess`, real devices, Firefox, Safari, screen readers, link previews in real messengers.
 
