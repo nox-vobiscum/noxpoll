@@ -14,7 +14,7 @@
 
 **How it works.** `GET /p/ID?live=VERSION` answers 204 if nothing changed, otherwise the public state of the poll with its new version, a hash of that state. 404 with `{"deleted":true}` means the poll is gone; an error page of the web server counts as a failure. The request starts no session, skips the daily cleanup, does not count towards the rate limits and never carries the host link. The interval is `NOXPOLL_LIVE_SECONDS` in `src/store.php`.
 
-**Switching it off without a deployment:** upload an empty file `live-off` next to `polls.json` (production `var/`, staging `var/staging/`). Pages that are already open stop with their next question and start again only after a reload.
+**Switching it off without a deployment:** an empty file `live-off` in the data folder (production `var/`, staging `var/staging/` in the separate staging account) stops the updates, with the database as well. For emergencies only. An empty file `live-off-false` is prepared in both folders and has no effect; rename it to `live-off` to switch off, and back to switch on again. Pages that are already open stop with their next question and start again only after a reload.
 
 **Measurement** on one development computer with MariaDB 11.8 and PHP's development server, **not the hosting server**; median / 95th percentile. 100 visible tabs ask about 14 times a second, with 4 SELECTs each.
 

@@ -655,7 +655,7 @@ function withdraw_vote(string $pollId, ?string $proof, ?DateTimeImmutable $now =
         throw new PollRequestException('answerGone');
     }, true);
 }
-/** An (empty) file live-off next to polls.json stops the live updates, also in pages that are already open. */
+/** An (empty) file live-off in the data folder stops the live updates, also in pages that are already open. */
 function live_seconds(): int { return file_exists(dirname(data_path()).'/live-off') ? 0 : NOXPOLL_LIVE_SECONDS; }
 /** The stored answer that belongs to the cookie of this browser. */
 function own_answer(array $poll, mixed $proof): ?array {
