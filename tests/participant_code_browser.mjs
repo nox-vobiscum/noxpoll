@@ -179,10 +179,23 @@ try {
     await evaluate("document.querySelector('.code-why summary').click()");
     assert.match(await text('.own-code'), /Your participant code:[\s\S]*In another browser/);
     assert.equal(await evaluate("document.querySelector('#own-code').value"), code);
-    for (const width of [320, 1366]) {
-        await open(`/p/${id}?lang=de&saved=1`, width);
+    for (const language of ['en', 'de']) for (const width of [320, 390, 560, 700, 820, 980, 1180, 1366, 1920]) {
+        await open(`/p/${id}?lang=${language}&saved=1`, width);
         assert.ok(await fits(), `no sideways scrolling at ${width}`);
-        await shot(`3-saved-${width}`);
+        const place = await evaluate(`(()=>{const box=s=>document.querySelector(s).getBoundingClientRect(),c=box('.own-code .copy-btn'),w=box('.code-why summary'),o=box('.own-code');
+            const range=document.createRange();range.selectNodeContents(document.querySelector('.own-code-row'));const r=range.getBoundingClientRect();
+            return {box:Math.round(o.width),beside:w.top<c.bottom,gap:Math.round(w.left-c.right),clear:w.top>=r.bottom-1||w.left>=c.right+8,line:Math.abs((w.top+w.bottom-c.top-c.bottom)/2),
+                hit:document.elementFromPoint((c.left+c.right)/2,(c.top+c.bottom)/2)?.closest('.copy-btn')!==null||c.top<0||c.bottom>innerHeight}})()`);
+        if (process.env.NOXPOLL_TEST_VERBOSE) console.log(language, width, JSON.stringify(place));
+        assert.ok(place.clear && place.hit, `code and explanation do not overlap at ${width}`);
+        if (place.beside) assert.ok(place.line < 2, `code and explanation share one line at ${width}`);
+        // Whether both fit on one line in between depends on the fonts of the computer.
+        if (width <= 390 || (width === 980 && language === 'de')) assert.equal(place.beside, width === 980, `explanation beside the button at ${width}`);
+        await evaluate("document.querySelector('.code-why summary').click()");
+        assert.ok(await evaluate("(()=>{const p=document.querySelector('.code-why p').getBoundingClientRect(),o=document.querySelector('.own-code').getBoundingClientRect(),c=document.querySelector('.own-code .copy-btn').getBoundingClientRect();return p.top>=c.bottom&&p.width>o.width*.8})()"), `the explanation opens below at ${width}`);
+        await shot(`3-why-open-${language}-${width}`);
+        await evaluate("document.querySelector('.code-why summary').click()");
+        await shot(`3-saved-${language}-${width}`);
     }
     await viewport(1536, 800);
     assert.equal(await sameLine('#vote-title', '.card-head .saved-note'), true, 'desktop: "saved" stands beside the heading');
